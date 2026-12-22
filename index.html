@@ -3,232 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Zero-Cloud Pocket App</title>
+  <title>Zero-Cloud Pocket Hub</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@knadh/oat/oat.min.css">
   <style>
-    :root {
-      color-scheme: light dark;
-      --shell-sidebar: 240px;
-      --shell-header: 56px;
-      --shell-bottom: 64px;
-      --shell-border: color-mix(in srgb, currentColor 14%, transparent);
-      --shell-surface: color-mix(in srgb, currentColor 4%, transparent);
-      --shell-hover: color-mix(in srgb, currentColor 8%, transparent);
-      --shell-active: color-mix(in srgb, currentColor 12%, transparent);
-      --shell-bg: var(--background, Canvas);
-      --shell-accent: var(--primary, #2563eb);
-      --shell-radius: 10px;
+    :root { color-scheme: light dark; --bg: light-dark(#fff, #111318); --bd: color-mix(in srgb, currentColor 14%, transparent); --ac: var(--primary, #2563eb); }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; background: var(--bg); }
+    main { max-width: var(--w, 1080px); margin: 0 auto; padding: 1rem 1rem 6rem; container: main / inline-size; }
+    main:has(> [data-layout="prose"]:not([hidden])) { --w: 66ch; }
+    main:has(> [data-layout="wide"]:not([hidden])) { --w: 100%; }
+    .dock {
+      position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50%; z-index: 40;
+      display: flex; align-items: center; gap: .25rem; padding: .35rem .45rem; max-width: calc(100vw - 1.25rem);
+      overflow-x: auto; scrollbar-width: none; border-radius: 999px; border: 1px solid var(--bd);
+      background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(18px) saturate(1.5);
+      box-shadow: 0 10px 30px color-mix(in srgb, #000 18%, transparent);
     }
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; line-height: 1.5; }
-    :focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
-
-    /* Accessibility: Skip Link */
-    .skip-link {
-      position: fixed; left: 8px; top: -100px; z-index: 100;
-      padding: .6rem 1rem; background: var(--shell-bg); border: 2px solid var(--shell-accent);
-      border-radius: var(--shell-radius); font-weight: 600; text-decoration: none;
-    }
-    .skip-link:focus { top: 8px; }
-
-    /* Root App Grid */
-    .app-shell {
-      display: grid; min-height: 100dvh;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr) auto;
-    }
-    .app-shell[data-rail="compact"] { --shell-sidebar: 72px; }
-
-    /* Sticky Top Header */
-    .app-header {
-      position: sticky; top: 0; z-index: 30;
-      display: flex; align-items: center; justify-content: space-between; gap: .6rem;
-      min-height: var(--shell-header); padding: .35rem .85rem;
-      background: var(--shell-bg); border-bottom: 1px solid var(--shell-border);
-    }
-    .app-brand { display: flex; align-items: center; gap: .5rem; min-width: 0; }
-    .app-brand h1 { margin: 0; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .app-bar-right { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
-    .app-status { display: flex; align-items: center; gap: .35rem; font-size: .78rem; }
-    .status-pill {
-      display: inline-flex; align-items: center; gap: .35rem; min-height: 30px;
-      padding: .15rem .6rem; border-radius: 999px; border: 1px solid var(--shell-border);
-      background: var(--shell-surface); white-space: nowrap;
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #d97706; flex: none; }
-    .dot.live { background: #16a34a; }
-
-    /* Ergonomic Touch Targets (>= 44x44px per WCAG AAA / Apple HIG) */
-    .shell-btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
-      min-height: 44px; min-width: 44px; padding: .4rem .75rem;
-      border-radius: var(--shell-radius); border: 1px solid var(--shell-border);
-      background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: .88rem;
-    }
-    .shell-btn:hover { background: var(--shell-hover); }
-    .shell-btn[aria-busy="true"] { opacity: .65; cursor: progress; }
-    .shell-btn.primary { background: var(--shell-accent); color: #fff; border-color: transparent; }
-    .rail-toggle { display: none; }
-    .kbd-hint { font-size: .72rem; opacity: .7; border: 1px solid var(--shell-border); padding: .05rem .35rem; border-radius: 4px; }
-
-    /* Desktop Sidebar Rail */
-    .app-rail {
-      display: none; flex-direction: column; gap: .25rem;
-      padding: .65rem; border-right: 1px solid var(--shell-border);
-      background: var(--shell-surface); overflow-y: auto;
-    }
-    .nav-btn {
-      display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 44px;
-      justify-content: flex-start; text-align: left; background: transparent;
-      border: 1px solid transparent; padding: .5rem .7rem; border-radius: var(--shell-radius);
-      color: inherit; cursor: pointer; font: inherit;
-    }
-    .nav-btn:hover { background: var(--shell-hover); }
-    .nav-btn[aria-current="page"] { background: var(--shell-active); border-color: var(--shell-border); font-weight: 600; }
-    .nav-ico { width: 1.35rem; text-align: center; font-size: 1.05rem; flex: none; }
-    .nav-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .nav-badge { margin-left: auto; font-size: .72rem; padding: .1rem .45rem; border-radius: 999px; background: var(--shell-active); }
-    .app-shell[data-rail="compact"] .nav-lbl,
-    .app-shell[data-rail="compact"] .nav-badge { display: none; }
-    .app-shell[data-rail="compact"] .nav-btn { justify-content: center; padding: .5rem; }
-
-    /* Main Viewport with Container Queries */
-    .app-main {
-      container: main / inline-size;
-      min-width: 0; overflow-y: auto;
-      padding: .9rem .9rem calc(1.25rem + env(safe-area-inset-bottom));
-    }
-    .banner-stack { display: flex; flex-direction: column; gap: .5rem; max-width: 1120px; margin: 0 auto .9rem; }
-    .banner-item {
-      padding: .65rem .9rem; border-radius: var(--shell-radius);
-      border: 1px solid var(--shell-border); background: var(--shell-surface); font-size: .9rem;
-    }
-    .banner-item.warning { border-color: #d97706; }
-    .banner-item.danger { border-color: #dc2626; }
-    .banner-item.success { border-color: #16a34a; }
-
-    /* Adaptive View Width Modes (Baymard 66ch prose vs dashboard vs wide) */
-    .view-host { margin: 0 auto; width: 100%; }
-    .view-host[data-layout="prose"] { max-width: 66ch; line-height: 1.55; }
-    .view-host[data-layout="standard"] { max-width: 1120px; }
-    .view-host[data-layout="wide"] { max-width: 100%; }
-    .view-host[data-layout="split"] { max-width: 1440px; }
-
-    /* Responsive Overview Bento / Widget Grid */
-    .widget-grid {
-      display: grid; gap: 1rem;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-    }
-    .widget-card {
-      border: 1px solid var(--shell-border); border-radius: var(--shell-radius);
-      padding: 1rem; background: var(--shell-bg); min-width: 0;
-    }
-    .widget-card > header { margin-bottom: .6rem; font-weight: 600; font-size: .95rem; }
-    @container main (min-width: 640px) {
-      .widget-card.span-2 { grid-column: span 2; }
-      .widget-card.span-full { grid-column: 1 / -1; }
-    }
-
-    /* Master-Detail Split Layout (Container-Query Responsive) */
-    .split-pane { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
-    .split-master, .split-detail { min-width: 0; }
-    .split-pane[data-selected="false"] .split-detail { display: none; }
-    .split-pane[data-selected="true"] .split-master { display: none; }
-    .split-back { margin-bottom: .75rem; }
-    @container main (min-width: 840px) {
-      .split-pane { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
-      .split-pane[data-selected="false"] .split-detail,
-      .split-pane[data-selected="true"] .split-master { display: block; }
-      .split-back { display: none; }
-    }
-
-    /* Contextual Sheet: Bottom Sheet (Mobile) -> Side Sheet (Desktop) */
-    .sheet-backdrop {
-      position: fixed; inset: 0; z-index: 60;
-      background: color-mix(in srgb, #000 42%, transparent);
-      display: flex; align-items: flex-end; justify-content: center;
-    }
-    .sheet-panel {
-      width: 100%; max-height: 82dvh; overflow-y: auto;
-      background: var(--shell-bg); border-top: 1px solid var(--shell-border);
-      border-radius: 16px 16px 0 0; padding: .75rem 1rem calc(1rem + env(safe-area-inset-bottom));
-      box-shadow: 0 -8px 28px rgba(0, 0, 0, .2);
-      transition: transform .18s ease-out;
-    }
-    .sheet-handle { width: 40px; height: 4px; border-radius: 99px; background: var(--shell-border); margin: 0 auto .65rem; }
-    .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
-    .sheet-head h2 { margin: 0; font-size: 1rem; }
-
-    /* Mobile Bottom Tab Bar (Thumb Zone) */
-    .app-bottom {
-      position: sticky; bottom: 0; z-index: 30;
-      display: flex; align-items: stretch; justify-content: space-around;
-      min-height: var(--shell-bottom); padding: .2rem .25rem env(safe-area-inset-bottom);
-      background: var(--shell-bg); border-top: 1px solid var(--shell-border);
-    }
-    .bottom-btn {
-      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: .12rem; min-height: 48px; min-width: 48px; padding: .25rem .2rem;
-      border: 0; background: transparent; color: inherit; font-size: .72rem; cursor: pointer; position: relative;
-    }
-    .bottom-btn .ico { font-size: 1.15rem; line-height: 1; }
-    .bottom-btn[aria-current="page"] { font-weight: 700; color: var(--shell-accent); }
-    .bottom-badge {
-      position: absolute; top: 4px; right: 18%; font-size: .65rem; line-height: 1;
-      padding: .12rem .32rem; border-radius: 999px; background: var(--shell-accent); color: #fff;
-    }
-
-    /* Thumb-Zone FAB */
-    .fab-wrap {
-      position: fixed; z-index: 35; right: 16px;
-      bottom: calc(var(--shell-bottom) + env(safe-area-inset-bottom) + 14px);
-    }
-    .fab-btn {
-      display: inline-flex; align-items: center; gap: .45rem; min-height: 48px; min-width: 48px;
-      padding: .65rem 1rem; border-radius: 999px; border: 0; cursor: pointer;
-      background: var(--shell-accent); color: #fff; font-weight: 600;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, .22);
-    }
-
-    /* Command Palette + Utility Primitives */
-    .cmd-dialog { width: min(560px, 92vw); padding: 0; border-radius: var(--shell-radius); border: 1px solid var(--shell-border); }
-    .cmd-box { display: flex; flex-direction: column; gap: .5rem; padding: .85rem; }
-    .cmd-list { list-style: none; margin: 0; padding: 0; max-height: 55dvh; overflow-y: auto; display: flex; flex-direction: column; gap: .25rem; }
-    .cmd-item { width: 100%; justify-content: space-between; }
-    .slot-err { padding: .85rem; border: 1px solid #dc2626; border-radius: var(--shell-radius); color: #dc2626; }
-    .empty-box { text-align: center; padding: 2rem 1rem; border: 1px dashed var(--shell-border); border-radius: var(--shell-radius); }
-    .skel-stack { display: flex; flex-direction: column; gap: .6rem; }
-    .skel-line { height: 14px; border-radius: 6px; background: var(--shell-hover); animation: skel 1.2s ease-in-out infinite alternate; }
-    .skel-line:last-child { width: 62%; }
-    @keyframes skel { from { opacity: .45; } to { opacity: .95; } }
-
-    @media (min-width: 768px) {
-      .app-shell {
-        grid-template-columns: var(--shell-sidebar) minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
-      }
-      .app-header { grid-column: 1 / -1; }
-      .app-rail { display: flex; }
-      .rail-toggle { display: inline-flex; }
-      .app-bottom { display: none; }
-      .app-main { padding: 1.25rem 1.5rem; }
-      .fab-wrap { bottom: 24px; right: 24px; }
-      .sheet-backdrop { align-items: stretch; justify-content: flex-end; }
-      .sheet-panel {
-        width: min(440px, 92vw); max-height: 100dvh; height: 100%;
-        border-radius: 0; border-top: 0; border-left: 1px solid var(--shell-border); padding: 1rem 1.25rem;
-      }
-      .sheet-handle { display: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .sheet-panel, .skel-line { animation: none; transition: none; }
-    }
+    .dock button { margin: 0; min-height: 38px; padding: .35rem .75rem; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: .35rem; font: 500 .86rem/1 inherit; }
+    .dock button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+    .dock button[aria-current="page"] { background: var(--ac); color: #fff; }
+    .dot { width: 8px; height: 8px; margin-inline: .35rem; border-radius: 50%; background: #d97706; flex: none; }
+    .dot[data-live="1"] { background: #16a34a; }
+    dialog { border: 1px solid var(--bd); border-radius: 14px; background: var(--bg); padding: 1rem; width: min(520px, 94vw); max-height: 86dvh; transition: opacity .18s, translate .18s, overlay .18s allow-discrete, display .18s allow-discrete; }
+    dialog::backdrop { background: #0006; backdrop-filter: blur(4px); }
+    dialog[data-sheet] { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 18px 18px 0 0; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+    @media (min-width: 768px) { dialog[data-sheet] { margin: 0 0 0 auto; width: min(420px, 92vw); height: 100dvh; max-height: 100dvh; border-radius: 0; } }
+    @starting-style { dialog[open] { opacity: 0; translate: 0 18px; } }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@knadh/oat/oat.min.js" defer></script>
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to content</a>
-
 <script type="module">
 import van from "https://cdn.jsdelivr.net/gh/vanjs-org/van/public/van-1.6.2.min.js";
 import { joinRoom } from "https://esm.run/trystero";
@@ -236,462 +40,166 @@ import encodeQR from "https://esm.sh/qr@0.7.2";
 
 // 0. APP MANIFEST (Only section edited per application)
 const APP = Object.freeze({
-  name: "Zero-Cloud Pocket Hub",
-  appId: "zero-cloud-pocket",
-  defaultRoom: "vault-room-1",
-  defaultSecret: "master-derived-secret",
-  homeLabel: "Overview",
-  homeIcon: "⌂",
-  mobileMaxTabs: 5, // Hick's Law / mobile bottom-bar sweet spot (3–5)
-  features: ["./f/scans.js", "./f/leaderboard.js", "./f/chat.js", "./f/invite-qr.js", "./f/exp.js"]
+  name: "Zero-Cloud Pocket Hub", appId: "zero-cloud-pocket",
+  room: "vault-room-1", secret: "master-derived-secret",
+  features: ["./f/cmd.js", "./f/vault.js", "./f/scans.js", "./f/leaderboard.js", "./f/chat.js", "./f/invite-qr.js"]
 });
 document.title = APP.name;
+const { div, main, nav, section, dialog, button, span, b, small, p, h3 } = van.tags;
 
-const { div, header, aside, main, nav, section, article, dialog, h1, h2, h3, p, b, span, small, button, menu, input, ul, li } = van.tags;
-const otDropdown = van.tags["ot-dropdown"];
-
-// 1. STATE PROXY, EVENT BUS, THEME & QUERY-PARAM ROUTER
-const state = new Proxy({}, { get: (t, k) => (typeof k === "symbol" ? t[k] : (t[k] ??= van.state(null))) });
+// 1. STATE PROXY, BUS & ROUTER
+const state = new Proxy({}, { get: (t, k) => typeof k === "symbol" ? t[k] : (t[k] ??= van.state(null)) });
 state.outboxCount.val = 0;
-state.railCompact.val = localStorage.getItem("ui_rail") === "compact";
 state.activeView.val = new URLSearchParams(location.search).get("v");
-
-const applyTheme = (t) => {
-  const mode = t || localStorage.getItem("ui_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  document.documentElement.dataset.theme = mode;
-  document.documentElement.style.colorScheme = mode;
-  state.theme.val = mode;
-  localStorage.setItem("ui_theme", mode);
-};
-applyTheme();
+state.roomId.val = localStorage.getItem("pair_room") || APP.room;
+state.secret.val = localStorage.getItem("pair_secret") || APP.secret;
+if (localStorage.getItem("ui_theme")) document.documentElement.style.colorScheme = localStorage.getItem("ui_theme");
 
 const bus = new EventTarget();
 const emit = (type, detail) => bus.dispatchEvent(new CustomEvent(type, { detail }));
 const on = (type, fn) => { const h = (e) => fn(e.detail); bus.addEventListener(type, h); return () => bus.removeEventListener(type, h); };
 const toast = (msg, title, opts) => window.ot?.toast?.(msg, title, opts);
-
-const navigate = (viewId) => {
-  state.activeView.val = viewId;
-  const u = new URL(location.href);
-  viewId ? u.searchParams.set("v", viewId) : u.searchParams.delete("v");
-  history.replaceState(null, "", u.pathname + u.search + u.hash);
-  emit("nav:change", { viewId });
+const navigate = (v) => {
+  state.activeView.val = v;
+  const u = new URL(location.href); v ? u.searchParams.set("v", v) : u.searchParams.delete("v");
+  history.replaceState(null, "", u.pathname + u.search + u.hash); emit("nav:change", { viewId: v });
 };
 
-// 2. INDEXEDDB OFFLINE OUTBOX + OPFS MIRROR & CONTENT-ADDRESSED ASSETS (TIER 0)
-const openIdb = () => new Promise((res, rej) => {
-  const r = indexedDB.open(`${APP.appId}-kernel`, 1);
-  r.onupgradeneeded = () => r.result.createObjectStore("outbox", { keyPath: "id" });
-  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+// 2. TIER 0: TRANSACTIONAL IDB OUTBOX + OPFS MIRROR & CONTENT-ADDRESSED ASSETS
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const q = indexedDB.open(`${APP.appId}-k`, 1);
+  q.onupgradeneeded = () => q.result.createObjectStore("outbox", { keyPath: "id" });
+  q.onerror = () => rej(q.error);
+  q.onsuccess = () => { const tx = q.result.transaction("outbox", mode), r = fn(tx.objectStore("outbox")); tx.oncomplete = () => res(r?.result); tx.onerror = () => rej(tx.error); };
 });
-const syncOutboxCount = async () => {
-  const idb = await openIdb();
-  state.outboxCount.val = await new Promise((r) => { const q = idb.transaction("outbox").objectStore("outbox").count(); q.onsuccess = () => r(q.result); });
-};
-const queueOutbox = async (stmt) => {
-  const idb = await openIdb();
-  await new Promise((res, rej) => {
-    const tx = idb.transaction("outbox", "readwrite");
-    tx.objectStore("outbox").put({ id: crypto.randomUUID(), ...stmt });
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
-  });
-  await syncOutboxCount();
-};
+const syncOutbox = async () => { state.outboxCount.val = await idb("readonly", (s) => s.count()).catch(() => 0); };
 const drainOutbox = async () => {
-  const idb = await openIdb();
-  const items = await new Promise((r) => { const q = idb.transaction("outbox").objectStore("outbox").getAll(); q.onsuccess = () => r(q.result); });
+  const items = await idb("readonly", (s) => s.getAll());
   if (!items.length || !state.phoneId.val) return;
   await native.db.batch({ statements: items.map(({ sql, params }) => ({ sql, params })), tag: "*" });
-  const tx = idb.transaction("outbox", "readwrite");
-  items.forEach((i) => tx.objectStore("outbox").delete(i.id));
-  state.outboxCount.val = 0;
-  toast(`Flushed ${items.length} offline write(s)`, "Outbox Synced", { variant: "success" });
+  await idb("readwrite", (s) => { items.forEach((i) => s.delete(i.id)); });
+  state.outboxCount.val = 0; toast(`Flushed ${items.length} offline write(s)`, "Outbox Synced", { variant: "success" });
 };
-const writeOpfsMirror = async (bytes, rev) => {
-  await navigator.storage?.persist?.();
-  const fh = await (await navigator.storage.getDirectory()).getFileHandle("vault.sqlite", { create: true });
-  const w = await fh.createWritable(); await w.write(bytes); await w.close();
-  localStorage.setItem("mirror_rev", String(rev));
-};
-const sha256Hex = async (buf) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((x) => x.toString(16).padStart(2, "0")).join("");
+const opfsWrite = async (dir, name, data) => { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close(); };
 const assets = {
   put: async (blob) => {
-    const buf = await blob.arrayBuffer(), hash = await sha256Hex(buf);
-    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("assets", { create: true });
-    const fh = await dir.getFileHandle(hash, { create: true }), w = await fh.createWritable();
-    await w.write(buf); await w.close();
-    return hash;
+    const buf = await blob.arrayBuffer();
+    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    await opfsWrite(await (await navigator.storage.getDirectory()).getDirectoryHandle("assets", { create: true }), hash, buf); return hash;
   },
   get: async (hash) => (await (await (await navigator.storage.getDirectory()).getDirectoryHandle("assets", { create: true })).getFileHandle(hash)).getFile()
 };
-syncOutboxCount().catch(() => {});
+syncOutbox();
 
-// 3. URL-BOUNCE + DEFLATED #JOIN= CAPABILITY LINKS (TIER 0 / TIER 4)
-const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
-const b64uToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-const bytesToB64u = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
+// 3. TIER 0 / TIER 4: CODEC, DEFLATED #JOIN= LINKS, QR SVG & HASH BOUNCE
+const toB64u = (b) => b.toBase64 ? b.toBase64({ alphabet: "base64url", omitPadding: true }) : btoa(Array.from(b, (c) => String.fromCharCode(c)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64u = (s) => Uint8Array.fromBase64 ? Uint8Array.fromBase64(s, { alphabet: "base64url" }) : Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const pipe = (data, Stream) => { const s = new Stream("deflate-raw"), w = s.writable.getWriter(); w.write(data); w.close(); return new Response(s.readable); };
 const share = {
-  packLink: async (obj) => {
-    const cs = new CompressionStream("deflate-raw"), w = cs.writable.getWriter();
-    w.write(new TextEncoder().encode(JSON.stringify(obj))); w.close();
-    return `${location.origin}${location.pathname}#join=${bytesToB64u(new Uint8Array(await new Response(cs.readable).arrayBuffer()))}`;
-  },
-  unpackLink: async (hash = location.hash) => {
-    const m = hash.match(/join=([^&]+)/);
-    if (!m) return null;
-    const ds = new DecompressionStream("deflate-raw"), w = ds.writable.getWriter();
-    w.write(b64uToBytes(m[1])); w.close();
-    return JSON.parse(await new Response(ds.readable).text());
-  },
-  qrSvg: (text) => encodeQR(text, "svg")
+  packLink: async (obj) => `${location.origin}${location.pathname}#join=${toB64u(new Uint8Array(await pipe(new TextEncoder().encode(JSON.stringify(obj)), CompressionStream).arrayBuffer()))}`,
+  unpackLink: async (h = location.hash) => { const m = h.match(/join=([^&]+)/); return m ? JSON.parse(await pipe(fromB64u(m[1]), DecompressionStream).text()) : null; },
+  qrSvg: (txt) => encodeQR(txt, "svg")
 };
-
 const consumeHash = async () => {
-  const rpcMatch = location.hash.match(/rpc_res=([^&]+)/);
-  if (rpcMatch) {
-    const { id, res, err } = JSON.parse(new TextDecoder().decode(b64uToBytes(rpcMatch[1])));
-    history.replaceState(null, "", location.pathname + location.search);
-    emit(`bounce:${id}`, { res, err });
-    if (!err) toast("Vault updated via Phone Companion", "Synced", { variant: "success" });
-    return;
+  const r = location.hash.match(/rpc_res=([^&]+)/);
+  if (r) {
+    const { id, res, err } = JSON.parse(new TextDecoder().decode(fromB64u(r[1])));
+    history.replaceState(null, "", location.pathname + location.search); emit(`bounce:${id}`, { res, err });
+    if (!err) toast("Vault updated via Phone Companion", "Synced", { variant: "success" }); return;
   }
-  const joinData = await share.unpackLink().catch(() => null);
-  if (joinData) {
-    history.replaceState(null, "", location.pathname + location.search);
-    state.pendingJoin.val = joinData;
-    emit("share:join", joinData);
-  }
+  const join = await share.unpackLink().catch(() => null);
+  if (join) { history.replaceState(null, "", location.pathname + location.search); state.pendingJoin.val = join; emit("share:join", join); }
 };
-window.addEventListener("hashchange", consumeHash); consumeHash();
+addEventListener("hashchange", consumeHash); consumeHash();
 
-// 4. TIER 1 ENCRYPTED MESH (TRYSTERO) & POCKET SQLITE RPC PROXY
+// 4. TIER 1: TRYSTERO ENCRYPTED MESH, NATIVE PROXY & POCKET SQLITE RPC
 let room, rpc, meshSend;
-state.roomId.val = localStorage.getItem("pair_room") || APP.defaultRoom;
-state.secret.val = localStorage.getItem("pair_secret") || APP.defaultSecret;
-
 const connect = () => {
   room?.leave(); state.phoneId.val = null;
   room = joinRoom({ appId: APP.appId, password: state.secret.val }, state.roomId.val);
   room.onPeerJoin = (id) => { state.phoneId.val = id; drainOutbox(); toast("Pocket Vault connected", "P2P Live", { variant: "success" }); };
-  room.onPeerLeave = () => { state.phoneId.val = null; toast("Phone offline — using Outbox", "Offline Mode", { variant: "warning" }); };
+  room.onPeerLeave = () => { state.phoneId.val = null; toast("Phone offline — Outbox active", "Offline", { variant: "warning" }); };
   rpc = room.makeAction("rpc", { kind: "request" });
-  room.makeAction("db:changed").onReceive((info) => emit("db:changed", info));
-  room.makeAction("db:snapshot").onReceive((bytes, _, meta) => writeOpfsMirror(bytes, meta.rev));
-  const meshCh = room.makeAction("mesh:event"); meshSend = meshCh.send; meshCh.onReceive((ev) => emit("mesh:event", ev));
+  room.makeAction("db:changed").onReceive((i) => emit("db:changed", i));
+  room.makeAction("db:snapshot").onReceive(async (bytes, _, m) => { await navigator.storage?.persist?.(); await opfsWrite(await navigator.storage.getDirectory(), "vault.sqlite", bytes); localStorage.setItem("mirror_rev", String(m.rev)); });
+  const ch = room.makeAction("mesh:event"); meshSend = ch.send; ch.onReceive((ev) => emit("mesh:event", ev));
 };
-connect();
+on("mesh:reconnect", connect); on("outbox:flush", drainOutbox); connect();
 
+const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
 const native = new Proxy({}, {
   get: (_, plugin) => new Proxy({}, {
     get: (_, method) => async (args = {}) => {
       if (state.phoneId.val) return rpc.request({ plugin, method, args }, { target: state.phoneId.val, timeoutMs: 15000 });
-      if (isMobile) {
-        const p = bytesToB64u(new TextEncoder().encode(JSON.stringify({ id: crypto.randomUUID(), plugin, method, args })));
-        location.href = `pocket://rpc?req=${p}&cb=${encodeURIComponent(location.origin + location.pathname + location.search)}`;
-        return { bounced: true };
-      }
+      if (isMobile) { location.href = `pocket://rpc?req=${toB64u(new TextEncoder().encode(JSON.stringify({ id: crypto.randomUUID(), plugin, method, args })))}&cb=${encodeURIComponent(location.origin + location.pathname + location.search)}`; return { bounced: true }; }
       throw new Error("Companion phone offline");
     }
   })
 });
-
 const db = {
   query: async (sql, params = []) => {
     const k = `rc:${sql}:${JSON.stringify(params)}`;
     if (!state.phoneId.val) return JSON.parse(localStorage.getItem(k) || "[]");
-    const rows = await native.db.query({ sql, params });
-    localStorage.setItem(k, JSON.stringify(rows));
-    return rows;
+    const rows = await native.db.query({ sql, params }); localStorage.setItem(k, JSON.stringify(rows)); return rows;
   },
-  run: async (sql, params = [], tag = "*") => !state.phoneId.val ? (await queueOutbox({ sql, params }), { queued: true }) : native.db.run({ sql, params, tag }),
+  run: async (sql, params = [], tag = "*") => state.phoneId.val ? native.db.run({ sql, params, tag }) : (await idb("readwrite", (s) => s.put({ id: crypto.randomUUID(), sql, params })), await syncOutbox(), { queued: true }),
   batch: (statements, tag = "*") => native.db.batch({ statements, tag })
 };
-const mesh = {
-  publish: async (ev) => {
-    await db.run("INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?,?,?,?)", [ev.id, ev.scope, ev.kind, ev.author, ev.ref, ev.prev_hash, JSON.stringify(ev.payload), ev.ts, ev.sig], ev.kind);
-    meshSend?.(ev); emit("mesh:event", ev);
-  }
+const mesh = { publish: async (ev) => { await db.run("INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?,?,?,?)", [ev.id, ev.scope, ev.kind, ev.author, ev.ref, ev.prev_hash, JSON.stringify(ev.payload), ev.ts, ev.sig], ev.kind); meshSend?.(ev); emit("mesh:event", ev); } };
+
+// 5. TOP-LAYER DIALOG PRIMITIVE, FROZEN CTX & HOT-PLUGGER
+const tryNode = (id, fn) => { try { return fn() ?? span(); } catch (e) { return div({ role: "alert", style: "color:#dc2626" }, b(`${id}: `), small(e.message)); } };
+const mount = (id, v) => typeof v === "function" ? () => tryNode(id, v) : (v ?? span());
+const openDlg = ({ title, view, actions = [], sheet = false }) => {
+  const d = dialog({ closedby: "any", ...(sheet ? { "data-sheet": "" } : {}) },
+    div({ style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem" }, h3({ style: "margin:0" }, title || ""), button({ onclick: () => d.close(), "aria-label": "Close" }, "×")),
+    mount(title || "dialog", view),
+    actions.length ? div({ style: "display:flex;justify-content:flex-end;gap:.5rem;margin-top:.9rem" }, actions.map((a) => button({ onclick: async () => { await a.run?.(d); if (a.close !== false) d.close(); } }, a.label))) : null
+  );
+  document.body.append(d); d.addEventListener("close", () => d.remove()); d.showModal(); return d;
 };
-
-// 5. KERNEL UI TOOLKIT (ctx.ui: Sheet, Modal, Confirm, Command Palette, Skeleton, Empty)
-const activeSheet = van.state(null);
-const cmdQuery = van.state("");
-let cmdDialog, cmdInput;
-
-const safeMount = (id, view) => typeof view === "function"
-  ? () => { try { return view() ?? span(); } catch (e) { return div({ class: "slot-err", role: "alert" }, b(`${id}: `), small(e.message)); } }
-  : (view ?? span());
-
 const ui = Object.freeze({
-  openSheet: (spec) => { activeSheet.val = spec; emit("sheet:open", spec.id || spec.title); },
-  closeSheet: () => { if (!activeSheet.val) return; activeSheet.val = null; emit("sheet:close"); },
-  openModal: ({ title, view, actions = [] }) => {
-    const dlg = dialog({ closedby: "any" },
-      header({ style: "display:flex;justify-content:space-between;align-items:center;gap:.5rem" },
-        h3({ style: "margin:0" }, title || ""),
-        button({ class: "shell-btn", "aria-label": "Close", onclick: () => dlg.close() }, "×")
-      ),
-      div({ style: "margin:.75rem 0" }, safeMount(title || "modal", view)),
-      actions.length ? div({ style: "display:flex;justify-content:flex-end;gap:.5rem" }, actions.map((a) =>
-        button({ class: `shell-btn${a.primary ? " primary" : ""}`, onclick: async () => { await a.run?.(dlg); if (a.close !== false) dlg.close(); } }, a.label)
-      )) : null
-    );
-    document.body.append(dlg);
-    dlg.addEventListener("close", () => dlg.remove());
-    dlg.showModal();
-    return dlg;
-  },
-  confirm: ({ title = "Confirm", message, confirmLabel = "Confirm", danger = false }) => new Promise((resolve) => {
-    let settled = false;
-    const dlg = ui.openModal({
-      title, view: p(message),
-      actions: [
-        { label: "Cancel", run: () => { settled = true; resolve(false); } },
-        { label: confirmLabel, primary: !danger, run: () => { settled = true; resolve(true); } }
-      ]
-    });
-    dlg.addEventListener("close", () => { if (!settled) resolve(false); });
-  }),
-  openCommand: () => { cmdQuery.val = ""; cmdDialog?.showModal(); queueMicrotask(() => cmdInput?.focus()); },
-  skeleton: (lines = 3) => div({ class: "skel-stack", "aria-busy": "true", "aria-label": "Loading" }, Array.from({ length: lines }, () => div({ class: "skel-line" }))),
-  empty: ({ icon = "◌", title, detail, actionLabel, onAction }) => div({ class: "empty-box" },
-    div({ style: "font-size:1.6rem;margin-bottom:.35rem" }, icon),
-    b(title), detail ? p(small(detail)) : null,
-    actionLabel ? button({ class: "shell-btn primary", onclick: onAction }, actionLabel) : null
-  )
+  mount, open: openDlg, openSheet: (s) => openDlg({ ...s, sheet: true }), openModal: openDlg,
+  closeSheet: () => document.querySelector("dialog[data-sheet][open]")?.close(),
+  openCommand: () => emit("cmd:open"),
+  confirm: ({ title = "Confirm", message, confirmLabel = "Confirm" }) => new Promise((res) => {
+    let done = 0; const d = openDlg({ title, view: p(message), actions: [{ label: "Cancel", run: () => { done = 1; res(false); } }, { label: confirmLabel, run: () => { done = 1; res(true); } }] });
+    d.addEventListener("close", () => done || res(false));
+  })
 });
 
-// 6. FROZEN CONTEXT, FAULT-ISOLATED LOADER & HOT-PLUGGER
-const ctx = Object.freeze({ van, tags: van.tags, db, native, mesh, assets, share, state, emit, on, toast, navigate, ui });
 const registry = van.state([]);
-const loadUrl = async (url) => (await import(url)).default(ctx);
-
-registry.val = (await Promise.allSettled(APP.features.map(loadUrl)))
-  .flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
-
+const ctx = Object.freeze({ van, tags: van.tags, db, native, mesh, assets, share, state, emit, on, toast, navigate, ui, registry });
+const load = async (u) => (await import(u)).default(ctx);
+registry.val = (await Promise.allSettled(APP.features.map(load))).flatMap((r) => r.status === "fulfilled" && r.value ? [r.value] : []);
 window.plugCode = async (js) => {
   const u = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
-  try {
-    const mod = await loadUrl(u);
-    if (!mod) return;
-    if (mod.id) registry.val.find((f) => f.id === mod.id)?.dispose?.();
-    registry.val = [...registry.val.filter((f) => f.id !== mod.id), mod];
-  } finally { URL.revokeObjectURL(u); }
+  try { const m = await load(u); if (!m) return; registry.val.find((f) => f.id === m.id)?.dispose?.(); registry.val = [...registry.val.filter((f) => f.id !== m.id), m]; }
+  finally { URL.revokeObjectURL(u); }
 };
-window.unplug = (id) => {
-  registry.val.find((f) => f.id === id)?.dispose?.();
-  registry.val = registry.val.filter((f) => f.id !== id);
-};
+window.unplug = (id) => { registry.val.find((f) => f.id === id)?.dispose?.(); registry.val = registry.val.filter((f) => f.id !== id); };
 
-// 7. SLOT AGGREGATION & EVIDENCE-BASED LAYOUT RENDERERS
-const toArr = (x) => (x ? [].concat(x) : []);
-const runAction = async (a, btn) => {
-  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
-  try { const msg = await a.run(); if (msg) toast(msg, a.label, { variant: "success" }); }
-  catch (e) { toast(e.message, a.label, { variant: "danger" }); }
-  finally { if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); } }
-};
-
-const collectSlots = (fs) => {
-  const widgets = fs.flatMap((f) => toArr(f.widget).map((w, i) => ({ id: `${f.id}-w${i}`, order: 50, ...w }))).sort((a, b) => a.order - b.order);
-  const views = fs.flatMap((f) => [...toArr(f.nav), ...toArr(f.tab)].map((v, i) => ({
-    id: v.id || (i ? `${f.id}-${i}` : f.id), icon: "•", order: 50, layout: "standard", ...v
-  }))).sort((a, b) => a.order - b.order);
-
-  if (widgets.length) {
-    views.unshift({
-      id: "home", label: APP.homeLabel, icon: APP.homeIcon, order: 0, layout: "standard",
-      view: () => div({ class: "widget-grid" }, widgets.map((w) =>
-        article({ class: `widget-card${w.span === 2 ? " span-2" : w.span === "full" ? " span-full" : ""}` },
-          w.label ? header(w.label) : null, safeMount(w.id, w.view)
-        )
-      ))
-    });
-  }
-  const actions = fs.flatMap((f) => toArr(f.action));
-  const drawers = fs.flatMap((f) => toArr(f.drawer).map((d, i) => ({ id: d.id || `${f.id}-d${i}`, icon: "▤", ...d })));
-  const banners = fs.flatMap((f) => toArr(f.banner).map((bn, i) => ({ id: bn.id || `${f.id}-b${i}`, variant: "info", ...bn })));
-  const statuses = fs.flatMap((f) => toArr(f.status).map((s, i) => ({ id: `${f.id}-s${i}`, ...s })));
-  const fabs = fs.flatMap((f) => toArr(f.fab));
-  const commands = fs.flatMap((f) => toArr(f.command));
-  return { views, actions, drawers, banners, statuses, fabs, commands };
-};
-
-const currentViewId = (views) => views.some((v) => v.id === state.activeView.val) ? state.activeView.val : (views[0]?.id || null);
-
-const renderHeaderRight = (fs) => {
-  const { actions, drawers, statuses } = collectSlots(fs);
-  const primary = actions.filter((a) => a.primary);
-  const overflow = actions.filter((a) => !a.primary);
-  let drop = null;
-  if (overflow.length) {
-    const m = menu({ id: "app-actions-menu", popover: "auto" }, overflow.map((a) =>
-      button({ role: "menuitem", onclick: (e) => { m.hidePopover(); runAction(a, e.currentTarget); } }, a.icon ? `${a.icon} ` : "", a.label)
-    ));
-    drop = otDropdown(button({ class: "shell-btn", popovertarget: "app-actions-menu" }, "Actions ▾"), m);
-  }
-  return div({ class: "app-bar-right" },
-    div({ class: "app-status", "aria-live": "polite" },
-      span({ class: "status-pill" },
-        span({ class: () => `dot${state.phoneId.val ? " live" : ""}` }),
-        () => state.phoneId.val ? "Vault Live" : (state.outboxCount.val ? `Offline (${state.outboxCount.val})` : "Offline")
-      ),
-      ...statuses.map((s) => span({ class: "status-pill" }, safeMount(s.id, s.view)))
-    ),
-    ...primary.map((a) => button({ class: "shell-btn primary", onclick: (e) => runAction(a, e.currentTarget) }, a.icon ? `${a.icon} ` : "", a.label)),
-    ...drawers.map((d) => button({
-      class: "shell-btn", "aria-label": d.label, title: d.label,
-      onclick: () => activeSheet.val?.id === d.id ? ui.closeSheet() : ui.openSheet({ id: d.id, title: d.label, view: d.view })
-    }, span(d.icon), d.badge ? span({ class: "nav-badge" }, d.badge) : null)),
-    button({ class: "shell-btn", "aria-label": "Command Palette", title: "Search & Commands (Ctrl+K)", onclick: () => ui.openCommand() }, "⌘", span({ class: "kbd-hint" }, "K")),
-    button({ class: "shell-btn", "aria-label": "Toggle theme", title: "Switch Light / Dark", onclick: () => applyTheme(state.theme.val === "dark" ? "light" : "dark") }, () => state.theme.val === "dark" ? "☀" : "☾"),
-    drop
-  );
-};
-
-const renderRail = (fs) => {
-  const { views } = collectSlots(fs);
-  return aside({ class: "app-rail", "aria-label": "Primary navigation" },
-    views.length
-      ? views.map((v) => button({
-          class: "nav-btn", title: v.label,
-          "aria-current": () => currentViewId(views) === v.id ? "page" : "false",
-          onclick: () => navigate(v.id)
-        }, span({ class: "nav-ico" }, v.icon), span({ class: "nav-lbl" }, v.label), v.badge ? span({ class: "nav-badge" }, v.badge) : null))
-      : small("No views loaded.")
-  );
-};
-
-const renderViewBody = (v) => {
-  if (v.layout === "split" && v.master && v.detail) {
-    return div({
-      class: "split-pane",
-      "data-selected": () => (typeof v.hasSelection === "function" ? v.hasSelection() : Boolean(v.hasSelection)) ? "true" : "false"
-    },
-      div({ class: "split-master" }, safeMount(`${v.id}-master`, v.master)),
-      div({ class: "split-detail" },
-        v.onBack ? button({ class: "shell-btn split-back", onclick: () => v.onBack() }, "← Back") : null,
-        safeMount(`${v.id}-detail`, v.detail)
-      )
-    );
-  }
-  return safeMount(v.id, v.view);
-};
-
-const renderMain = (fs) => {
-  const { views, banners } = collectSlots(fs);
-  return main({ id: "main-content", class: "app-main", tabindex: -1 },
-    banners.length ? div({ class: "banner-stack", role: "region", "aria-live": "polite" }, banners.map((bn) =>
-      () => { const node = typeof bn.view === "function" ? bn.view() : bn.view; return node ? div({ class: `banner-item ${bn.variant}` }, node) : span({ hidden: true }); }
-    )) : null,
-    views.length
-      ? div(views.map((v) => section({
-          class: "view-host", "data-layout": v.layout,
-          hidden: () => currentViewId(views) !== v.id
-        }, renderViewBody(v))))
-      : div({ class: "view-host", "data-layout": "prose" }, ui.empty({
-          title: "No cartridges mounted",
-          detail: "Add cartridge paths to APP.features or run plugCode(...) in DevTools."
-        }))
-  );
-};
-
-const renderBottomNav = (fs) => {
-  const { views } = collectSlots(fs);
-  if (!views.length) return nav({ class: "app-bottom", hidden: true });
-  const visible = views.length > APP.mobileMaxTabs ? views.slice(0, APP.mobileMaxTabs - 1) : views;
-  const extra = views.length > APP.mobileMaxTabs ? views.slice(APP.mobileMaxTabs - 1) : [];
-  let moreBtn = null;
-  if (extra.length) {
-    const m = menu({ id: "app-more-nav", popover: "auto" }, extra.map((v) =>
-      button({ role: "menuitem", onclick: () => { m.hidePopover(); navigate(v.id); } }, `${v.icon} ${v.label}`)
-    ));
-    moreBtn = otDropdown(button({ class: "bottom-btn", popovertarget: "app-more-nav" }, span({ class: "ico" }, "⋯"), span("More")), m);
-  }
-  return nav({ class: "app-bottom", "aria-label": "Mobile navigation" },
-    ...visible.map((v) => button({
-      class: "bottom-btn",
-      "aria-current": () => currentViewId(views) === v.id ? "page" : "false",
-      onclick: () => navigate(v.id)
-    }, span({ class: "ico" }, v.icon), span(v.label), v.badge ? span({ class: "bottom-badge" }, v.badge) : null)),
-    moreBtn
-  );
-};
-
-const renderFab = (fs) => {
-  const { views, fabs } = collectSlots(fs);
-  return div({ class: "fab-wrap" }, () => {
-    const active = currentViewId(views);
-    const f = fabs.find((x) => !x.onlyOnView || x.onlyOnView === active);
-    return f ? button({ class: "fab-btn", onclick: (e) => runAction(f, e.currentTarget) }, span(f.icon || "+"), span(f.label)) : span({ hidden: true });
-  });
-};
-
-const renderSheet = () => {
-  const s = activeSheet.val;
-  if (!s) return div({ hidden: true });
-  return div({ class: "sheet-backdrop", onclick: (e) => { if (e.target === e.currentTarget) ui.closeSheet(); } },
-    aside({ class: "sheet-panel", role: "dialog", "aria-label": s.title || "Details" },
-      div({ class: "sheet-handle", "aria-hidden": "true" }),
-      div({ class: "sheet-head" },
-        h2(s.title || "Details"),
-        button({ class: "shell-btn", "aria-label": "Close sheet", onclick: () => ui.closeSheet() }, "×")
-      ),
-      safeMount(s.id || "sheet", s.view)
+// 6. DEFAULT SPATIAL OMNI-DOCK (Overridden if any cartridge exports `shell(fs)`)
+const toArr = (x) => x ? [].concat(x) : [];
+const defaultShell = (fs) => {
+  const widgets = fs.flatMap((f) => toArr(f.widget));
+  const views = fs.flatMap((f) => [...toArr(f.nav), ...toArr(f.tab)].map((v, i) => ({ id: v.id || (i ? `${f.id}-${i}` : f.id), icon: "•", order: 50, ...v }))).sort((a, b) => a.order - b.order);
+  if (widgets.length) views.unshift({ id: "home", label: "Home", icon: "⌂", order: 0, view: () => div({ style: "display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))" }, widgets.map((w) => div({ style: "border:1px solid var(--bd);border-radius:12px;padding:1rem" }, w.label ? b(w.label) : null, mount(w.label || "w", w.view)))) });
+  const actions = fs.flatMap((f) => [...toArr(f.action), ...toArr(f.drawer).map((d) => ({ label: d.label, icon: d.icon || "▤", run: () => ui.openSheet({ title: d.label, view: d.view }) }))]);
+  const active = () => views.some((v) => v.id === state.activeView.val) ? state.activeView.val : views[0]?.id;
+  return div(
+    main({ id: "main-content" }, views.length
+      ? views.map((v) => section({ "data-layout": v.layout || "standard", hidden: () => active() !== v.id }, mount(v.id, v.view)))
+      : p({ style: "text-align:center;opacity:.6;margin-top:25dvh" }, "No cartridges loaded — add to APP.features or call plugCode(...)")),
+    nav({ class: "dock", "aria-label": "Navigation" },
+      span({ class: "dot", "data-live": () => state.phoneId.val ? "1" : "0", title: () => state.phoneId.val ? "Vault Live" : `Offline (${state.outboxCount.val})` }),
+      ...views.map((v) => button({ "aria-current": () => active() === v.id ? "page" : "false", onclick: () => navigate(v.id) }, v.icon, " ", v.label)),
+      actions.length ? button({ title: "Actions", onclick: () => ui.openSheet({ title: APP.name, view: div({ style: "display:grid;gap:.5rem" }, actions.map((a) => button({ onclick: async () => { ui.closeSheet(); try { const m = await a.run(); if (m) toast(m, a.label); } catch (e) { toast(e.message, a.label, { variant: "danger" }); } } }, a.icon ? `${a.icon} ` : "", a.label))) }) }, "⋯") : null,
+      fs.some((f) => f.id === "cmd") ? button({ title: "Command Palette (⌘K)", onclick: () => emit("cmd:open") }, "⌘") : null
     )
   );
 };
-
-// Persistent Command Palette Dialog (Ctrl+K / Cmd+K)
-cmdInput = input({ type: "search", placeholder: "Jump to view, drawer, or run command...", oninput: (e) => { cmdQuery.val = e.target.value; } });
-cmdDialog = dialog({ class: "cmd-dialog", closedby: "any", "aria-label": "Command Palette" },
-  div({ class: "cmd-box" },
-    cmdInput,
-    () => {
-      const q = cmdQuery.val.trim().toLowerCase();
-      const { views, actions, drawers, commands } = collectSlots(registry.val);
-      const entries = [
-        ...views.map((v) => ({ label: `Go to ${v.label}`, group: "View", run: () => navigate(v.id) })),
-        ...drawers.map((d) => ({ label: `Open ${d.label}`, group: "Drawer", run: () => ui.openSheet({ id: d.id, title: d.label, view: d.view }) })),
-        ...actions.map((a) => ({ label: a.label, group: "Action", run: () => runAction(a) })),
-        ...commands.map((c) => ({ label: c.label, group: c.group || "Command", keywords: c.keywords || "", run: c.run }))
-      ].filter((x) => !q || `${x.label} ${x.group} ${x.keywords || ""}`.toLowerCase().includes(q));
-      return entries.length
-        ? ul({ class: "cmd-list" }, entries.map((item) => li(button({
-            class: "shell-btn cmd-item",
-            onclick: () => { cmdDialog.close(); item.run(); }
-          }, span(item.label), small(item.group)))))
-        : p(small("No matching commands."));
-    }
-  )
-);
-
-window.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); ui.openCommand(); }
-  else if (e.key === "Escape" && activeSheet.val && !document.querySelector("dialog[open]")) ui.closeSheet();
-});
-
-van.add(document.body,
-  div({ class: "app-shell", "data-rail": () => state.railCompact.val ? "compact" : "expanded" },
-    header({ class: "app-header" },
-      div({ class: "app-brand" },
-        button({
-          class: "shell-btn rail-toggle", "aria-label": "Toggle sidebar width",
-          onclick: () => { state.railCompact.val = !state.railCompact.val; localStorage.setItem("ui_rail", state.railCompact.val ? "compact" : "expanded"); }
-        }, "☰"),
-        h1(APP.name)
-      ),
-      () => renderHeaderRight(registry.val)
-    ),
-    () => renderRail(registry.val),
-    () => renderMain(registry.val),
-    () => renderBottomNav(registry.val)
-  ),
-  () => renderFab(registry.val),
-  () => renderSheet(),
-  cmdDialog
-);
+van.add(document.body, () => { const s = registry.val.find((f) => typeof f.shell === "function"); return s ? tryNode(s.id || "shell", () => s.shell(registry.val)) : defaultShell(registry.val); });
 </script>
 </body>
 </html>
