@@ -58,5 +58,6 @@ return { id: 'recovery', dispose: () => offs.forEach(f => f && f()),
 tab: { id: 'recovery', label: 'Recovery', icon: '⚡', order: 40, layout: 'wide', view: () => div(() => view()) },
 widget: { label: 'Readiness', view: () => div(() => { const m = model(); return div({ style: 'display:flex;justify-content:space-between;align-items:center' }, div(strong(m.spike ? 'Load Spike Warning' : m.cal[0].st), small(` · ACWR ${m.suppressed ? 'Cal' : m.ratio.toFixed(2)}`)), button({ onclick: () => openLog() }, 'Log')); }) },
 action: { label: 'Log Recovery', icon: '⚡', run: () => openLog() },
-command: { label: 'Post-Workout Recovery Log', group: 'Fitness', keywords: ['rpe', 'borg', 'soreness', 'ewma', 'readiness'], run: () => openLog() } };
+command: { label: 'Post-Workout Recovery Log', group: 'Fitness', keywords: ['rpe', 'borg', 'soreness', 'ewma', 'readiness'], run: () => openLog() } 
+drawer: { label: 'Recovery & Readiness', icon: '⚡', view: () => div(() => view()) } };
 };
