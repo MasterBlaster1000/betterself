@@ -174,7 +174,11 @@ const ui = Object.freeze({
 const registry = van.state([]);
 const ctx = Object.freeze({ van, tags: van.tags, db, native, mesh, assets, share, state, emit, on, toast, navigate, ui, registry });
 const load = async (u) => (await import(u)).default(ctx);
-registry.val = (await Promise.allSettled(APP.features.map(load))).flatMap((r) => r.status === "fulfilled" && r.value ? [r.value] : []);
+registry.val = (await Promise.allSettled(APP.features.map(load))).flatMap((r, i) =>
+  r.status === "fulfilled" && r.value
+    ? [r.value]
+    : (console.error("Feature failed:", APP.features[i], r.reason), [])
+);
 window.plugCode = async (js) => {
   const u = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
   try { const m = await load(u); if (!m) return; registry.val.find((f) => f.id === m.id)?.dispose?.(); registry.val = [...registry.val.filter((f) => f.id !== m.id), m]; }
