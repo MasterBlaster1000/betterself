@@ -35,7 +35,7 @@
 <body>
 <script type="module">
 import van from "https://cdn.jsdelivr.net/gh/vanjs-org/van/public/van-1.6.2.min.js";
-import { joinRoom } from "https://esm.run/trystero";
+import { joinRoom } from "https://esm.run/trystero@0.27";
 import encodeQR from "https://esm.sh/qr@0.7.2";
 
 // 0. APP MANIFEST (Only section edited per application)
@@ -112,17 +112,20 @@ const consumeHash = async () => {
 };
 addEventListener("hashchange", consumeHash); consumeHash();
 
-// 4. TIER 1: TRYSTERO ENCRYPTED MESH, NATIVE PROXY & POCKET SQLITE RPC
+// 4. TIER 1: TRYSTERO v0.27 ENCRYPTED MESH, NATIVE PROXY & POCKET SQLITE RPC
 let room, rpc, meshSend;
-const connect = () => {
-  room?.leave(); state.phoneId.val = null;
-  room = joinRoom({ appId: APP.appId, password: state.secret.val }, state.roomId.val);
-  room.onPeerJoin = (id) => { state.phoneId.val = id; drainOutbox(); toast("Pocket Vault connected", "P2P Live", { variant: "success" }); };
-  room.onPeerLeave = () => { state.phoneId.val = null; toast("Phone offline — Outbox active", "Offline", { variant: "warning" }); };
-  rpc = room.makeAction("rpc", { kind: "request" });
-  room.makeAction("db:changed").onReceive((i) => emit("db:changed", i));
-  room.makeAction("db:snapshot").onReceive(async (bytes, _, m) => { await navigator.storage?.persist?.(); await opfsWrite(await navigator.storage.getDirectory(), "vault.sqlite", bytes); localStorage.setItem("mirror_rev", String(m.rev)); });
-  const ch = room.makeAction("mesh:event"); meshSend = ch.send; ch.onReceive((ev) => emit("mesh:event", ev));
+const connect = async () => {
+  try {
+    await room?.leave(); state.phoneId.val = null;
+    room = joinRoom({ appId: APP.appId, password: state.secret.val }, state.roomId.val);
+    room.onError?.((err) => console.warn("Trystero:", err));
+    room.onPeerJoin(({ peerId }) => { state.phoneId.val = peerId; drainOutbox().catch(() => {}); toast("Pocket Vault connected", "P2P Live", { variant: "success" }); });
+    room.onPeerLeave(({ peerId }) => { if (state.phoneId.val === peerId) { state.phoneId.val = null; toast("Phone offline — Outbox active", "Offline", { variant: "warning" }); } });
+    rpc = room.makeAction("rpc", { kind: "request" });
+    room.makeAction("db:changed").onMessage((i) => emit("db:changed", i));
+    room.makeAction("db:snapshot").onMessage(async (bytes, { metadata } = {}) => { await navigator.storage?.persist?.(); await opfsWrite(await navigator.storage.getDirectory(), "vault.sqlite", bytes); localStorage.setItem("mirror_rev", String(metadata?.rev ?? "")); });
+    const ch = room.makeAction("mesh:event"); meshSend = ch.send; ch.onMessage((ev) => emit("mesh:event", ev));
+  } catch (e) { console.warn("Mesh offline:", e); }
 };
 on("mesh:reconnect", connect); on("outbox:flush", drainOutbox); connect();
 
