@@ -12,17 +12,11 @@
     main { max-width: var(--w, 1080px); margin: 0 auto; padding: 1rem 1rem 6rem; container: main / inline-size; }
     main:has(> [data-layout="prose"]:not([hidden])) { --w: 66ch; }
     main:has(> [data-layout="wide"]:not([hidden])) { --w: 100%; }
-    .dock {
-      position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50%; z-index: 40;
-      display: flex; align-items: center; gap: .25rem; padding: .35rem .45rem; max-width: calc(100vw - 1.25rem);
-      overflow-x: auto; scrollbar-width: none; border-radius: 999px; border: 1px solid var(--bd);
-      background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(18px) saturate(1.5);
-      box-shadow: 0 10px 30px color-mix(in srgb, #000 18%, transparent);
-    }
+    .dock { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50%; z-index: 40; display: flex; align-items: center; gap: .25rem; padding: .35rem .45rem; max-width: calc(100vw - 1.25rem); overflow-x: auto; scrollbar-width: none; border-radius: 999px; border: 1px solid var(--bd); background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(18px) saturate(1.5); box-shadow: 0 10px 30px color-mix(in srgb, #000 18%, transparent); }
     .dock button { margin: 0; min-height: 38px; padding: .35rem .75rem; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: .35rem; font: 500 .86rem/1 inherit; }
     .dock button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
     .dock button[aria-current="page"] { background: var(--ac); color: #fff; }
-    .dot { width: 8px; height: 8px; margin-inline: .35rem; border-radius: 50%; background: #d97706; flex: none; }
+    .dot { width: 8px; height: 8px; margin-inline: .35rem; border-radius: 50%; background: #d97706; flex: none; cursor: pointer; }
     .dot[data-live="1"] { background: #16a34a; }
     dialog { border: 1px solid var(--bd); border-radius: 14px; background: var(--bg); padding: 1rem; width: min(520px, 94vw); max-height: 86dvh; transition: opacity .18s, translate .18s, overlay .18s allow-discrete, display .18s allow-discrete; }
     dialog::backdrop { background: #0006; backdrop-filter: blur(4px); }
@@ -38,17 +32,23 @@ import van from "https://cdn.jsdelivr.net/gh/vanjs-org/van/public/van-1.6.2.min.
 import { joinRoom } from "https://esm.run/trystero@0.27";
 import encodeQR from "https://esm.sh/qr@0.7.2";
 
-// 0. APP MANIFEST (Only section edited per application)
+// 0. APP MANIFEST
 const APP = Object.freeze({
   name: "Zero-Cloud Pocket Hub", appId: "zero-cloud-pocket",
   room: "vault-room-1", secret: "master-derived-secret",
-  features: ["./f/cmd.js", "./f/vault.js", "./f/leaderboard.js", "./f/chat.js", "./f/invite-qr.js", "./f/post-workout.js", "./f/strength-log.js", "./f/cardio-log.js", "./f/workout-planner.js", "./f/fitness-corr-ledger.js", "./f/sleep-engine.js", "./f/hrv-engine.js"]
+  features: [
+    "./f/kernel-dock.js", "./f/kernel-sync.js",
+    "./f/cmd.js", "./f/vault.js", "./f/leaderboard.js", "./f/chat.js", "./f/invite-qr.js",
+    "./f/post-workout.js", "./f/strength-log.js", "./f/cardio-log.js",
+    "./f/workout-planner.js", "./f/fitness-corr-ledger.js", "./f/sleep-engine.js", "./f/hrv-engine.js"
+  ]
 });
 document.title = APP.name;
-const { div, main, nav, section, dialog, button, span, b, small, p, h3 } = van.tags;
+const { div, main, dialog, button, span, b, small, p, h3 } = van.tags;
 
 // 1. STATE PROXY, BUS & ROUTER
 const state = new Proxy({}, { get: (t, k) => typeof k === "symbol" ? t[k] : (t[k] ??= van.state(null)) });
+state.appId.val = APP.appId;
 state.outboxCount.val = 0;
 state.activeView.val = new URLSearchParams(location.search).get("v");
 state.roomId.val = localStorage.getItem("pair_room") || APP.room;
@@ -65,21 +65,13 @@ const navigate = (v) => {
   history.replaceState(null, "", u.pathname + u.search + u.hash); emit("nav:change", { viewId: v });
 };
 
-// 2. TIER 0: TRANSACTIONAL IDB OUTBOX + OPFS MIRROR & CONTENT-ADDRESSED ASSETS
-const idb = (mode, fn) => new Promise((res, rej) => {
+// 2. TIER 0: IDB OUTBOX WRITER, OPFS ASSETS & SHARE CODEC
+const idbPut = (row) => new Promise((res, rej) => {
   const q = indexedDB.open(`${APP.appId}-k`, 1);
   q.onupgradeneeded = () => q.result.createObjectStore("outbox", { keyPath: "id" });
   q.onerror = () => rej(q.error);
-  q.onsuccess = () => { const tx = q.result.transaction("outbox", mode), r = fn(tx.objectStore("outbox")); tx.oncomplete = () => res(r?.result); tx.onerror = () => rej(tx.error); };
+  q.onsuccess = () => { const tx = q.result.transaction("outbox", "readwrite"); tx.objectStore("outbox").put(row); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); };
 });
-const syncOutbox = async () => { state.outboxCount.val = await idb("readonly", (s) => s.count()).catch(() => 0); };
-const drainOutbox = async () => {
-  const items = await idb("readonly", (s) => s.getAll());
-  if (!items.length || !state.phoneId.val) return;
-  await native.db.batch({ statements: items.map(({ sql, params }) => ({ sql, params })), tag: "*" });
-  await idb("readwrite", (s) => { items.forEach((i) => s.delete(i.id)); });
-  state.outboxCount.val = 0; toast(`Flushed ${items.length} offline write(s)`, "Outbox Synced", { variant: "success" });
-};
 const opfsWrite = async (dir, name, data) => { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close(); };
 const assets = {
   put: async (blob) => {
@@ -89,9 +81,6 @@ const assets = {
   },
   get: async (hash) => (await (await (await navigator.storage.getDirectory()).getDirectoryHandle("assets", { create: true })).getFileHandle(hash)).getFile()
 };
-syncOutbox();
-
-// 3. TIER 0 / TIER 4: CODEC, DEFLATED #JOIN= LINKS, QR SVG & HASH BOUNCE
 const toB64u = (b) => b.toBase64 ? b.toBase64({ alphabet: "base64url", omitPadding: true }) : btoa(Array.from(b, (c) => String.fromCharCode(c)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const fromB64u = (s) => Uint8Array.fromBase64 ? Uint8Array.fromBase64(s, { alphabet: "base64url" }) : Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const pipe = (data, Stream) => { const s = new Stream("deflate-raw"), w = s.writable.getWriter(); w.write(data); w.close(); return new Response(s.readable); };
@@ -100,26 +89,15 @@ const share = {
   unpackLink: async (h = location.hash) => { const m = h.match(/join=([^&]+)/); return m ? JSON.parse(await pipe(fromB64u(m[1]), DecompressionStream).text()) : null; },
   qrSvg: (txt) => encodeQR(txt, "svg")
 };
-const consumeHash = async () => {
-  const r = location.hash.match(/rpc_res=([^&]+)/);
-  if (r) {
-    const { id, res, err } = JSON.parse(new TextDecoder().decode(fromB64u(r[1])));
-    history.replaceState(null, "", location.pathname + location.search); emit(`bounce:${id}`, { res, err });
-    if (!err) toast("Vault updated via Phone Companion", "Synced", { variant: "success" }); return;
-  }
-  const join = await share.unpackLink().catch(() => null);
-  if (join) { history.replaceState(null, "", location.pathname + location.search); state.pendingJoin.val = join; emit("share:join", join); }
-};
-addEventListener("hashchange", consumeHash); consumeHash();
 
-// 4. TIER 1: TRYSTERO v0.27 ENCRYPTED MESH, NATIVE PROXY & POCKET SQLITE RPC
+// 3. TIER 1: TRYSTERO ENCRYPTED MESH, NATIVE PROXY & POCKET SQLITE RPC
 let room, rpc, meshSend;
 const connect = async () => {
   try {
     await room?.leave(); state.phoneId.val = null;
     room = joinRoom({ appId: APP.appId, password: state.secret.val }, state.roomId.val);
     room.onError?.((err) => console.warn("Trystero:", err));
-    room.onPeerJoin(({ peerId }) => { state.phoneId.val = peerId; drainOutbox().catch(() => {}); toast("Pocket Vault connected", "P2P Live", { variant: "success" }); });
+    room.onPeerJoin(({ peerId }) => { state.phoneId.val = peerId; emit("outbox:flush"); toast("Pocket Vault connected", "P2P Live", { variant: "success" }); });
     room.onPeerLeave(({ peerId }) => { if (state.phoneId.val === peerId) { state.phoneId.val = null; toast("Phone offline — Outbox active", "Offline", { variant: "warning" }); } });
     rpc = room.makeAction("rpc", { kind: "request" });
     room.makeAction("db:changed").onMessage((i) => emit("db:changed", i));
@@ -127,7 +105,7 @@ const connect = async () => {
     const ch = room.makeAction("mesh:event"); meshSend = ch.send; ch.onMessage((ev) => emit("mesh:event", ev));
   } catch (e) { console.warn("Mesh offline:", e); }
 };
-on("mesh:reconnect", connect); on("outbox:flush", drainOutbox); connect();
+on("mesh:reconnect", connect); connect();
 
 const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
 const native = new Proxy({}, {
@@ -145,12 +123,14 @@ const db = {
     if (!state.phoneId.val) return JSON.parse(localStorage.getItem(k) || "[]");
     const rows = await native.db.query({ sql, params }); localStorage.setItem(k, JSON.stringify(rows)); return rows;
   },
-  run: async (sql, params = [], tag = "*") => state.phoneId.val ? native.db.run({ sql, params, tag }) : (await idb("readwrite", (s) => s.put({ id: crypto.randomUUID(), sql, params })), await syncOutbox(), { queued: true }),
+  run: async (sql, params = [], tag = "*") => state.phoneId.val
+    ? native.db.run({ sql, params, tag })
+    : (await idbPut({ id: crypto.randomUUID(), sql, params }), state.outboxCount.val++, emit("db:changed", { tag, queued: true }), { queued: true }),
   batch: (statements, tag = "*") => native.db.batch({ statements, tag })
 };
 const mesh = { publish: async (ev) => { await db.run("INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?,?,?,?)", [ev.id, ev.scope, ev.kind, ev.author, ev.ref, ev.prev_hash, JSON.stringify(ev.payload), ev.ts, ev.sig], ev.kind); meshSend?.(ev); emit("mesh:event", ev); } };
 
-// 5. TOP-LAYER DIALOG PRIMITIVE, FROZEN CTX & HOT-PLUGGER
+// 4. TOP-LAYER DIALOG PRIMITIVE, FROZEN CTX & HOT-PLUGGER
 const tryNode = (id, fn) => { try { return fn() ?? span(); } catch (e) { return div({ role: "alert", style: "color:#dc2626" }, b(`${id}: `), small(e.message)); } };
 const mount = (id, v) => typeof v === "function" ? () => tryNode(id, v) : (v ?? span());
 const openDlg = ({ title, view, actions = [], sheet = false }) => {
@@ -175,9 +155,7 @@ const registry = van.state([]);
 const ctx = Object.freeze({ van, tags: van.tags, db, native, mesh, assets, share, state, emit, on, toast, navigate, ui, registry });
 const load = async (u) => (await import(u)).default(ctx);
 registry.val = (await Promise.allSettled(APP.features.map(load))).flatMap((r, i) =>
-  r.status === "fulfilled" && r.value
-    ? [r.value]
-    : (console.error("Feature failed:", APP.features[i], r.reason), [])
+  r.status === "fulfilled" && r.value ? [r.value] : (console.error("Feature failed:", APP.features[i], r.reason), [])
 );
 window.plugCode = async (js) => {
   const u = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
@@ -186,27 +164,10 @@ window.plugCode = async (js) => {
 };
 window.unplug = (id) => { registry.val.find((f) => f.id === id)?.dispose?.(); registry.val = registry.val.filter((f) => f.id !== id); };
 
-// 6. DEFAULT SPATIAL OMNI-DOCK (Overridden if any cartridge exports `shell(fs)`)
-const toArr = (x) => x ? [].concat(x) : [];
-const defaultShell = (fs) => {
-  const widgets = fs.flatMap((f) => toArr(f.widget));
-  const views = fs.flatMap((f) => [...toArr(f.nav), ...toArr(f.tab)].map((v, i) => ({ id: v.id || (i ? `${f.id}-${i}` : f.id), icon: "•", order: 50, ...v }))).sort((a, b) => a.order - b.order);
-  if (widgets.length) views.unshift({ id: "home", label: "Home", icon: "⌂", order: 0, view: () => div({ style: "display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))" }, widgets.map((w) => div({ style: "border:1px solid var(--bd);border-radius:12px;padding:1rem" }, w.label ? b(w.label) : null, mount(w.label || "w", w.view)))) });
-  const actions = fs.flatMap((f) => [...toArr(f.action), ...toArr(f.drawer).map((d) => ({ label: d.label, icon: d.icon || "▤", run: () => ui.openSheet({ title: d.label, view: d.view }) }))]);
-  const active = () => views.some((v) => v.id === state.activeView.val) ? state.activeView.val : views[0]?.id;
-  return div(
-    main({ id: "main-content" }, views.length
-      ? views.map((v) => section({ "data-layout": v.layout || "standard", hidden: () => active() !== v.id }, mount(v.id, v.view)))
-      : p({ style: "text-align:center;opacity:.6;margin-top:25dvh" }, "No cartridges loaded — add to APP.features or call plugCode(...)")),
-    nav({ class: "dock", "aria-label": "Navigation" },
-      span({ class: "dot", "data-live": () => state.phoneId.val ? "1" : "0", title: () => state.phoneId.val ? "Vault Live" : `Offline (${state.outboxCount.val})` }),
-      ...views.map((v) => button({ "aria-current": () => active() === v.id ? "page" : "false", onclick: () => navigate(v.id) }, v.icon, " ", v.label)),
-      actions.length ? button({ title: "Actions", onclick: () => ui.openSheet({ title: APP.name, view: div({ style: "display:grid;gap:.5rem" }, actions.map((a) => button({ onclick: async () => { ui.closeSheet(); try { const m = await a.run(); if (m) toast(m, a.label); } catch (e) { toast(e.message, a.label, { variant: "danger" }); } } }, a.icon ? `${a.icon} ` : "", a.label))) }) }, "⋯") : null,
-      fs.some((f) => f.id === "cmd") ? button({ title: "Command Palette (⌘K)", onclick: () => emit("cmd:open") }, "⌘") : null
-    )
-  );
-};
-van.add(document.body, () => { const s = registry.val.find((f) => typeof f.shell === "function"); return s ? tryNode(s.id || "shell", () => s.shell(registry.val)) : defaultShell(registry.val); });
+van.add(document.body, () => {
+  const s = registry.val.find((f) => typeof f.shell === "function");
+  return s ? tryNode(s.id || "shell", () => s.shell(registry.val)) : main({ id: "main-content" }, p({ style: "text-align:center;opacity:.6;margin-top:25dvh" }, "No shell cartridge loaded"));
+});
 </script>
 </body>
 </html>
