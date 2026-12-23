@@ -20,7 +20,6 @@ export default ({ van, tags, db, on }) => {
   return {
     id: "cardio-steps",
     dispose() { unsubs.splice(0).forEach(u => u?.()); },
-    nav: { id: "cardio-steps", label: "Steps", icon: "👟", order: 3.01, view },
     widget: { label: "Daily Steps", view: () => div({ style: st }, b(() => `${steps.val.steps.toLocaleString()} steps (${steps.val.src})`)) }
   };
 };
