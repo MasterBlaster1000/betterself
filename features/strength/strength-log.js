@@ -20,5 +20,5 @@ export default ({ van, tags, db, state, emit, on }) => {
       num(s, 'w'), num(s, 'r'), button({ onclick: () => save({ ...s, done: s.done ? 0 : 1 }) }, s.done ? '✓' : 'Log'), button({ onclick: () => add(s.ex) }, '+')
     )))
   );
-  return { id: 'strength-log', dispose: () => off.forEach(f => f?.()), tab: { id: 'strength-log', label: 'Log', icon: '🏋️', order: 2, view } };
+  return { id: 'strength-log', dispose: () => off.forEach(f => f?.()) };
 };
