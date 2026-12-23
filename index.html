@@ -36,12 +36,7 @@ import encodeQR from "https://esm.sh/qr@0.7.2";
 const APP = Object.freeze({
   name: "Zero-Cloud Pocket Hub", appId: "zero-cloud-pocket",
   room: "vault-room-1", secret: "master-derived-secret",
-  features: [
-    "./f/kernel-dock.js", "./f/kernel-sync.js",
-    "./f/cmd.js", "./f/vault.js", "./f/leaderboard.js", "./f/chat.js", "./f/invite-qr.js",
-    "./f/post-workout.js", "./f/strength-log.js", "./f/cardio-log.js",
-    "./f/workout-planner.js", "./f/fitness-corr-ledger.js", "./f/sleep-engine.js", "./f/hrv-engine.js"
-  ]
+  moduleDirs: ["./kernel/", "./features/"]
 });
 document.title = APP.name;
 const { div, main, dialog, button, span, b, small, p, h3 } = van.tags;
@@ -130,7 +125,7 @@ const db = {
 };
 const mesh = { publish: async (ev) => { await db.run("INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?,?,?,?)", [ev.id, ev.scope, ev.kind, ev.author, ev.ref, ev.prev_hash, JSON.stringify(ev.payload), ev.ts, ev.sig], ev.kind); meshSend?.(ev); emit("mesh:event", ev); } };
 
-// 4. TOP-LAYER DIALOG PRIMITIVE, FROZEN CTX & HOT-PLUGGER
+// 4. TOP-LAYER DIALOG PRIMITIVE, FROZEN CTX & RECURSIVE HOT-PLUGGER
 const tryNode = (id, fn) => { try { return fn() ?? span(); } catch (e) { return div({ role: "alert", style: "color:#dc2626" }, b(`${id}: `), small(e.message)); } };
 const mount = (id, v) => typeof v === "function" ? () => tryNode(id, v) : (v ?? span());
 const openDlg = ({ title, view, actions = [], sheet = false }) => {
@@ -151,11 +146,73 @@ const ui = Object.freeze({
   })
 });
 
+const toDirUrl = (dir, base = location.href) => {
+  const u = new URL(dir, base);
+  if (!u.pathname.endsWith("/")) u.pathname += "/";
+  u.search = ""; u.hash = "";
+  return u;
+};
+const parseEntries = (data, dirUrl, isHtml) => {
+  const files = [], subdirs = [];
+  const push = (raw, isDir) => {
+    if (!raw || raw.startsWith("#") || raw.startsWith("?") || /^(mailto:|javascript:)/i.test(raw)) return;
+    let u; try { u = new URL(raw, dirUrl); } catch { return; }
+    if (u.origin !== dirUrl.origin || !u.pathname.startsWith(dirUrl.pathname) || u.search || u.hash) return;
+    const rel = u.pathname.slice(dirUrl.pathname.length);
+    if (!rel || rel.split("/").some((s) => s.startsWith("."))) return;
+    if (/\.m?js$/i.test(u.pathname)) files.push(u.href);
+    else if (isDir) subdirs.push(toDirUrl(u.href));
+  };
+  if (isHtml) {
+    const doc = new DOMParser().parseFromString(data, "text/html");
+    if (doc.querySelector('script[type="module"]')) return { files, subdirs, fallback: true };
+    for (const a of doc.querySelectorAll("a[href]")) {
+      const href = a.getAttribute("href")?.trim() || "", txt = a.textContent?.trim() || "";
+      push(href, href.endsWith("/") || txt.endsWith("/") || /\b(folder|dir|directory)\b/i.test(a.className));
+    }
+  } else {
+    const list = Array.isArray(data) ? data : (data?.entries || [...(data?.files || []), ...(data?.modules || []), ...(data?.dirs || []).map((d) => ({ name: d, type: "directory" }))]);
+    for (const it of list) {
+      const raw = typeof it === "string" ? it : (it?.href || it?.path || it?.name || "");
+      const isDir = typeof it === "object" ? /^(dir|directory)$/i.test(it.type || "") || it.is_dir === true || raw.endsWith("/") : raw.endsWith("/");
+      push(raw, isDir);
+    }
+  }
+  return { files: [...new Set(files)].sort(), subdirs: [...new Set(subdirs)].sort(), fallback: false };
+};
+const scanDir = async (dirUrl, visited) => {
+  if (visited.has(dirUrl.href)) return [];
+  visited.add(dirUrl.href);
+  let res, entries = { files: [], subdirs: [], fallback: false };
+  try {
+    res = await fetch(dirUrl.href, { headers: { Accept: "application/json, text/html;q=0.9" } });
+    if (res.ok) {
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("json")) entries = parseEntries(await res.json(), dirUrl, false);
+      else if (ct.includes("html")) entries = parseEntries(await res.text(), dirUrl, true);
+    }
+  } catch (e) { console.warn("Dir scan failed:", dirUrl.href, e); }
+  if (!res?.ok || entries.fallback || (!entries.files.length && !entries.subdirs.length)) {
+    try {
+      const j = await fetch(new URL("index.json", dirUrl).href);
+      if (j.ok) entries = parseEntries(await j.json(), dirUrl, false);
+    } catch {}
+  }
+  const nested = await Promise.all(entries.subdirs.map((d) => scanDir(d, visited)));
+  return [...entries.files, ...nested.flat()];
+};
+const discoverModules = async (dirs) => {
+  const visited = new Set();
+  const batches = await Promise.all(dirs.map((d) => scanDir(toDirUrl(d), visited)));
+  return [...new Set(batches.flat())];
+};
+
 const registry = van.state([]);
 const ctx = Object.freeze({ van, tags: van.tags, db, native, mesh, assets, share, state, emit, on, toast, navigate, ui, registry });
-const load = async (u) => (await import(u)).default(ctx);
-registry.val = (await Promise.allSettled(APP.features.map(load))).flatMap((r, i) =>
-  r.status === "fulfilled" && r.value ? [r.value] : (console.error("Feature failed:", APP.features[i], r.reason), [])
+const load = async (u) => { const m = await import(u); return typeof m.default === "function" ? m.default(ctx) : null; };
+const moduleUrls = await discoverModules(APP.moduleDirs);
+registry.val = (await Promise.allSettled(moduleUrls.map(load))).flatMap((r, i) =>
+  r.status === "fulfilled" && r.value ? [r.value] : (r.status === "rejected" && console.error("Module failed:", moduleUrls[i], r.reason), [])
 );
 window.plugCode = async (js) => {
   const u = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
