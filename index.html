@@ -152,6 +152,49 @@ const toDirUrl = (dir, base = location.href) => {
   u.search = ""; u.hash = "";
   return u;
 };
+const getGhConfig = () => {
+  if (APP.github?.owner && APP.github?.repo) return APP.github;
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+  if (!m) return null;
+  const segs = location.pathname.replace(/\/[^/]*\.[^/]*$/, "/").split("/").filter(Boolean);
+  return {
+    owner: m[1],
+    repo: segs.length ? segs[0] : location.hostname,
+    branch: APP.github?.branch || "HEAD",
+    rootPath: segs.length > 1 ? segs.slice(1).join("/") : ""
+  };
+};
+const fetchGhTree = async ({ owner, repo, branch }) => {
+  const cacheKey = `gh_tree:${owner}/${repo}`;
+  const cached = (() => { try { return JSON.parse(localStorage.getItem(cacheKey) || "null"); } catch { return null; } })();
+  const branches = [...new Set([branch, "HEAD", "main", "gh-pages", "master"].filter(Boolean))];
+  for (const br of branches) {
+    const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(br)}?recursive=1`;
+    const headers = { Accept: "application/vnd.github+json" };
+    if (cached?.br === br && cached.etag) headers["If-None-Match"] = cached.etag;
+    try {
+      const res = await fetch(url, { headers });
+      if (res.status === 304 && cached?.tree) return cached.tree;
+      if (res.ok) {
+        const data = await res.json();
+        const tree = (data.tree || []).filter((n) => n.type === "blob" && /\.m?js$/i.test(n.path)).map((n) => n.path);
+        try { localStorage.setItem(cacheKey, JSON.stringify({ br, etag: res.headers.get("etag"), tree })); } catch {}
+        return tree;
+      }
+      if (res.status === 403 || res.status === 429) break;
+    } catch (e) { console.warn("GitHub tree fetch failed:", br, e); break; }
+  }
+  return cached?.tree || null;
+};
+const pickFromGhTree = (tree, dir, rootPrefix, siteBase) => {
+  const relDir = new URL(dir, `https://x/${rootPrefix}`).pathname.slice(1).replace(/\/?$/, "/");
+  const match = (prefix, strip) => tree
+    .filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).split("/").some((s) => s.startsWith(".")))
+    .sort()
+    .map((p) => new URL(p.slice(strip.length).split("/").map(encodeURIComponent).join("/"), siteBase).href);
+  const urls = match(relDir, rootPrefix);
+  return urls.length || rootPrefix ? urls : match(`docs/${relDir}`, "docs/");
+};
 const parseEntries = (data, dirUrl, isHtml) => {
   const files = [], subdirs = [];
   const push = (raw, isDir) => {
@@ -202,18 +245,34 @@ const scanDir = async (dirUrl, visited) => {
   return [...entries.files, ...nested.flat()];
 };
 const discoverModules = async (dirs) => {
+  const siteBase = new URL("./", location.href);
+  const gh = getGhConfig();
+  if (gh) {
+    const tree = await fetchGhTree(gh);
+    if (tree) {
+      const rootPrefix = gh.rootPath ? `${gh.rootPath.replace(/\/+$/, "")}/` : "";
+      const groups = dirs.map((d) => pickFromGhTree(tree, d, rootPrefix, siteBase));
+      if (groups.some((g) => g.length)) return groups;
+    }
+  }
   const visited = new Set();
-  const batches = await Promise.all(dirs.map((d) => scanDir(toDirUrl(d), visited)));
-  return [...new Set(batches.flat())];
+  return Promise.all(dirs.map((d) => scanDir(toDirUrl(d, siteBase), visited)));
 };
 
 const registry = van.state([]);
 const ctx = Object.freeze({ van, tags: van.tags, db, native, mesh, assets, share, state, emit, on, toast, navigate, ui, registry });
 const load = async (u) => { const m = await import(u); return typeof m.default === "function" ? m.default(ctx) : null; };
-const moduleUrls = await discoverModules(APP.moduleDirs);
-registry.val = (await Promise.allSettled(moduleUrls.map(load))).flatMap((r, i) =>
-  r.status === "fulfilled" && r.value ? [r.value] : (r.status === "rejected" && console.error("Module failed:", moduleUrls[i], r.reason), [])
-);
+const seenUrls = new Set(), loaded = [];
+for (const group of await discoverModules(APP.moduleDirs)) {
+  const urls = group.filter((u) => !seenUrls.has(u) && seenUrls.add(u));
+  const res = await Promise.allSettled(urls.map(load));
+  res.forEach((r, i) => {
+    if (r.status === "fulfilled" && r.value) loaded.push(r.value);
+    else if (r.status === "rejected") console.error("Module failed:", urls[i], r.reason);
+  });
+  registry.val = [...loaded];
+}
+if (!loaded.length) console.warn("No modules discovered in:", APP.moduleDirs);
 window.plugCode = async (js) => {
   const u = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
   try { const m = await load(u); if (!m) return; registry.val.find((f) => f.id === m.id)?.dispose?.(); registry.val = [...registry.val.filter((f) => f.id !== m.id), m]; }
