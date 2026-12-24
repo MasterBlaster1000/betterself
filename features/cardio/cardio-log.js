@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Provides a manual form for structured workouts including pace, watts, and sRPE.
+ * Reads zone profiles via state/events and inserts sessions into SQLite cardio_sessions.
+ */
 export default ({ tags, toast, navigate, db, state, on }) => {
   const { details, summary, form, select, option, input, button } = tags, unsubs = [];
   const uid = () => crypto.randomUUID(), now = () => Date.now();
