@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Runs webcam pose tracking in an OffscreenCanvas Worker. Emits kine:pose landmarks and reads active exercise plane. Standalone cartridge closing workers and camera streams.
+ */
 export default (ctx) => {
   const { van, tags, toast, navigate, state, emit, on } = ctx;
   const { section, article, div, strong, button, canvas, video, progress, small } = tags;
