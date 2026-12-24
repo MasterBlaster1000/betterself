@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Visualizes GPS routes and elevation profiles as SVGs with link sharing.
+ * Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.
+ */
 export default ({ van, tags, toast, db, share, emit, on }) => {
   const { section, div, button, small, b } = tags, unsubs = [];
   const S = van.tags("http://www.w3.org/2000/svg"), uid = () => crypto.randomUUID(), now = () => Date.now();
