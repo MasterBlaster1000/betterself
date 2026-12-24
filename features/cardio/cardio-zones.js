@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
+ * Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.
+ */
 export default ({ van, tags, state, emit }) => {
   const { article, div, label, input, b, small } = tags;
   const prof = van.state(state?.cardioProf?.val || { rhr: 58, mhr: 190, lthr: 0, pbOptIn: false });
