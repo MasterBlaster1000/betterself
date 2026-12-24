@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Connects Web Bluetooth or native BLE heart-rate straps and parses R-R intervals.
+ * Emits ble:hr events and cleans up GATT listeners on dispose.
+ */
 export default ({ van, tags, toast, native, emit, on }) => {
   const { article, div, button, small, b } = tags, unsubs = [];
   const isCap = !!globalThis.Capacitor?.isNativePlatform?.(), hasBle = !!(navigator?.bluetooth || isCap);
