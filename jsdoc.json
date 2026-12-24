@@ -7,23 +7,10 @@
   "opts": {
     "destination": "./docs",
     "recurse": true,
-    "template": "./node_modules/clean-jsdoc-theme/dist"
+    "template": "./node_modules/docdash"
   },
-  "plugins": ["plugins/markdown"],
-  "templates": {
-    "cleverLinks": false,
-    "monospaceLinks": false
-  },
-  "theme_opts": {
-    "default_theme": "dark",
-    "title": "betterself Docs",
-    "search": true,
-    "menu": [
-      {
-        "title": "GitHub",
-        "link": "https://github.com",
-        "target": "_blank"
-      }
-    ]
-  }
+  "docdash": {
+  "search": true,
+  "collapse": true
+}
 }
