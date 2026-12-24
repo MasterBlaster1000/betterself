@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone Sleep Consistency Score calculator and dashboard widget.
+ * Reads sleep_logs and sleep_prefs safely to compute circular variability.
+ * Listens to db:changed and sleep:saved, triggering jetlag toasts.
+ */
 export default (ctx) => {
   const { van, tags: T, db, toast, on, navigate } = ctx, id = 'sleep-scs';
   const { div, small, meter } = T;
