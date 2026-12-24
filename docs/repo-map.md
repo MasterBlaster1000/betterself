@@ -8,8 +8,9 @@ Displays community personal bests and publishes opt-in verified records over mes
 Coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.
 
 ### features/cardio/cardio-export.js
-Exports saved or active GPS tracks to downloadable GPX and TCX XML files.
-Stores generated blobs via assets.put and tracks updates via cardio:route and cardio:track.
+Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
+Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
+Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
 
 ### features/cardio/cardio-gps.js
 Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
