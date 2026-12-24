@@ -174,14 +174,18 @@ Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming sha
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-steps.js    prio [constant] tracks daily step totals via a standalone view, summary widget, and manual +1k increment control. persists priority-ranked counts to sqlite cardio_steps and refreshes automatically on cardio:steps db:changed events. operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().">
+      <article class="card" data-search="features/cardio/cardio-steps.js ./features/cardio/cardio-steps.js tracks daily step totals via a standalone view, summary widget, and manual +1k increment control.
+persists priority-ranked counts to sqlite cardio_steps and refreshes automatically on cardio:steps db:changed events.
+operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-steps.js</span>
-          
+          <span class="badge">./features/cardio/cardio-steps.js</span>
         </div>
-        <p class="desc"><em>No module description provided.</em></p>
+        <p class="desc">Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control.
+Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events.
+Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().</p>
         
-        <ul class="exports"><li><code>PRIO [constant]</code> — <span>Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control. Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events. Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().</span></li></ul>
+        
       </article>
 
       <article class="card" data-search="features/cardio/cardio-sync.js  bridges native wearable and oauth cloud providers into local storage.
@@ -837,9 +841,10 @@ Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new 
 Visualizes GPS routes and elevation profiles as SVGs with link sharing.
 Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.
 
-### features/cardio/cardio-steps.js
-- **Symbols:**
-  - `PRIO [constant]`: Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control. Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events. Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
+### features/cardio/cardio-steps.js (`./features/cardio/cardio-steps.js`)
+Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control.
+Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events.
+Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
 
 ### features/cardio/cardio-sync.js
 Bridges native wearable and OAuth cloud providers into local storage.

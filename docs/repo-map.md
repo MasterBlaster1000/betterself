@@ -42,9 +42,10 @@ Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new 
 Visualizes GPS routes and elevation profiles as SVGs with link sharing.
 Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.
 
-### features/cardio/cardio-steps.js
-- **Symbols:**
-  - `PRIO [constant]`: Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control. Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events. Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
+### features/cardio/cardio-steps.js (`./features/cardio/cardio-steps.js`)
+Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control.
+Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events.
+Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
 
 ### features/cardio/cardio-sync.js
 Bridges native wearable and OAuth cloud providers into local storage.
