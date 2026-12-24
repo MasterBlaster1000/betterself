@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone bedroom checklist and educational CBT-I hygiene guide.
+ * Persists checklist toggles in SQLite sleep_prefs.
+ * Stays synchronized across air-gapped siblings via db:changed listeners.
+ */
 export default (ctx) => {
   const { van, tags: T, db, on, navigate } = ctx, id = 'sleep-hygiene';
   const { div, article, input, label, details, summary, small, b, p } = T;
