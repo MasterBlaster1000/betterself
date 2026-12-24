@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone tracker for pre-sleep factors and quality correlations.
+ * Owns SQLite sleep_factors and safely reads sleep_logs for averages.
+ * Reloads automatically on external db:changed events.
+ */
 export default (ctx) => {
   const { van, tags: T, db, on, navigate } = ctx, id = 'sleep-factors';
   const { div, button, input, select, option, span, b } = T;
