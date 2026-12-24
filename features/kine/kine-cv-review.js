@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Records webcam review clips to OPFS storage. Auto-purges unkept WebM clips on kine:session. Standalone cartridge stopping recorders and revoking URLs on dispose.
+ */
 export default (ctx) => {
   const { van, tags, toast, navigate, on } = ctx;
   const { section, article, div, strong, button, video, a, small } = tags;
