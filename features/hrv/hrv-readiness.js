@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Models isolated 7d readiness, 60d SWC bands, and fatigue nudges.
+ * Syncs hrvReadiness state and emits hrv:nudge from hrv_logs.
+ * Standalone cartridge exposing a widget and dispose cleanup.
+ */
 export default ({ van: { state: $ }, tags: t, toast, db, state, emit, on }) => {
   const rows = $([]), pair = $('hrv_rmssd_ms|ble'), D = 864e5, unsubs = [];
   let dead = false, lastNudge = '';
