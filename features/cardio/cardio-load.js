@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Renders dual-axis cold-start and 60-day harmonized sRPE/TRIMP SVG load charts.
+ * Queries cardio_sessions on db:changed and publishes metrics via state.cardioLoad and cardio:load.
+ */
 export default ({ van, tags, db, state, emit, on }) => {
   const { section, div, select, option, small, b } = tags, unsubs = [];
   const S = van.tags("http://www.w3.org/2000/svg");
