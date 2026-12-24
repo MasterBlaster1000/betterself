@@ -43,8 +43,9 @@ Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, der
 Operates as an isolated, zero-import cartridge that unsubscribes all listeners on dispose().
 
 ### features/cardio/cardio-pbs.js
-Computes verified running personal bests using sliding-window GPS splits.
-Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.
+Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
+Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
+Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
 
 ### features/cardio/cardio-routes.js
 Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation.
