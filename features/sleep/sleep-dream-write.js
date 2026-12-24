@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone virtualized dream editor supporting 2k-char chunks.
+ * Owns sleep_dreams and sleep_dream_chunks in SQLite.
+ * Attaches voice notes via sleep:audio-ready and emits sleep:transcribe.
+ */
 export default (ctx) => {
   const { van, tags: T, db, toast, on, emit } = ctx, id = 'sleep-dream-write';
   const { div, button, input, select, option, textarea, small, b } = T;
