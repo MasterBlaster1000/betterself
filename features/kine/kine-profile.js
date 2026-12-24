@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Manages workout program, format, equipment, and injury limits. Saves changes to SQLite kineCfg and reloads on db:changed. Standalone cartridge with listener cleanup.
+ */
 export default (ctx) => {
   const { van, tags, navigate, db, on } = ctx;
   const { section, article, div, select, option, input, label, small } = tags;
