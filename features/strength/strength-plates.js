@@ -1,3 +1,4 @@
+/** @fileoverview ./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. It reads shared unit state and reacts to str:set updates. Adding warm-ups emits str:add with zero database writes. */
 export default ({ van, tags, state, emit, on }) => {
   const { div, section, input, select, option, button, span, small, strong } = tags;
   const S = van.state, R = (v, n) => n > 0 ? Math.max(0, Math.round(v / n) * n) : v;
