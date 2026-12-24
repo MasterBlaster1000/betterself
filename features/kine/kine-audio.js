@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Plays local soundtracks and embeds public YouTube playlists. Ducks Web Audio gain on kine:duck and manages blob URLs. Standalone cartridge closing audio context on dispose.
+ */
 export default (ctx) => {
   const { van, tags, navigate, native, on } = ctx;
   const { section, article, div, strong, input, audio, iframe, small } = tags;
