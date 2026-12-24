@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone audit log recording sleep entry revision diffs.
+ * Owns SQLite sleep_log_audit and opens detail sheets on demand.
+ * Syncs via sleep:saved, sleep:audit, and db:changed listeners.
+ */
 export default (ctx) => {
   const { van, tags: T, db, ui, on, navigate } = ctx, id = 'sleep-audit';
   const { div, article, small, p } = T;
