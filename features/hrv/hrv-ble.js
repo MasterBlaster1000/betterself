@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Captures BLE RR beats via native or Web Bluetooth.
+ * Persists raw traces to hrv_logs and emits hrv:pair.
+ * Standalone cartridge exposing a morning command and dispose cleanup.
+ */
 export default ({ van: { state: $ }, tags: t, toast, db, native, state, emit }) => {
   const live = $(null); let stop, dead;
   const start = async () => {
