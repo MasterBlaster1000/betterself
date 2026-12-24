@@ -30,7 +30,6 @@ jobs:
 
       - name: Generate JSDoc HTML
         run: npx jsdoc -c jsdoc.json
-        run: touch docs/.nojekyll
 
       - name: Commit and push updated docs
         run: |
