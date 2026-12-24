@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Records foreground GPS tracks, distance, and elevation changes.
+ * Emits cardio:gps and cardio:track updates while syncing watch lifecycle to cardio:live-state.
+ */
 export default ({ van, tags, toast, native, emit, on }) => {
   const { article, div, button, small, b } = tags, unsubs = [];
   const now = () => Date.now(), sq = (x) => x * x, isCap = !!globalThis.Capacitor?.isNativePlatform?.();
