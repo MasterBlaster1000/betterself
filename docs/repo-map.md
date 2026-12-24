@@ -17,8 +17,9 @@ Streams point deltas through cardio:gps, sends full tracks via cardio:track, and
 Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
 
 ### features/cardio/cardio-history.js
-Displays recent cardio sessions and a summary widget from SQLite.
-Refreshes on cardio:log changes and emits cardio:track to map selected routes.
+Renders the 15 most recent workouts from SQLite cardio_sessions in a tabular log view paired with a recent-activity dashboard widget.
+Refreshes automatically on cardio:log db:changed events and emits cardio:track when a user selects a recorded GPS track to map.
+Runs as a zero-import, air-gapped cartridge with defensive query fallbacks and full listener cleanup in dispose().
 
 ### features/cardio/cardio-import.js
 Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
