@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Ingests load bus events into daily rollups.
+ * Writes training_load_events and daily_load_ledger tables.
+ * Runs air-gapped, clearing bus listeners on dispose.
+ */
 export default ({ db, on }) => {
   const seen = new Set(), num = v => +v || 0;
   const parseSets = s => {
