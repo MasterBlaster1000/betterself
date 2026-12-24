@@ -2,7 +2,6 @@
  * @fileoverview Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control.
  * Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events.
  * Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
- * @module ./features/cardio/cardio-steps.js
  */
 export default ({ van, tags, db, on }) => {
   const { article, header, button, div, b } = tags, unsubs = [];
