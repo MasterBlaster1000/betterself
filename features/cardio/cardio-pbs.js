@@ -1,6 +1,7 @@
 /**
- * @fileoverview Computes verified running personal bests using sliding-window GPS splits.
- * Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.
+ * @fileoverview Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
+ * Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
+ * Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
  */
 export default ({ van, tags, db, state, emit, on }) => {
   const { article, table, thead, tbody, tr, th, td, b } = tags, unsubs = [];
