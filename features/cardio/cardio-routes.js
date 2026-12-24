@@ -1,6 +1,7 @@
 /**
- * @fileoverview Visualizes GPS routes and elevation profiles as SVGs with link sharing.
- * Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.
+ * @fileoverview Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation.
+ * Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, and persists incoming share:join community routes.
+ * Runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().
  */
 export default ({ van, tags, toast, db, share, emit, on }) => {
   const { section, div, button, small, b } = tags, unsubs = [];
