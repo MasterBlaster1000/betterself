@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Handles manual HRV entry, CSV imports, and posture/RPE state.
+ * Writes rows to hrv_logs, updates hrvMeta, and emits hrv:pair.
+ * Standalone cartridge supporting raw RR and summary files.
+ */
 export default ({ van: { state: $ }, tags: t, toast, db, state, emit }) => {
   const pos = $('supine'), rpe = $(5), man = $({ src: 'manual', metric: 'hrv_rmssd_ms', val: '', dur: 60 });
   let dead = false;
