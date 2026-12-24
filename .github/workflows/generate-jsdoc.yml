@@ -26,7 +26,7 @@ jobs:
           node-version: '20'
 
       - name: Install JSDoc and theme
-        run: npm install --no-save jsdoc clean-jsdoc-theme
+        run: npm install --no-save jsdoc docdash
 
       - name: Generate JSDoc HTML
         run: npx jsdoc -c jsdoc.json
