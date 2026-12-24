@@ -1,3 +1,4 @@
+/** @fileoverview ./features/strength-log.js logs sets in SQLite str_log. It toggles units, sessions, and endurance clamping via state. It emits str:set and listens to str:add and session events. */
 export default ({ van, tags, db, state, emit, on }) => {
   const { div, section, input, select, option, button, strong } = tags;
   const S = van.state, uid = () => crypto.randomUUID(), T = 'WORKING,WARMUP,DROP_SET,MYO_REP,AMRAP,FAILED,ENDURANCE_SET'.split(',');
