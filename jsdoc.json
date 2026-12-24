@@ -9,8 +9,12 @@
     "recurse": true,
     "template": "./node_modules/docdash"
   },
+  "plugins": ["plugins/markdown"],
   "docdash": {
-  "search": true,
-  "collapse": true
-}
+    "search": true,
+    "collapse": false,
+    "sort": true,
+    "static": true,
+    "typedefs": true
+  }
 }
