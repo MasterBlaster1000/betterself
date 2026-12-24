@@ -1,3 +1,4 @@
+/** @fileoverview Charts 28-day EWMA load and flags HRV-aware spikes. Reads SQLite recovery_logs and updates state.readiness. Runs standalone and syncs via database events. */
 export default ({ van, tags: T, db, state, emit, on }) => {
   const { div, section, article, button, small, strong } = T;
   const S = van.tags('http://www.w3.org/2000/svg'), D = 864e5, day = (t) => new Date(t).toISOString().slice(0, 10);
