@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Filters RR artifacts and scores SQI, RMSSD, and readiness.
+ * Watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
+ * Headless standalone cartridge cleaning listeners on dispose.
+ */
 export default ({ toast, db, emit, on }) => {
   let dead = false, busy = false; const unsubs = [];
   const analyze = rr => {
