@@ -1,6 +1,7 @@
 /**
- * @fileoverview Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
- * Persists new routes and running sessions to SQLite and emits cardio:track.
+ * @fileoverview Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while computing Haversine distance, elevation gain, and duration.
+ * Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
+ * Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
  */
 export default ({ tags, toast, db, emit }) => {
   const { article, div, input, b, small } = tags;
