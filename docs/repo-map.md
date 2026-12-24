@@ -31,8 +31,9 @@ Consumes ble:hr, wearos:hr, cardio:gps, and cardio:prof events, emits cardio:liv
 Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
 
 ### features/cardio/cardio-load.js
-Renders dual-axis cold-start and 60-day harmonized sRPE/TRIMP SVG load charts.
-Queries cardio_sessions on db:changed and publishes metrics via state.cardioLoad and cardio:load.
+Computes and renders modality-filtered SVG training load charts transitioning from dual-axis cold-start sRPE/TRIMP plots (&lt;21 sessions) to 60-day rolling z-scores.
+Queries SQLite cardio_sessions on cardio:log changes and publishes harmonized load series via null-safe state.cardioLoad and cardio:load events.
+Operates as an independently deletable, zero-import cartridge that disposes its db:changed listener cleanly.
 
 ### features/cardio/cardio-log.js
 Provides a structured manual workout entry form for pace, watts, cadence, splits, HR, and sRPE alongside a training command palette shortcut.
