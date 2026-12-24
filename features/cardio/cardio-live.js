@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Runs the live cardio workout timer, HR zone tracking, and TRIMP calculation.
+ * Consumes HR/GPS events, emits cardio:live-state, and persists finished sessions to SQLite.
+ */
 export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
   const { article, header, select, option, button, p } = tags, unsubs = [];
   const uid = () => crypto.randomUUID(), now = () => Date.now();
