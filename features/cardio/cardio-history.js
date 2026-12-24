@@ -1,6 +1,7 @@
 /**
- * @fileoverview Displays recent cardio sessions and a summary widget from SQLite.
- * Refreshes on cardio:log changes and emits cardio:track to map selected routes.
+ * @fileoverview Renders the 15 most recent workouts from SQLite cardio_sessions in a tabular log view paired with a recent-activity dashboard widget.
+ * Refreshes automatically on cardio:log db:changed events and emits cardio:track when a user selects a recorded GPS track to map.
+ * Runs as a zero-import, air-gapped cartridge with defensive query fallbacks and full listener cleanup in dispose().
  */
 export default ({ van, tags, toast, db, emit, on }) => {
   const { article, table, thead, tbody, tr, th, td, button, div, b, small } = tags, unsubs = [];
