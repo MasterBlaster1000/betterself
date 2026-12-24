@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Tracks joint angles, reps, tempo, and voice cues. Consumes kine:pose and kineCfg, emitting rep and duck events. Standalone cartridge canceling speech and listeners on dispose.
+ */
 export default (ctx) => {
   const { van, tags, navigate, db, state, emit, on } = ctx;
   const { section, article, div, strong, small, p, input, label, button } = tags;
