@@ -1,3 +1,4 @@
+/** @fileoverview Renders session deltas, kcal, and HR zone splits. Reads SQLite recovery_logs and opens post-log sheets. Runs standalone and syncs via log events. */
 export default ({ van, tags: T, ui, db, state, on, navigate }) => {
   const { div, section, select, option, span, small, strong, mark } = T;
   const ZC = ['#94a3b8', '#38bdf8', '#22c55e', '#f59e0b', '#ef4444'];
