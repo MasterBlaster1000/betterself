@@ -1,6 +1,7 @@
 /**
- * @fileoverview Bridges native wearable and OAuth cloud providers into local storage.
- * Invokes platform sync APIs and writes steps and sessions to SQLite.
+ * @fileoverview Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
+ * Upserts priority-resolved daily steps into cardio_steps and inserts synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+ * Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
  */
 export default ({ tags, toast, db, native }) => {
   const { article, div, button, b } = tags;
