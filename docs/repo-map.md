@@ -45,8 +45,9 @@ Computes verified running personal bests using sliding-window GPS splits.
 Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.
 
 ### features/cardio/cardio-routes.js
-Visualizes GPS routes and elevation profiles as SVGs with link sharing.
-Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.
+Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation.
+Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, and persists incoming share:join community routes.
+Runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().
 
 ### features/cardio/cardio-steps.js
 Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control.
