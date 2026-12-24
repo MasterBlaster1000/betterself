@@ -2,7 +2,6 @@
 Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
 Broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as iOS Safari/WebKit.
 Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, and disconnects on dispose().
-- **Imports/Requires:** ctx.van
 
 ### features/cardio/cardio-board.js
 Displays community personal bests and publishes opt-in verified records over mesh.
