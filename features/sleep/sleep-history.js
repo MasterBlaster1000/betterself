@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone viewer for recent sleep logs and wearable metrics.
+ * Updates sleep_logs and reads state.wearableSleep safely.
+ * Syncs via wearable:sync and db:changed, emitting edit and audit events.
+ */
 export default (ctx) => {
   const { van, tags: T, db, state, on, emit, navigate } = ctx, id = 'sleep-history';
   const { div, article, button, small, b } = T;
