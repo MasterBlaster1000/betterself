@@ -1,3 +1,4 @@
+/** @fileoverview ./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add. */
 export default ({ van, tags, db, state, emit, on, toast, navigate }) => {
   const { div, section, article, input, button, small, strong } = tags;
   const S = van.state, uid = () => crypto.randomUUID();
