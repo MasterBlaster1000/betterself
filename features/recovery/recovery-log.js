@@ -1,31 +1,30 @@
 export default ({ van, tags: T, ui, db, emit, on, toast }) => {
-  const { div, button, input, strong } = T, S = JSON.stringify;
+  const { div, button, input, strong } = T, J = (x) => JSON.stringify(x || {});
+  const DDL = 'CREATE TABLE IF NOT EXISTS recovery_logs(id TEXT PRIMARY KEY,day,ts,mod,dur,rpe,fat,sor,sets,meta,notes)';
   let busy = 0;
-  const ready = db.run('CREATE TABLE IF NOT EXISTS recovery_logs(id TEXT PRIMARY KEY,day TEXT,ts INT,mod TEXT,dur REAL,rpe REAL,fat INT,sor TEXT,sets TEXT,meta TEXT,notes TEXT)').catch(() => {});
-  const open = (s = {}) => {
-    const d = { dur: s.duration || 45, vol: s.tonnage || s.distance || 0, hr: s.avgHr || 0, rir: 2, prs: '', notes: '', ...s };
-    const v = van.state, mod = v(s.mod || 'strength'), rpe = v(s.rpe ?? 7), borg = v(0), fat = v(s.fat || 2);
+  const open = (e = {}) => {
+    const s = e?.detail || e || {}, mod = van.state(s.mod || 'strength'), rpe = van.state(s.rpe ?? 7), borg = van.state(false), fat = van.state(s.fat || 2);
+    let dur = s.dur || s.duration || 45, notes = s.notes || '';
     const save = async () => {
-      if (busy) return; busy = 1;
+      if (busy) return;
+      busy = 1;
       try {
-        const ts = Date.now(), dur = Math.max(1, +d.dur || 1), id = d.id || crypto.randomUUID(), day = new Date(ts).toISOString().slice(0, 10);
-        const meta = S({ vol: +d.vol || 0, prs: (d.prs || '').trim(), hr: +d.hr || 0, met: d.met || 0, rir: +d.rir, z: d.z || null });
-        await ready;
-        await db.run('INSERT OR REPLACE INTO recovery_logs VALUES(?,?,?,?,?,?,?,?,?,?,?)', [id, day, ts, mod.val, dur, +rpe.val, +fat.val, S(d.sor || {}), S(d.sets || {}), meta, d.notes || ''], 'recovery');
+        const ts = Date.now(), d = Math.max(1, +dur || 1), rv = +rpe.val, id = s.id || crypto.randomUUID();
+        const m = { vol: +s.vol || 0, prs: s.prs || '', hr: +s.hr || 0, met: s.met || 0, rir: s.rir ?? 2, z: s.z };
+        await db.run(DDL).catch(() => {});
+        await db.run('INSERT OR REPLACE INTO recovery_logs VALUES(?,?,?,?,?,?,?,?,?,?,?)', [id, new Date(ts).toISOString().slice(0, 10), ts, mod.val, d, rv, +fat.val, J(s.sor), J(s.sets), J(m), notes], 'recovery');
         emit('recovery:logged', { id, mod: mod.val });
-        toast(`Logged ${Math.round(dur * rpe.val)} AU`, 'Recovery');
+        toast(`Logged ${Math.round(d * rv)} AU`, 'Recovery');
       } finally { busy = 0; }
     };
-    const fl = 'display:flex;gap:4px;flex-wrap:wrap', inp = (o, fn) => input({ ...o, oninput: (e) => fn(e.target.value) });
-    const view = () => div({ style: 'display:grid;gap:6px' },
-      div({ style: fl }, button({ onclick: () => (mod.val = mod.val === 'cardio' ? 'strength' : 'cardio') }, mod), ...'dur,vol,hr,rir'.split(',').map((k) => inp({ type: 'number', value: d[k], placeholder: k, style: 'width:4.5em' }, (x) => (d[k] = +x)))),
-      div({ style: fl }, button({ onclick: () => (borg.val = !borg.val) }, () => borg.val ? `Borg ${Math.round(6 + rpe.val * 1.4)}` : `RPE ${rpe.val}/10`), inp({ type: 'range', min: 0, max: 10, step: 0.5, value: rpe }, (x) => (rpe.val = +x))),
-      div({ style: fl }, strong(() => `Fatigue ${fat.val}/5`), inp({ type: 'range', min: 1, max: 5, value: fat }, (x) => (fat.val = +x))),
-      ...'prs,notes'.split(',').map((k) => inp({ value: d[k], placeholder: k }, (x) => (d[k] = x)))
+    const rng = (a, b, st, v) => input({ type: 'range', min: a, max: b, step: st, value: v, oninput: (x) => { v.val = +x.target.value; } });
+    const body = div({ style: 'display:grid;gap:6px' },
+      div(button({ onclick: () => { mod.val = mod.val[0] === 's' ? 'cardio' : 'strength'; } }, mod), input({ type: 'number', value: dur, placeholder: 'Mins', oninput: (x) => { dur = +x.target.value; } }), input({ value: notes, placeholder: 'Notes', oninput: (x) => { notes = x.target.value; } })),
+      div(strong(() => borg.val ? `Borg ${Math.round(6 + rpe.val * 1.4)}` : `RPE ${rpe.val}/10`), button({ onclick: () => { borg.val = !borg.val; } }, () => borg.val ? 'CR-10' : 'Borg'), rng(0, 10, 0.5, rpe)),
+      div(strong(() => `Fatigue ${fat.val}/5`), rng(1, 5, 1, fat))
     );
-    ui.openModal({ title: 'Recovery Log', view, actions: [{ label: 'Save', variant: 'primary', run: save }] });
+    ui.openModal({ title: 'Recovery Log', view: () => body, actions: [{ label: 'Save', variant: 'primary', run: save }] });
   };
-  const run = () => open();
-  const offs = [['workout:complete'], ['strength:complete', 'strength'], ['cardio:complete', 'cardio'], ['recovery:open']].map(([ev, mod]) => on(ev, (e) => open({ ...(e?.detail || e), ...(mod && { mod }) })));
-  return { id: 'recovery-log', dispose: () => offs.forEach((f) => f?.()), action: { label: 'Log Recovery', icon: '⚡', run }, command: { label: 'Log Recovery', group: 'Fitness', run } };
+  const offs = [['recovery:log'], ['workout:complete'], ['strength:complete', 'strength'], ['cardio:complete', 'cardio']].map(([k, m]) => on(k, (e) => open({ ...(e?.detail || e), ...(m && { mod: m }) })));
+  return { id: 'recovery-log', dispose: () => offs.forEach((f) => f && f()), action: { label: 'Log Recovery', icon: '⚡', run: () => open() }, command: { label: 'Recovery Log', group: 'Fitness', run: () => open() } };
 };
