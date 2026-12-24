@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.
+ */
 export default (ctx) => {
   const { van, tags, navigate } = ctx;
   const { section, article, div, select, option, label, small, input, table, tr, th, td, p, a, span } = tags;
