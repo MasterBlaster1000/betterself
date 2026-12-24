@@ -58,8 +58,9 @@ Upserts priority-resolved daily steps into cardio_steps and inserts synced worko
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
 ### features/cardio/cardio-zones.js
-Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
-Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.
+Manages athlete heart-rate zone settings (RHR, MaxHR, LTHR), previews calculated BPM zone bands, and controls community PB leaderboard opt-in.
+Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
+Functions as a standalone, zero-import cartridge that can be removed without disrupting sibling modules.
 
 ### features/hrv/hrv-ble.js
 Captures BLE RR beats via native or Web Bluetooth.

@@ -212,14 +212,16 @@ Runs as an independently deletable, zero-import cartridge with toast fallbacks w
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-zones.js  manages heart-rate zone thresholds (rhr, maxhr, lthr) and leaderboard opt-in.
-broadcasts profile updates via state.cardioprof and cardio:prof events with zero db dependency.  ">
+      <article class="card" data-search="features/cardio/cardio-zones.js  manages athlete heart-rate zone settings (rhr, maxhr, lthr), previews calculated bpm zone bands, and controls community pb leaderboard opt-in.
+propagates profile updates to sibling cartridges solely via null-safe state.cardioprof assignments and cardio:prof events with zero sqlite dependency.
+functions as a standalone, zero-import cartridge that can be removed without disrupting sibling modules.  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-zones.js</span>
           
         </div>
-        <p class="desc">Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
-Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.</p>
+        <p class="desc">Manages athlete heart-rate zone settings (RHR, MaxHR, LTHR), previews calculated BPM zone bands, and controls community PB leaderboard opt-in.
+Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
+Functions as a standalone, zero-import cartridge that can be removed without disrupting sibling modules.</p>
         
         
       </article>
@@ -869,8 +871,9 @@ Upserts priority-resolved daily steps into cardio_steps and inserts synced worko
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
 ### features/cardio/cardio-zones.js
-Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
-Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.
+Manages athlete heart-rate zone settings (RHR, MaxHR, LTHR), previews calculated BPM zone bands, and controls community PB leaderboard opt-in.
+Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
+Functions as a standalone, zero-import cartridge that can be removed without disrupting sibling modules.
 
 ### features/hrv/hrv-ble.js
 Captures BLE RR beats via native or Web Bluetooth.
