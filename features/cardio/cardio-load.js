@@ -1,6 +1,7 @@
 /**
- * @fileoverview Renders dual-axis cold-start and 60-day harmonized sRPE/TRIMP SVG load charts.
- * Queries cardio_sessions on db:changed and publishes metrics via state.cardioLoad and cardio:load.
+ * @fileoverview Computes and renders modality-filtered SVG training load charts transitioning from dual-axis cold-start sRPE/TRIMP plots (<21 sessions) to 60-day rolling z-scores.
+ * Queries SQLite cardio_sessions on cardio:log changes and publishes harmonized load series via null-safe state.cardioLoad and cardio:load events.
+ * Operates as an independently deletable, zero-import cartridge that disposes its db:changed listener cleanly.
  */
 export default ({ van, tags, db, state, emit, on }) => {
   const { section, div, select, option, small, b } = tags, unsubs = [];
