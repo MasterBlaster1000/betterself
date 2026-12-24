@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Builds adaptive workouts and estimates METs calorie burn. Reads SQLite logs and catalog, caching plans and emitting kine:start. Standalone cartridge with dashboard widget.
+ */
 export default (ctx) => {
   const { van, tags, navigate, db, emit, on } = ctx;
   const { section, article, div, strong, small, button, table, tr, th, td, p } = tags;
