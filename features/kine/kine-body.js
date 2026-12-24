@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.
+ */
 export default (ctx) => {
   const { van, tags, toast, navigate, db, emit, on } = ctx;
   const { section, article, h3, div, input, button, table, tr, th, td, small, strong, p } = tags;
