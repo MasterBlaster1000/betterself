@@ -1,6 +1,7 @@
 /**
- * @fileoverview Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
- * Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.
+ * @fileoverview Manages athlete heart-rate zone settings (RHR, MaxHR, LTHR), previews calculated BPM zone bands, and controls community PB leaderboard opt-in.
+ * Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
+ * Functions as a standalone, zero-import cartridge that can be removed without disrupting sibling modules.
  */
 export default ({ van, tags, state, emit }) => {
   const { article, div, label, input, b, small } = tags;
