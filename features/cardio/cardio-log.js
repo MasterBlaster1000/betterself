@@ -1,6 +1,7 @@
 /**
- * @fileoverview Provides a manual form for structured workouts including pace, watts, and sRPE.
- * Reads zone profiles via state/events and inserts sessions into SQLite cardio_sessions.
+ * @fileoverview Provides a structured manual workout entry form for pace, watts, cadence, splits, HR, and sRPE alongside a training command palette shortcut.
+ * Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, derives TRIMP, and inserts records into SQLite cardio_sessions with tag cardio:log.
+ * Operates as an isolated, zero-import cartridge that unsubscribes all listeners on dispose().
  */
 export default ({ tags, toast, navigate, db, state, on }) => {
   const { details, summary, form, select, option, input, button } = tags, unsubs = [];
