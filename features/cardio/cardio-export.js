@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Exports saved or active GPS tracks to downloadable GPX and TCX XML files.
+ * Stores generated blobs via assets.put and tracks updates via cardio:route and cardio:track.
+ */
 export default ({ van, tags, toast, db, assets, on }) => {
   const { article, div, select, option, button, b, small } = tags, unsubs = [];
   const now = () => Date.now();
