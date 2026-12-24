@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Tracks daily step totals and manual increments.
+ * Writes priority-ranked counts to SQLite cardio_steps and refreshes on db:changed.
+ */
 export default ({ van, tags, db, on }) => {
   const { article, header, button, div, b } = tags, unsubs = [];
   const now = () => Date.now(), day = () => new Date().toISOString().slice(0, 10);
