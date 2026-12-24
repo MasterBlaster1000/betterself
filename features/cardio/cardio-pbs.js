@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Computes verified running personal bests using sliding-window GPS splits.
+ * Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.
+ */
 export default ({ van, tags, db, state, emit, on }) => {
   const { article, table, thead, tbody, tr, th, td, b } = tags, unsubs = [];
   const now = () => Date.now(), sq = (x) => x * x;
