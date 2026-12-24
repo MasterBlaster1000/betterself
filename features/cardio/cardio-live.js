@@ -1,6 +1,7 @@
 /**
- * @fileoverview Runs the live cardio workout timer, HR zone tracking, and TRIMP calculation.
- * Consumes HR/GPS events, emits cardio:live-state, and persists finished sessions to SQLite.
+ * @fileoverview Runs the live cardio recording session with a 1-second timer, HR zone accumulation, Edward's TRIMP calculation, and a quick-start app action.
+ * Consumes ble:hr, wearos:hr, cardio:gps, and cardio:prof events, emits cardio:live-state lifecycle signals, and persists finished workouts to SQLite cardio_sessions.
+ * Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
  */
 export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
   const { article, header, select, option, button, p } = tags, unsubs = [];
