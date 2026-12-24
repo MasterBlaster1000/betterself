@@ -1,3 +1,4 @@
+/** @fileoverview Computes 36-72h muscle decay and 7-day forecast. Reads SQLite recovery_logs and state.readiness, emitting recovery:log. Runs standalone as a tab and widget. */
 export default ({ van, tags: T, db, state, emit, on }) => {
   const { div, section, button, strong, small, details, summary, ul, li } = T;
   const M = 'Quads,Hams,Glutes,Calves,Chest,Back,Delts,Biceps,Triceps,Core,Traps,Forearms'.split(',');
