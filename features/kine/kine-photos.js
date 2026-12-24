@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.
+ */
 export default (ctx) => {
   const { van, tags, toast, navigate, db, assets, on } = ctx;
   const { section, article, div, strong, select, option, input, button, img, small } = tags;
