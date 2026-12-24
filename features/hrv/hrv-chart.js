@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Plots 60d baseline SVG trends, SWC bands, and 7d averages.
+ * Reads hrv_logs on db:changed and syncs selection via hrv:pair.
+ * Standalone chart cartridge removing listeners on dispose.
+ */
 export default ({ van, tags: t, db, emit, on }) => {
   const $ = van.state, S = van.tags('http://www.w3.org/2000/svg'), rows = $([]), pair = $('hrv_rmssd_ms|ble'), D = 864e5, unsubs = [];
   let dead = false;
