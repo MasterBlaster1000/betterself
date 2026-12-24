@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone dream voice recorder with local speech transcription.
+ * Stores audio blobs in assets and cloud flags in sleep_prefs.
+ * Emits sleep:audio-ready and stops media streams on dispose.
+ */
 export default (ctx) => {
   const { van, tags: T, db, toast, assets, on, emit } = ctx, id = 'sleep-voice';
   const { div, button, input, label, small, b } = T;
