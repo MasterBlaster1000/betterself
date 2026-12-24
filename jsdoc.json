@@ -1,6 +1,6 @@
 {
   "source": {
-    "include": ["./features", "./kernel"],,
+    "include": ["./features", "./kernel"],
     "exclude": ["node_modules", "docs", ".git", ".github", "deprecated"],
     "includePattern": ".+\\.js(doc|x)?$",
     "excludePattern": "(^|\\/|\\\\)_"
