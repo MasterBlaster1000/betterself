@@ -1,3 +1,4 @@
+/** @fileoverview ./features/strength-overload.js calculates progressive overload and deload targets. It reads strength SQLite tables and shared state safely. Applying targets emits str:add to sibling cartridges. */
 export default ({ van, tags, db, state, emit, on }) => {
   const { div, section, button, small, strong } = tags;
   const S = van.state, R = (v, n) => n > 0 ? Math.max(0, Math.round(v / n) * n) : v;
