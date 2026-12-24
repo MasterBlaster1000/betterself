@@ -12,8 +12,9 @@ Exports saved or active GPS tracks to downloadable GPX and TCX XML files.
 Stores generated blobs via assets.put and tracks updates via cardio:route and cardio:track.
 
 ### features/cardio/cardio-gps.js
-Records foreground GPS tracks, distance, and elevation changes.
-Emits cardio:gps and cardio:track updates while syncing watch lifecycle to cardio:live-state.
+Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
+Streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
+Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
 
 ### features/cardio/cardio-history.js
 Displays recent cardio sessions and a summary widget from SQLite.
@@ -24,8 +25,9 @@ Imports GPX and TCX files into trackpoints, computing distance and elevation gai
 Persists new routes and running sessions to SQLite and emits cardio:track.
 
 ### features/cardio/cardio-live.js
-Runs the live cardio workout timer, HR zone tracking, and TRIMP calculation.
-Consumes HR/GPS events, emits cardio:live-state, and persists finished sessions to SQLite.
+Runs the live cardio recording session with a 1-second timer, HR zone accumulation, Edward's TRIMP calculation, and a quick-start app action.
+Consumes ble:hr, wearos:hr, cardio:gps, and cardio:prof events, emits cardio:live-state lifecycle signals, and persists finished workouts to SQLite cardio_sessions.
+Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
 
 ### features/cardio/cardio-load.js
 Renders dual-axis cold-start and 60-day harmonized sRPE/TRIMP SVG load charts.
