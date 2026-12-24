@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Estimates strength tier and load from calibration inputs. Persists settings to SQLite kineCfg and syncs on db:changed. Isolated cartridge disposing event listeners.
+ */
 export default (ctx) => {
   const { van, tags, toast, navigate, db, on } = ctx;
   const { section, details, summary, div, select, option, input, button, small } = tags;
