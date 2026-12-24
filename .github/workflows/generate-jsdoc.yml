@@ -7,7 +7,6 @@ on:
     paths:
       - './**/*.js'
       - 'jsdoc.json'
-      - 'README.md'
 
 permissions:
   contents: write
