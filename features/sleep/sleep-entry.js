@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone logger and editor for sleep sessions with auto-nap tagging.
+ * Owns sleep_logs in SQLite and calculates net duration.
+ * Listens to sleep:edit and emits sleep:saved.
+ */
 export default (ctx) => {
   const { van, tags: T, db, toast, on, emit, navigate } = ctx, id = 'sleep-entry';
   const { div, button, input, label, small, b } = T;
