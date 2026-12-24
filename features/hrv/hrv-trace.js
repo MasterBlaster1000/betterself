@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Renders HRV capture history and a beat override sheet.
+ * Watches db:changed and hrv:inspect, saving overrides to hrv_logs.
+ * Standalone cartridge removing all listeners on dispose.
+ */
 export default ({ van: { state: $ }, tags: t, toast, ui, db, on }) => {
   const rows = $([]), unsubs = []; let dead = false;
   const analyze = (rr, ov = []) => {
