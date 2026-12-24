@@ -1,3 +1,4 @@
+/** @fileoverview Logs workout RPE, fatigue, and notes via modal. Writes SQLite recovery_logs and emits recovery:logged. Runs standalone to handle completion events. */
 export default ({ van, tags: T, ui, db, emit, on, toast }) => {
   const { div, button, input, strong } = T, J = (x) => JSON.stringify(x || {});
   const DDL = 'CREATE TABLE IF NOT EXISTS recovery_logs(id TEXT PRIMARY KEY,day,ts,mod,dur,rpe,fat,sor,sets,meta,notes)';
