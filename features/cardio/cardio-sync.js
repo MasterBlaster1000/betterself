@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Bridges native wearable and OAuth cloud providers into local storage.
+ * Invokes platform sync APIs and writes steps and sessions to SQLite.
+ */
 export default ({ tags, toast, db, native }) => {
   const { article, div, button, b } = tags;
   const uid = () => crypto.randomUUID(), now = () => Date.now(), day = () => new Date().toISOString().slice(0, 10);
