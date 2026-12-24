@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Displays community personal bests and publishes opt-in verified records over mesh.
+ * Coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.
+ */
 export default ({ van, tags, mesh, state, on }) => {
   const { article, div, label, input, small, b } = tags, unsubs = [];
   const uid = () => crypto.randomUUID(), now = () => Date.now();
