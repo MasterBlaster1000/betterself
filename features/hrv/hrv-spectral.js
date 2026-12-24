@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Computes 5-min LF, HF, and PSD graphs via 4Hz DFT.
+ * Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
+ * Standalone SVG cartridge removing listeners on dispose.
+ */
 export default ({ van, tags: t, db, on }) => {
   const $ = van.state, S = van.tags('http://www.w3.org/2000/svg'), rows = $([]), pair = $('hrv_rmssd_ms|ble'), unsubs = [];
   let dead = false;
