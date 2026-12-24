@@ -2,6 +2,17 @@
  * @fileoverview Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control.
  * Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events.
  * Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
+ * @requires ctx.van
+ * @requires ctx.tags
+ * @requires ctx.db
+ * @requires ctx.on
+ * @typedef {Object} StepRecord
+ * @property {number} steps Daily accumulated step count.
+ * @property {string} src Authoritative data source name.
+ * @constant {Object<string, number>} PRIO Priority map resolving conflicting step sources.
+ * @param {Object} ctx Cartridge runtime context (`van`, `tags`, `db`, `on`).
+ * @returns {{id: string, dispose: Function, nav: Object, widget: Object}} Cartridge descriptor.
+ * @throws {Error} When SQLite table initialization, query, or upsert fails.
  */
 export default ({ van, tags, db, on }) => {
   const { article, header, button, div, b } = tags, unsubs = [];
