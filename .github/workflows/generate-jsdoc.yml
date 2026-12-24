@@ -1,6 +1,7 @@
 name: Generate JSDoc
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -25,13 +26,16 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Install JSDoc and theme
+        run: npm install --no-save jsdoc clean-jsdoc-theme
+
       - name: Generate JSDoc HTML
-        run: npx --yes jsdoc -c jsdoc.json
+        run: npx jsdoc -c jsdoc.json
 
       - name: Commit and push updated docs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add docs/
-          git diff --staged --quiet || git commit -m "docs: update JSDoc reference"
+          git diff --staged --quiet || git commit -m "docs: update JSDoc theme and reference"
           git push
