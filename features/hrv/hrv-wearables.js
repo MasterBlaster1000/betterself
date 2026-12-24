@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Syncs Tier 2 HRV metrics from Garmin, Fitbit, Oura, and HealthKit.
+ * Upserts scored records into hrv_logs and emits hrv:pair.
+ * Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.
+ */
 export default ({ tags: t, toast, db, native, state, emit }) => {
   let dead = false;
   const sync = async src => {
