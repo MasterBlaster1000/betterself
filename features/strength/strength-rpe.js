@@ -1,3 +1,4 @@
+/** @fileoverview ./features/strength-rpe.js stores RPE, tempo, and notes in SQLite str_meta. It reorders exercises by updating str_log rows. It syncs via shared state and db:changed events. */
 export default ({ van, tags, db, state, on }) => {
   const { div, section, input, select, option, strong, small } = tags;
   const S = van.state, wid = state?.strWid || S(''), exp = state?.strExp || S('inter');
