@@ -1,3 +1,4 @@
+/** @fileoverview ./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners. */
 export default ({ van, tags, db, mesh, state, on, toast }) => {
   const { div, section, input, button, strong, small } = tags;
   const S = van.state, uid = () => crypto.randomUUID(), list = S([]);
