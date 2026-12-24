@@ -1,3 +1,4 @@
+/** @fileoverview Edits 12-muscle soreness, sets, and session metrics. Updates latest SQLite recovery_logs and emits recovery:log. Runs standalone and syncs via database events. */
 export default ({ van, tags: T, db, emit, on }) => {
   const { div, section, button, input, strong, small } = T;
   const M = 'Quads,Hams,Glutes,Calves,Chest,Back,Delts,Biceps,Triceps,Core,Traps,Forearms'.split(',');
