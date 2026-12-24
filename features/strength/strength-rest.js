@@ -1,3 +1,4 @@
+/** @fileoverview ./features/strength-rest.js runs a rest timer widget and quick-log action. It drives worker countdowns, audio cues, haptics, and native updates. It updates str_log and emits str:set. */
 export default ({ van, tags, db, native, state, emit, on }) => {
   const { div, button, input, small, strong, progress } = tags;
   const S = van.state, rest = S(0), dur = S(90), vox = S(true), next = S(null);
