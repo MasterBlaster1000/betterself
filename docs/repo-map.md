@@ -48,8 +48,9 @@ Persists priority-ranked counts to SQLite cardio_steps and refreshes automatical
 Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
 
 ### features/cardio/cardio-sync.js
-Bridges native wearable and OAuth cloud providers into local storage.
-Invokes platform sync APIs and writes steps and sessions to SQLite.
+Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
+Upserts priority-resolved daily steps into cardio_steps and inserts synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
 ### features/cardio/cardio-zones.js
 Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
