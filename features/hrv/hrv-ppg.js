@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Probes camera torch capability for optical PPG beat detection.
+ * Writes raw RR traces to hrv_logs and emits hrv:pair.
+ * Standalone cartridge releasing media streams and frames on dispose.
+ */
 export default ({ van: { state: $ }, tags: t, db, state, emit }) => {
   const cap = $(navigator.mediaDevices?.getUserMedia ? 'probe' : 'off'), live = $(null);
   let stop, dead; const kill = s => s.getTracks().forEach(x => x.stop());
