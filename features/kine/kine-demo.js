@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Animates exercise demos and triggers device casting. Listens to kine:tick, kine:cast-req, and state.kineActive. Stateless cartridge canceling frames and listeners on dispose.
+ */
 export default (ctx) => {
   const { van, tags, toast, navigate, native, state, on } = ctx;
   const { section, article, div, canvas, video, button, select, option, strong, small } = tags;
