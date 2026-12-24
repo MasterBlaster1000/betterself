@@ -1,6750 +1,1069 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    
-    <meta charset="utf-8">
-    <title>Home - Documentation</title>
-    
-    
-    <script src="scripts/prettify/prettify.js"></script>
-    <script src="scripts/prettify/lang-css.js"></script>
-    <!--[if lt IE 9]>
-      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
-    <![endif]-->
-    <link type="text/css" rel="stylesheet" href="styles/prettify.css">
-    <link type="text/css" rel="stylesheet" href="styles/jsdoc.css">
-    <script src="scripts/nav.js" defer></script>
-    
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Repo-Map — betterself</title>
+  <style>
+    :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 2rem 1rem; line-height: 1.5; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .controls { display: flex; gap: 0.75rem; width: 100%; margin-bottom: 1.5rem; }
+    input[type="search"] { flex: 1; padding: 0.65rem 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 1rem; }
+    input[type="search"]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    button { padding: 0.65rem 1rem; border-radius: 8px; border: 1px solid var(--border); background: #238636; color: #fff; font-weight: 600; cursor: pointer; }
+    button:hover { background: #2ea043; }
+    .stats { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+    .grid { display: grid; gap: 1rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; }
+    .card.hidden { display: none; }
+    .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+    .file-path { font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 700; color: var(--accent); font-size: 1rem; }
+    .badge { font-family: monospace; font-size: 0.8rem; background: #1f2937; border: 1px solid var(--border); padding: 0.15rem 0.5rem; border-radius: 999px; color: var(--muted); }
+    .desc { margin: 0.35rem 0 0.75rem; color: var(--text); }
+    .meta { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.5rem; }
+    .exports { margin: 0.5rem 0 0; padding-left: 1.25rem; font-size: 0.9rem; color: var(--muted); }
+    .exports li { margin: 0.2rem 0; }
+    code { font-family: ui-monospace, SFMono-Regular, monospace; background: rgba(110,118,129,0.2); padding: 0.1rem 0.35rem; border-radius: 4px; color: #f0f6fc; }
+  </style>
 </head>
 <body>
-
-<input type="checkbox" id="nav-trigger" class="nav-trigger" />
-<label for="nav-trigger" class="navicon-button x">
-  <div class="navicon"></div>
-</label>
-
-<label for="nav-trigger" class="overlay"></label>
-
-<nav >
-    
-    <input type="text" id="nav-search" placeholder="Search" />
-    
-    
-    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#PRIO">PRIO</a></li></ul>
-    
-</nav>
-
-<div id="main">
-    
-
-    
-
-
-
-    
-
-
-    <section class="package">
-        <h3> </h3>		
-    </section>
-
-
-
-
-
-
-
-
-
-    
-
-
-
-
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/cardio/cardio-ble.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Connects Web Bluetooth or native BLE heart-rate straps and parses R-R intervals.
-Emits ble:hr events and cleans up GATT listeners on dispose.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-ble.js.html">cardio/cardio-ble.js</a>, <a href="cardio_cardio-ble.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Connects Web Bluetooth or native BLE heart-rate straps and parses R-R intervals.
-Emits ble:hr events and cleans up GATT listeners on dispose.</p></div>
-            
-
-            
-        
+  <div class="container">
+    <header>
+      <h1>🗺️ Repository Map</h1>
+      <button id="copyBtn" type="button">Copy Full Repo-Map (Markdown)</button>
+    </header>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
+    </div>
+    <div class="stats" id="stats">Showing 64 of 64 modules</div>
+    <main class="grid" id="grid">
+      
+      <article class="card" data-search="features/cardio/cardio-ble.js  connects web bluetooth or native ble heart-rate straps and parses r-r intervals.
+emits ble:hr events and cleans up gatt listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-ble.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Connects Web Bluetooth or native BLE heart-rate straps and parses R-R intervals.
+Emits ble:hr events and cleans up GATT listeners on dispose.</p>
         
-            features/cardio/cardio-board.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Displays community personal bests and publishes opt-in verified records over mesh.
-Coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-board.js.html">cardio/cardio-board.js</a>, <a href="cardio_cardio-board.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Displays community personal bests and publishes opt-in verified records over mesh.
-Coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-board.js  displays community personal bests and publishes opt-in verified records over mesh.
+coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-board.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Displays community personal bests and publishes opt-in verified records over mesh.
+Coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.</p>
         
-            features/cardio/cardio-export.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Exports saved or active GPS tracks to downloadable GPX and TCX XML files.
-Stores generated blobs via assets.put and tracks updates via cardio:route and cardio:track.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-export.js.html">cardio/cardio-export.js</a>, <a href="cardio_cardio-export.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Exports saved or active GPS tracks to downloadable GPX and TCX XML files.
-Stores generated blobs via assets.put and tracks updates via cardio:route and cardio:track.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-export.js  exports saved or active gps tracks to downloadable gpx and tcx xml files.
+stores generated blobs via assets.put and tracks updates via cardio:route and cardio:track.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-export.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Exports saved or active GPS tracks to downloadable GPX and TCX XML files.
+Stores generated blobs via assets.put and tracks updates via cardio:route and cardio:track.</p>
         
-            features/cardio/cardio-gps.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Records foreground GPS tracks, distance, and elevation changes.
-Emits cardio:gps and cardio:track updates while syncing watch lifecycle to cardio:live-state.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-gps.js.html">cardio/cardio-gps.js</a>, <a href="cardio_cardio-gps.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Records foreground GPS tracks, distance, and elevation changes.
-Emits cardio:gps and cardio:track updates while syncing watch lifecycle to cardio:live-state.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-gps.js  records foreground gps tracks, distance, and elevation changes.
+emits cardio:gps and cardio:track updates while syncing watch lifecycle to cardio:live-state.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-gps.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Records foreground GPS tracks, distance, and elevation changes.
+Emits cardio:gps and cardio:track updates while syncing watch lifecycle to cardio:live-state.</p>
         
-            features/cardio/cardio-history.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Displays recent cardio sessions and a summary widget from SQLite.
-Refreshes on cardio:log changes and emits cardio:track to map selected routes.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-history.js.html">cardio/cardio-history.js</a>, <a href="cardio_cardio-history.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Displays recent cardio sessions and a summary widget from SQLite.
-Refreshes on cardio:log changes and emits cardio:track to map selected routes.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-history.js  displays recent cardio sessions and a summary widget from sqlite.
+refreshes on cardio:log changes and emits cardio:track to map selected routes.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-history.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Displays recent cardio sessions and a summary widget from SQLite.
+Refreshes on cardio:log changes and emits cardio:track to map selected routes.</p>
         
-            features/cardio/cardio-import.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
-Persists new routes and running sessions to SQLite and emits cardio:track.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-import.js.html">cardio/cardio-import.js</a>, <a href="cardio_cardio-import.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
-Persists new routes and running sessions to SQLite and emits cardio:track.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-import.js  imports gpx and tcx files into trackpoints, computing distance and elevation gain.
+persists new routes and running sessions to sqlite and emits cardio:track.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-import.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
+Persists new routes and running sessions to SQLite and emits cardio:track.</p>
         
-            features/cardio/cardio-live.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Runs the live cardio workout timer, HR zone tracking, and TRIMP calculation.
-Consumes HR/GPS events, emits cardio:live-state, and persists finished sessions to SQLite.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-live.js.html">cardio/cardio-live.js</a>, <a href="cardio_cardio-live.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Runs the live cardio workout timer, HR zone tracking, and TRIMP calculation.
-Consumes HR/GPS events, emits cardio:live-state, and persists finished sessions to SQLite.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-live.js  runs the live cardio workout timer, hr zone tracking, and trimp calculation.
+consumes hr/gps events, emits cardio:live-state, and persists finished sessions to sqlite.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-live.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Runs the live cardio workout timer, HR zone tracking, and TRIMP calculation.
+Consumes HR/GPS events, emits cardio:live-state, and persists finished sessions to SQLite.</p>
         
-            features/cardio/cardio-load.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Renders dual-axis cold-start and 60-day harmonized sRPE/TRIMP SVG load charts.
-Queries cardio_sessions on db:changed and publishes metrics via state.cardioLoad and cardio:load.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-load.js.html">cardio/cardio-load.js</a>, <a href="cardio_cardio-load.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Renders dual-axis cold-start and 60-day harmonized sRPE/TRIMP SVG load charts.
-Queries cardio_sessions on db:changed and publishes metrics via state.cardioLoad and cardio:load.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-load.js  renders dual-axis cold-start and 60-day harmonized srpe/trimp svg load charts.
+queries cardio_sessions on db:changed and publishes metrics via state.cardioload and cardio:load.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-load.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Renders dual-axis cold-start and 60-day harmonized sRPE/TRIMP SVG load charts.
+Queries cardio_sessions on db:changed and publishes metrics via state.cardioLoad and cardio:load.</p>
         
-            features/cardio/cardio-log.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Provides a manual form for structured workouts including pace, watts, and sRPE.
-Reads zone profiles via state/events and inserts sessions into SQLite cardio_sessions.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-log.js.html">cardio/cardio-log.js</a>, <a href="cardio_cardio-log.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Provides a manual form for structured workouts including pace, watts, and sRPE.
-Reads zone profiles via state/events and inserts sessions into SQLite cardio_sessions.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-log.js  provides a manual form for structured workouts including pace, watts, and srpe.
+reads zone profiles via state/events and inserts sessions into sqlite cardio_sessions.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-log.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Provides a manual form for structured workouts including pace, watts, and sRPE.
+Reads zone profiles via state/events and inserts sessions into SQLite cardio_sessions.</p>
         
-            features/cardio/cardio-pbs.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Computes verified running personal bests using sliding-window GPS splits.
-Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-pbs.js.html">cardio/cardio-pbs.js</a>, <a href="cardio_cardio-pbs.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Computes verified running personal bests using sliding-window GPS splits.
-Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-pbs.js  computes verified running personal bests using sliding-window gps splits.
+updates sqlite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-pbs.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Computes verified running personal bests using sliding-window GPS splits.
+Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.</p>
         
-            features/cardio/cardio-routes.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Visualizes GPS routes and elevation profiles as SVGs with link sharing.
-Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-routes.js.html">cardio/cardio-routes.js</a>, <a href="cardio_cardio-routes.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Visualizes GPS routes and elevation profiles as SVGs with link sharing.
-Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-routes.js  visualizes gps routes and elevation profiles as svgs with link sharing.
+syncs cardio_routes via sqlite, listens for cardio:track, and saves incoming share:join routes.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-routes.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Visualizes GPS routes and elevation profiles as SVGs with link sharing.
+Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.</p>
         
-            features/cardio/cardio-sync.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Bridges native wearable and OAuth cloud providers into local storage.
-Invokes platform sync APIs and writes steps and sessions to SQLite.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-sync.js.html">cardio/cardio-sync.js</a>, <a href="cardio_cardio-sync.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Bridges native wearable and OAuth cloud providers into local storage.
-Invokes platform sync APIs and writes steps and sessions to SQLite.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-steps.js    prio [constant] tracks daily step totals via a standalone view, summary widget, and manual +1k increment control. persists priority-ranked counts to sqlite cardio_steps and refreshes automatically on cardio:steps db:changed events. operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-steps.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc"><em>No module description provided.</em></p>
         
-            features/cardio/cardio-zones.js
-        
-        </h2>
-        
-    
-</header>
+        <ul class="exports"><li><code>PRIO [constant]</code> — <span>Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control. Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events. Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().</span></li></ul>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
-Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="cardio_cardio-zones.js.html">cardio/cardio-zones.js</a>, <a href="cardio_cardio-zones.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
-Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.</p></div>
-            
-
-            
-        
+      <article class="card" data-search="features/cardio/cardio-sync.js  bridges native wearable and oauth cloud providers into local storage.
+invokes platform sync apis and writes steps and sessions to sqlite.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-sync.js</span>
+          
         </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
+        <p class="desc">Bridges native wearable and OAuth cloud providers into local storage.
+Invokes platform sync APIs and writes steps and sessions to SQLite.</p>
         
-            features/hrv/hrv-ble.js
         
-        </h2>
-        
-    
-</header>
+      </article>
 
-<article>
-    
-        <div class="container-overview">
+      <article class="card" data-search="features/cardio/cardio-zones.js  manages heart-rate zone thresholds (rhr, maxhr, lthr) and leaderboard opt-in.
+broadcasts profile updates via state.cardioprof and cardio:prof events with zero db dependency.  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-zones.js</span>
+          
+        </div>
+        <p class="desc">Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
+Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.</p>
         
-            
+        
+      </article>
 
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Captures BLE RR beats via native or Web Bluetooth.
+      <article class="card" data-search="features/hrv/hrv-ble.js  captures ble rr beats via native or web bluetooth.
+persists raw traces to hrv_logs and emits hrv:pair.
+standalone cartridge exposing a morning command and dispose cleanup.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-ble.js</span>
+          
+        </div>
+        <p class="desc">Captures BLE RR beats via native or Web Bluetooth.
 Persists raw traces to hrv_logs and emits hrv:pair.
-Standalone cartridge exposing a morning command and dispose cleanup.</p></li></ul></dd>
-    
+Standalone cartridge exposing a morning command and dispose cleanup.</p>
+        
+        
+      </article>
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-ble.js.html">hrv/hrv-ble.js</a>, <a href="hrv_hrv-ble.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
+      <article class="card" data-search="features/hrv/hrv-chart.js  plots 60d baseline svg trends, swc bands, and 7d averages.
+reads hrv_logs on db:changed and syncs selection via hrv:pair.
+standalone chart cartridge removing listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-chart.js</span>
+          
+        </div>
+        <p class="desc">Plots 60d baseline SVG trends, SWC bands, and 7d averages.
+Reads hrv_logs on db:changed and syncs selection via hrv:pair.
+Standalone chart cartridge removing listeners on dispose.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/hrv/hrv-manual.js  handles manual hrv entry, csv imports, and posture/rpe state.
+writes rows to hrv_logs, updates hrvmeta, and emits hrv:pair.
+standalone cartridge supporting raw rr and summary files.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-manual.js</span>
+          
+        </div>
+        <p class="desc">Handles manual HRV entry, CSV imports, and posture/RPE state.
+Writes rows to hrv_logs, updates hrvMeta, and emits hrv:pair.
+Standalone cartridge supporting raw RR and summary files.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/hrv/hrv-nonlinear.js  computes 5-min sdnn, pnn50, poincaré sd1/sd2, and dfa α1 metrics.
+queries high-sqi hrv_logs on db:changed and follows hrv:pair.
+standalone poincaré svg cartridge removing listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-nonlinear.js</span>
+          
+        </div>
+        <p class="desc">Computes 5-min SDNN, pNN50, Poincaré SD1/SD2, and DFA α1 metrics.
+Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
+Standalone Poincaré SVG cartridge removing listeners on dispose.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/hrv/hrv-ppg.js  probes camera torch capability for optical ppg beat detection.
+writes raw rr traces to hrv_logs and emits hrv:pair.
+standalone cartridge releasing media streams and frames on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-ppg.js</span>
+          
+        </div>
+        <p class="desc">Probes camera torch capability for optical PPG beat detection.
+Writes raw RR traces to hrv_logs and emits hrv:pair.
+Standalone cartridge releasing media streams and frames on dispose.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/hrv/hrv-readiness.js  models isolated 7d readiness, 60d swc bands, and fatigue nudges.
+syncs hrvreadiness state and emits hrv:nudge from hrv_logs.
+standalone cartridge exposing a widget and dispose cleanup.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-readiness.js</span>
+          
+        </div>
+        <p class="desc">Models isolated 7d readiness, 60d SWC bands, and fatigue nudges.
+Syncs hrvReadiness state and emits hrv:nudge from hrv_logs.
+Standalone cartridge exposing a widget and dispose cleanup.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/hrv/hrv-scorer.js  filters rr artifacts and scores sqi, rmssd, and readiness.
+watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
+headless standalone cartridge cleaning listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-scorer.js</span>
+          
+        </div>
+        <p class="desc">Filters RR artifacts and scores SQI, RMSSD, and readiness.
+Watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
+Headless standalone cartridge cleaning listeners on dispose.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/hrv/hrv-spectral.js  computes 5-min lf, hf, and psd graphs via 4hz dft.
+queries high-sqi hrv_logs on db:changed and follows hrv:pair.
+standalone svg cartridge removing listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-spectral.js</span>
+          
+        </div>
+        <p class="desc">Computes 5-min LF, HF, and PSD graphs via 4Hz DFT.
+Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
+Standalone SVG cartridge removing listeners on dispose.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/hrv/hrv-trace.js  renders hrv capture history and a beat override sheet.
+watches db:changed and hrv:inspect, saving overrides to hrv_logs.
+standalone cartridge removing all listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-trace.js</span>
+          
+        </div>
+        <p class="desc">Renders HRV capture history and a beat override sheet.
+Watches db:changed and hrv:inspect, saving overrides to hrv_logs.
+Standalone cartridge removing all listeners on dispose.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/hrv/hrv-wearables.js  syncs tier 2 hrv metrics from garmin, fitbit, oura, and healthkit.
+upserts scored records into hrv_logs and emits hrv:pair.
+standalone cartridge isolating healthkit sdnn from rmssd baselines.  ">
+        <div class="card-header">
+          <span class="file-path">features/hrv/hrv-wearables.js</span>
+          
+        </div>
+        <p class="desc">Syncs Tier 2 HRV metrics from Garmin, Fitbit, Oura, and HealthKit.
+Upserts scored records into hrv_logs and emits hrv:pair.
+Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/kine/kine-audio.js  plays local soundtracks and embeds public youtube playlists. ducks web audio gain on kine:duck and manages blob urls. standalone cartridge closing audio context on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-audio.js</span>
+          
+        </div>
+        <p class="desc">Plays local soundtracks and embeds public YouTube playlists. Ducks Web Audio gain on kine:duck and manages blob URLs. Standalone cartridge closing audio context on dispose.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/kine/kine-body.js  logs anthropometrics and 7-day rolling medians. persists sqlite kinebody, emits kine:body, and syncs on db:changed. standalone cartridge with widget and listener cleanup.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-body.js</span>
+          
+        </div>
+        <p class="desc">Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/kine/kine-calc.js  computes bmi, navy, jackson-pollock, 1rm, dots, and wilks metrics. runs purely in memory without storage or event side effects. stateless standalone cartridge with no-op dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-calc.js</span>
+          
+        </div>
+        <p class="desc">Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/kine/kine-calibration.js  estimates strength tier and load from calibration inputs. persists settings to sqlite kinecfg and syncs on db:changed. isolated cartridge disposing event listeners.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-calibration.js</span>
+          
+        </div>
+        <p class="desc">Estimates strength tier and load from calibration inputs. Persists settings to SQLite kineCfg and syncs on db:changed. Isolated cartridge disposing event listeners.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/kine/kine-catalog.js  displays the exercise library and movement substitution graph. seeds sqlite kineex and reacts to kinecfg updates via db:changed. standalone cartridge disposing listeners.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-catalog.js</span>
+          
+        </div>
+        <p class="desc">Displays the exercise library and movement substitution graph. Seeds SQLite kineEx and reacts to kineCfg updates via db:changed. Standalone cartridge disposing listeners.</p>
+        
+        
+      </article>
 
-    
+      <article class="card" data-search="features/kine/kine-cv-coach.js  tracks joint angles, reps, tempo, and voice cues. consumes kine:pose and kinecfg, emitting rep and duck events. standalone cartridge canceling speech and listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-cv-coach.js</span>
+          
+        </div>
+        <p class="desc">Tracks joint angles, reps, tempo, and voice cues. Consumes kine:pose and kineCfg, emitting rep and duck events. Standalone cartridge canceling speech and listeners on dispose.</p>
+        
+        
+      </article>
 
-    
-</dl>
+      <article class="card" data-search="features/kine/kine-cv-review.js  records webcam review clips to opfs storage. auto-purges unkept webm clips on kine:session. standalone cartridge stopping recorders and revoking urls on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-cv-review.js</span>
+          
+        </div>
+        <p class="desc">Records webcam review clips to OPFS storage. Auto-purges unkept WebM clips on kine:session. Standalone cartridge stopping recorders and revoking URLs on dispose.</p>
+        
+        
+      </article>
 
+      <article class="card" data-search="features/kine/kine-cv-vision.js  runs webcam pose tracking in an offscreencanvas worker. emits kine:pose landmarks and reads active exercise plane. standalone cartridge closing workers and camera streams.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-cv-vision.js</span>
+          
+        </div>
+        <p class="desc">Runs webcam pose tracking in an OffscreenCanvas Worker. Emits kine:pose landmarks and reads active exercise plane. Standalone cartridge closing workers and camera streams.</p>
+        
+        
+      </article>
 
+      <article class="card" data-search="features/kine/kine-demo.js  animates exercise demos and triggers device casting. listens to kine:tick, kine:cast-req, and state.kineactive. stateless cartridge canceling frames and listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-demo.js</span>
+          
+        </div>
+        <p class="desc">Animates exercise demos and triggers device casting. Listens to kine:tick, kine:cast-req, and state.kineActive. Stateless cartridge canceling frames and listeners on dispose.</p>
+        
+        
+      </article>
 
+      <article class="card" data-search="features/kine/kine-photos.js  stores pin-locked, exif-stripped webp photos with split compare. saves hashes to sqlite kinephotos and kinecfg. standalone cartridge revoking object urls on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-photos.js</span>
+          
+        </div>
+        <p class="desc">Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.</p>
+        
+        
+      </article>
 
-            
-                <div class="description usertext"><p>Captures BLE RR beats via native or Web Bluetooth.
+      <article class="card" data-search="features/kine/kine-planner.js  builds adaptive workouts and estimates mets calorie burn. reads sqlite logs and catalog, caching plans and emitting kine:start. standalone cartridge with dashboard widget.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-planner.js</span>
+          
+        </div>
+        <p class="desc">Builds adaptive workouts and estimates METs calorie burn. Reads SQLite logs and catalog, caching plans and emitting kine:start. Standalone cartridge with dashboard widget.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/kine/kine-player.js  runs workout timers, wake lock, cues, and session logging. persists sqlite kinelogs and emits kine:* playback events. standalone cartridge disposing timers, audio, and listeners.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-player.js</span>
+          
+        </div>
+        <p class="desc">Runs workout timers, wake lock, cues, and session logging. Persists SQLite kineLogs and emits kine:* playback events. Standalone cartridge disposing timers, audio, and listeners.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/kine/kine-profile.js  manages workout program, format, equipment, and injury limits. saves changes to sqlite kinecfg and reloads on db:changed. standalone cartridge with listener cleanup.  ">
+        <div class="card-header">
+          <span class="file-path">features/kine/kine-profile.js</span>
+          
+        </div>
+        <p class="desc">Manages workout program, format, equipment, and injury limits. Saves changes to SQLite kineCfg and reloads on db:changed. Standalone cartridge with listener cleanup.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/load/load-ingest.js  ingests load bus events into daily rollups.
+writes training_load_events and daily_load_ledger tables.
+runs air-gapped, clearing bus listeners on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/load/load-ingest.js</span>
+          
+        </div>
+        <p class="desc">Ingests load bus events into daily rollups.
+Writes training_load_events and daily_load_ledger tables.
+Runs air-gapped, clearing bus listeners on dispose.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/recovery/recovery-decay.js  computes 36-72h muscle decay and 7-day forecast. reads sqlite recovery_logs and state.readiness, emitting recovery:log. runs standalone as a tab and widget.  ">
+        <div class="card-header">
+          <span class="file-path">features/recovery/recovery-decay.js</span>
+          
+        </div>
+        <p class="desc">Computes 36-72h muscle decay and 7-day forecast. Reads SQLite recovery_logs and state.readiness, emitting recovery:log. Runs standalone as a tab and widget.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/recovery/recovery-ewma.js  charts 28-day ewma load and flags hrv-aware spikes. reads sqlite recovery_logs and updates state.readiness. runs standalone and syncs via database events.  ">
+        <div class="card-header">
+          <span class="file-path">features/recovery/recovery-ewma.js</span>
+          
+        </div>
+        <p class="desc">Charts 28-day EWMA load and flags HRV-aware spikes. Reads SQLite recovery_logs and updates state.readiness. Runs standalone and syncs via database events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/recovery/recovery-log.js  logs workout rpe, fatigue, and notes via modal. writes sqlite recovery_logs and emits recovery:logged. runs standalone to handle completion events.  ">
+        <div class="card-header">
+          <span class="file-path">features/recovery/recovery-log.js</span>
+          
+        </div>
+        <p class="desc">Logs workout RPE, fatigue, and notes via modal. Writes SQLite recovery_logs and emits recovery:logged. Runs standalone to handle completion events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/recovery/recovery-protocols.js  displays strength and cardio recovery protocol checklists. queries latest sqlite modality and emits recovery:log. runs standalone and syncs via log events.  ">
+        <div class="card-header">
+          <span class="file-path">features/recovery/recovery-protocols.js</span>
+          
+        </div>
+        <p class="desc">Displays strength and cardio recovery protocol checklists. Queries latest SQLite modality and emits recovery:log. Runs standalone and syncs via log events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/recovery/recovery-report.js  renders session deltas, kcal, and hr zone splits. reads sqlite recovery_logs and opens post-log sheets. runs standalone and syncs via log events.  ">
+        <div class="card-header">
+          <span class="file-path">features/recovery/recovery-report.js</span>
+          
+        </div>
+        <p class="desc">Renders session deltas, kcal, and HR zone splits. Reads SQLite recovery_logs and opens post-log sheets. Runs standalone and syncs via log events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/recovery/recovery-soreness.js  edits 12-muscle soreness, sets, and session metrics. updates latest sqlite recovery_logs and emits recovery:log. runs standalone and syncs via database events.  ">
+        <div class="card-header">
+          <span class="file-path">features/recovery/recovery-soreness.js</span>
+          
+        </div>
+        <p class="desc">Edits 12-muscle soreness, sets, and session metrics. Updates latest SQLite recovery_logs and emits recovery:log. Runs standalone and syncs via database events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-audit.js  standalone audit log recording sleep entry revision diffs.
+owns sqlite sleep_log_audit and opens detail sheets on demand.
+syncs via sleep:saved, sleep:audit, and db:changed listeners.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-audit.js</span>
+          
+        </div>
+        <p class="desc">Standalone audit log recording sleep entry revision diffs.
+Owns SQLite sleep_log_audit and opens detail sheets on demand.
+Syncs via sleep:saved, sleep:audit, and db:changed listeners.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-cycles.js  standalone 90-minute bedtime and wake-cycle calculator.
+persists user sleep duration targets in sqlite sleep_prefs.
+stays synchronized with sibling cartridges via db:changed listeners.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-cycles.js</span>
+          
+        </div>
+        <p class="desc">Standalone 90-minute bedtime and wake-cycle calculator.
+Persists user sleep duration targets in SQLite sleep_prefs.
+Stays synchronized with sibling cartridges via db:changed listeners.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-dream-archive.js  standalone dream archive with chunk sheets and audio playback.
+reads sleep_dreams and chunks while revoking blob urls on dispose.
+updates transcripts via sleep:transcript and reloads on db:changed.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-dream-archive.js</span>
+          
+        </div>
+        <p class="desc">Standalone dream archive with chunk sheets and audio playback.
+Reads sleep_dreams and chunks while revoking blob URLs on dispose.
+Updates transcripts via sleep:transcript and reloads on db:changed.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-dream-write.js  standalone virtualized dream editor supporting 2k-char chunks.
+owns sleep_dreams and sleep_dream_chunks in sqlite.
+attaches voice notes via sleep:audio-ready and emits sleep:transcribe.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-dream-write.js</span>
+          
+        </div>
+        <p class="desc">Standalone virtualized dream editor supporting 2k-char chunks.
+Owns sleep_dreams and sleep_dream_chunks in SQLite.
+Attaches voice notes via sleep:audio-ready and emits sleep:transcribe.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-entry.js  standalone logger and editor for sleep sessions with auto-nap tagging.
+owns sleep_logs in sqlite and calculates net duration.
+listens to sleep:edit and emits sleep:saved.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-entry.js</span>
+          
+        </div>
+        <p class="desc">Standalone logger and editor for sleep sessions with auto-nap tagging.
+Owns sleep_logs in SQLite and calculates net duration.
+Listens to sleep:edit and emits sleep:saved.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-factors.js  standalone tracker for pre-sleep factors and quality correlations.
+owns sqlite sleep_factors and safely reads sleep_logs for averages.
+reloads automatically on external db:changed events.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-factors.js</span>
+          
+        </div>
+        <p class="desc">Standalone tracker for pre-sleep factors and quality correlations.
+Owns SQLite sleep_factors and safely reads sleep_logs for averages.
+Reloads automatically on external db:changed events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-history.js  standalone viewer for recent sleep logs and wearable metrics.
+updates sleep_logs and reads state.wearablesleep safely.
+syncs via wearable:sync and db:changed, emitting edit and audit events.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-history.js</span>
+          
+        </div>
+        <p class="desc">Standalone viewer for recent sleep logs and wearable metrics.
+Updates sleep_logs and reads state.wearableSleep safely.
+Syncs via wearable:sync and db:changed, emitting edit and audit events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-hygiene.js  standalone bedroom checklist and educational cbt-i hygiene guide.
+persists checklist toggles in sqlite sleep_prefs.
+stays synchronized across air-gapped siblings via db:changed listeners.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-hygiene.js</span>
+          
+        </div>
+        <p class="desc">Standalone bedroom checklist and educational CBT-I hygiene guide.
+Persists checklist toggles in SQLite sleep_prefs.
+Stays synchronized across air-gapped siblings via db:changed listeners.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-scs.js  standalone sleep consistency score calculator and dashboard widget.
+reads sleep_logs and sleep_prefs safely to compute circular variability.
+listens to db:changed and sleep:saved, triggering jetlag toasts.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-scs.js</span>
+          
+        </div>
+        <p class="desc">Standalone Sleep Consistency Score calculator and dashboard widget.
+Reads sleep_logs and sleep_prefs safely to compute circular variability.
+Listens to db:changed and sleep:saved, triggering jetlag toasts.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/sleep/sleep-voice.js  standalone dream voice recorder with local speech transcription.
+stores audio blobs in assets and cloud flags in sleep_prefs.
+emits sleep:audio-ready and stops media streams on dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/sleep/sleep-voice.js</span>
+          
+        </div>
+        <p class="desc">Standalone dream voice recorder with local speech transcription.
+Stores audio blobs in assets and cloud flags in sleep_prefs.
+Emits sleep:audio-ready and stops media streams on dispose.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-1rm.js  ./features/strength-1rm.js estimates 1rm values and renders pr sparklines. it reads completed str_log working sets and unit state. it refreshes on db:changed and str:set events.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-1rm.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-1rm.js estimates 1RM values and renders PR sparklines. It reads completed str_log working sets and unit state. It refreshes on db:changed and str:set events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-anatomy.js  ./features/strength-anatomy.js renders a muscle-focus svg widget for active lifts. it queries str_log and str_ex to highlight primary and secondary muscles. clicking muscles emits str:filter to siblings.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-anatomy.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-anatomy.js renders a muscle-focus SVG widget for active lifts. It queries str_log and str_ex to highlight primary and secondary muscles. Clicking muscles emits str:filter to siblings.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-catalog.js  ./features/strength-catalog.js serves a searchable 1000-exercise catalog and routine builder. it saves favorites to sqlite str_ex. it emits str:add and listens to str:filter and db:changed.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-catalog.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-catalog.js serves a searchable 1000-exercise catalog and routine builder. It saves favorites to SQLite str_ex. It emits str:add and listens to str:filter and db:changed.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-custom-ex.js  ./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. it writes rows to sqlite str_ex and optionally publishes via mesh. it stays synced through db:changed listeners.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-custom-ex.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-log.js  ./features/strength-log.js logs sets in sqlite str_log. it toggles units, sessions, and endurance clamping via state. it emits str:set and listens to str:add and session events.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-log.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-log.js logs sets in SQLite str_log. It toggles units, sessions, and endurance clamping via state. It emits str:set and listens to str:add and session events.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-overload.js  ./features/strength-overload.js calculates progressive overload and deload targets. it reads strength sqlite tables and shared state safely. applying targets emits str:add to sibling cartridges.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-overload.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-overload.js calculates progressive overload and deload targets. It reads strength SQLite tables and shared state safely. Applying targets emits str:add to sibling cartridges.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-plates.js  ./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. it reads shared unit state and reacts to str:set updates. adding warm-ups emits str:add with zero database writes.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-plates.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. It reads shared unit state and reacts to str:set updates. Adding warm-ups emits str:add with zero database writes.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-programs.js  ./features/strength-programs.js manages mesocycle templates and deload weeks in sqlite str_tpl. it snapshots str_log sessions and updates shared session state. applying weeks emits str:session and str:add.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-programs.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-rest.js  ./features/strength-rest.js runs a rest timer widget and quick-log action. it drives worker countdowns, audio cues, haptics, and native updates. it updates str_log and emits str:set.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-rest.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-rest.js runs a rest timer widget and quick-log action. It drives worker countdowns, audio cues, haptics, and native updates. It updates str_log and emits str:set.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/strength/strength-rpe.js  ./features/strength-rpe.js stores rpe, tempo, and notes in sqlite str_meta. it reorders exercises by updating str_log rows. it syncs via shared state and db:changed events.  ">
+        <div class="card-header">
+          <span class="file-path">features/strength/strength-rpe.js</span>
+          
+        </div>
+        <p class="desc">./features/strength-rpe.js stores RPE, tempo, and notes in SQLite str_meta. It reorders exercises by updating str_log rows. It syncs via shared state and db:changed events.</p>
+        
+        
+      </article>
+    </main>
+  </div>
+  <textarea id="mdSource" hidden>### features/cardio/cardio-ble.js
+Connects Web Bluetooth or native BLE heart-rate straps and parses R-R intervals.
+Emits ble:hr events and cleans up GATT listeners on dispose.
+
+### features/cardio/cardio-board.js
+Displays community personal bests and publishes opt-in verified records over mesh.
+Coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.
+
+### features/cardio/cardio-export.js
+Exports saved or active GPS tracks to downloadable GPX and TCX XML files.
+Stores generated blobs via assets.put and tracks updates via cardio:route and cardio:track.
+
+### features/cardio/cardio-gps.js
+Records foreground GPS tracks, distance, and elevation changes.
+Emits cardio:gps and cardio:track updates while syncing watch lifecycle to cardio:live-state.
+
+### features/cardio/cardio-history.js
+Displays recent cardio sessions and a summary widget from SQLite.
+Refreshes on cardio:log changes and emits cardio:track to map selected routes.
+
+### features/cardio/cardio-import.js
+Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
+Persists new routes and running sessions to SQLite and emits cardio:track.
+
+### features/cardio/cardio-live.js
+Runs the live cardio workout timer, HR zone tracking, and TRIMP calculation.
+Consumes HR/GPS events, emits cardio:live-state, and persists finished sessions to SQLite.
+
+### features/cardio/cardio-load.js
+Renders dual-axis cold-start and 60-day harmonized sRPE/TRIMP SVG load charts.
+Queries cardio_sessions on db:changed and publishes metrics via state.cardioLoad and cardio:load.
+
+### features/cardio/cardio-log.js
+Provides a manual form for structured workouts including pace, watts, and sRPE.
+Reads zone profiles via state/events and inserts sessions into SQLite cardio_sessions.
+
+### features/cardio/cardio-pbs.js
+Computes verified running personal bests using sliding-window GPS splits.
+Updates SQLite cardio_pbs on cardio:log changes and emits cardio:pb-new for new records.
+
+### features/cardio/cardio-routes.js
+Visualizes GPS routes and elevation profiles as SVGs with link sharing.
+Syncs cardio_routes via SQLite, listens for cardio:track, and saves incoming share:join routes.
+
+### features/cardio/cardio-steps.js
+- **Symbols:**
+  - `PRIO [constant]`: Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control. Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events. Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
+
+### features/cardio/cardio-sync.js
+Bridges native wearable and OAuth cloud providers into local storage.
+Invokes platform sync APIs and writes steps and sessions to SQLite.
+
+### features/cardio/cardio-zones.js
+Manages heart-rate zone thresholds (RHR, MaxHR, LTHR) and leaderboard opt-in.
+Broadcasts profile updates via state.cardioProf and cardio:prof events with zero DB dependency.
+
+### features/hrv/hrv-ble.js
+Captures BLE RR beats via native or Web Bluetooth.
 Persists raw traces to hrv_logs and emits hrv:pair.
-Standalone cartridge exposing a morning command and dispose cleanup.</p></div>
-            
+Standalone cartridge exposing a morning command and dispose cleanup.
 
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-chart.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Plots 60d baseline SVG trends, SWC bands, and 7d averages.
+### features/hrv/hrv-chart.js
+Plots 60d baseline SVG trends, SWC bands, and 7d averages.
 Reads hrv_logs on db:changed and syncs selection via hrv:pair.
-Standalone chart cartridge removing listeners on dispose.</p></li></ul></dd>
-    
+Standalone chart cartridge removing listeners on dispose.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-chart.js.html">hrv/hrv-chart.js</a>, <a href="hrv_hrv-chart.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Plots 60d baseline SVG trends, SWC bands, and 7d averages.
-Reads hrv_logs on db:changed and syncs selection via hrv:pair.
-Standalone chart cartridge removing listeners on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-manual.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Handles manual HRV entry, CSV imports, and posture/RPE state.
+### features/hrv/hrv-manual.js
+Handles manual HRV entry, CSV imports, and posture/RPE state.
 Writes rows to hrv_logs, updates hrvMeta, and emits hrv:pair.
-Standalone cartridge supporting raw RR and summary files.</p></li></ul></dd>
-    
+Standalone cartridge supporting raw RR and summary files.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-manual.js.html">hrv/hrv-manual.js</a>, <a href="hrv_hrv-manual.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Handles manual HRV entry, CSV imports, and posture/RPE state.
-Writes rows to hrv_logs, updates hrvMeta, and emits hrv:pair.
-Standalone cartridge supporting raw RR and summary files.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-nonlinear.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Computes 5-min SDNN, pNN50, Poincaré SD1/SD2, and DFA α1 metrics.
+### features/hrv/hrv-nonlinear.js
+Computes 5-min SDNN, pNN50, Poincaré SD1/SD2, and DFA α1 metrics.
 Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
-Standalone Poincaré SVG cartridge removing listeners on dispose.</p></li></ul></dd>
-    
+Standalone Poincaré SVG cartridge removing listeners on dispose.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-nonlinear.js.html">hrv/hrv-nonlinear.js</a>, <a href="hrv_hrv-nonlinear.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Computes 5-min SDNN, pNN50, Poincaré SD1/SD2, and DFA α1 metrics.
-Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
-Standalone Poincaré SVG cartridge removing listeners on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-ppg.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Probes camera torch capability for optical PPG beat detection.
+### features/hrv/hrv-ppg.js
+Probes camera torch capability for optical PPG beat detection.
 Writes raw RR traces to hrv_logs and emits hrv:pair.
-Standalone cartridge releasing media streams and frames on dispose.</p></li></ul></dd>
-    
+Standalone cartridge releasing media streams and frames on dispose.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-ppg.js.html">hrv/hrv-ppg.js</a>, <a href="hrv_hrv-ppg.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Probes camera torch capability for optical PPG beat detection.
-Writes raw RR traces to hrv_logs and emits hrv:pair.
-Standalone cartridge releasing media streams and frames on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-readiness.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Models isolated 7d readiness, 60d SWC bands, and fatigue nudges.
+### features/hrv/hrv-readiness.js
+Models isolated 7d readiness, 60d SWC bands, and fatigue nudges.
 Syncs hrvReadiness state and emits hrv:nudge from hrv_logs.
-Standalone cartridge exposing a widget and dispose cleanup.</p></li></ul></dd>
-    
+Standalone cartridge exposing a widget and dispose cleanup.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-readiness.js.html">hrv/hrv-readiness.js</a>, <a href="hrv_hrv-readiness.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Models isolated 7d readiness, 60d SWC bands, and fatigue nudges.
-Syncs hrvReadiness state and emits hrv:nudge from hrv_logs.
-Standalone cartridge exposing a widget and dispose cleanup.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-scorer.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Filters RR artifacts and scores SQI, RMSSD, and readiness.
+### features/hrv/hrv-scorer.js
+Filters RR artifacts and scores SQI, RMSSD, and readiness.
 Watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
-Headless standalone cartridge cleaning listeners on dispose.</p></li></ul></dd>
-    
+Headless standalone cartridge cleaning listeners on dispose.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-scorer.js.html">hrv/hrv-scorer.js</a>, <a href="hrv_hrv-scorer.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Filters RR artifacts and scores SQI, RMSSD, and readiness.
-Watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
-Headless standalone cartridge cleaning listeners on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-spectral.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Computes 5-min LF, HF, and PSD graphs via 4Hz DFT.
+### features/hrv/hrv-spectral.js
+Computes 5-min LF, HF, and PSD graphs via 4Hz DFT.
 Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
-Standalone SVG cartridge removing listeners on dispose.</p></li></ul></dd>
-    
+Standalone SVG cartridge removing listeners on dispose.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-spectral.js.html">hrv/hrv-spectral.js</a>, <a href="hrv_hrv-spectral.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Computes 5-min LF, HF, and PSD graphs via 4Hz DFT.
-Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
-Standalone SVG cartridge removing listeners on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-trace.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Renders HRV capture history and a beat override sheet.
+### features/hrv/hrv-trace.js
+Renders HRV capture history and a beat override sheet.
 Watches db:changed and hrv:inspect, saving overrides to hrv_logs.
-Standalone cartridge removing all listeners on dispose.</p></li></ul></dd>
-    
+Standalone cartridge removing all listeners on dispose.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-trace.js.html">hrv/hrv-trace.js</a>, <a href="hrv_hrv-trace.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Renders HRV capture history and a beat override sheet.
-Watches db:changed and hrv:inspect, saving overrides to hrv_logs.
-Standalone cartridge removing all listeners on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/hrv/hrv-wearables.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Syncs Tier 2 HRV metrics from Garmin, Fitbit, Oura, and HealthKit.
+### features/hrv/hrv-wearables.js
+Syncs Tier 2 HRV metrics from Garmin, Fitbit, Oura, and HealthKit.
 Upserts scored records into hrv_logs and emits hrv:pair.
-Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.</p></li></ul></dd>
-    
+Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="hrv_hrv-wearables.js.html">hrv/hrv-wearables.js</a>, <a href="hrv_hrv-wearables.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
+### features/kine/kine-audio.js
+Plays local soundtracks and embeds public YouTube playlists. Ducks Web Audio gain on kine:duck and manages blob URLs. Standalone cartridge closing audio context on dispose.
 
-    
+### features/kine/kine-body.js
+Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.
 
-    
+### features/kine/kine-calc.js
+Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.
 
-    
+### features/kine/kine-calibration.js
+Estimates strength tier and load from calibration inputs. Persists settings to SQLite kineCfg and syncs on db:changed. Isolated cartridge disposing event listeners.
 
-    
+### features/kine/kine-catalog.js
+Displays the exercise library and movement substitution graph. Seeds SQLite kineEx and reacts to kineCfg updates via db:changed. Standalone cartridge disposing listeners.
 
-    
+### features/kine/kine-cv-coach.js
+Tracks joint angles, reps, tempo, and voice cues. Consumes kine:pose and kineCfg, emitting rep and duck events. Standalone cartridge canceling speech and listeners on dispose.
 
-    
+### features/kine/kine-cv-review.js
+Records webcam review clips to OPFS storage. Auto-purges unkept WebM clips on kine:session. Standalone cartridge stopping recorders and revoking URLs on dispose.
 
-    
+### features/kine/kine-cv-vision.js
+Runs webcam pose tracking in an OffscreenCanvas Worker. Emits kine:pose landmarks and reads active exercise plane. Standalone cartridge closing workers and camera streams.
 
-    
+### features/kine/kine-demo.js
+Animates exercise demos and triggers device casting. Listens to kine:tick, kine:cast-req, and state.kineActive. Stateless cartridge canceling frames and listeners on dispose.
 
-    
+### features/kine/kine-photos.js
+Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.
 
-    
+### features/kine/kine-planner.js
+Builds adaptive workouts and estimates METs calorie burn. Reads SQLite logs and catalog, caching plans and emitting kine:start. Standalone cartridge with dashboard widget.
 
-    
+### features/kine/kine-player.js
+Runs workout timers, wake lock, cues, and session logging. Persists SQLite kineLogs and emits kine:* playback events. Standalone cartridge disposing timers, audio, and listeners.
 
-    
+### features/kine/kine-profile.js
+Manages workout program, format, equipment, and injury limits. Saves changes to SQLite kineCfg and reloads on db:changed. Standalone cartridge with listener cleanup.
 
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Syncs Tier 2 HRV metrics from Garmin, Fitbit, Oura, and HealthKit.
-Upserts scored records into hrv_logs and emits hrv:pair.
-Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-audio.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Plays local soundtracks and embeds public YouTube playlists. Ducks Web Audio gain on kine:duck and manages blob URLs. Standalone cartridge closing audio context on dispose.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-audio.js.html">kine/kine-audio.js</a>, <a href="kine_kine-audio.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Plays local soundtracks and embeds public YouTube playlists. Ducks Web Audio gain on kine:duck and manages blob URLs. Standalone cartridge closing audio context on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-body.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-body.js.html">kine/kine-body.js</a>, <a href="kine_kine-body.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-calc.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-calc.js.html">kine/kine-calc.js</a>, <a href="kine_kine-calc.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-calibration.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Estimates strength tier and load from calibration inputs. Persists settings to SQLite kineCfg and syncs on db:changed. Isolated cartridge disposing event listeners.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-calibration.js.html">kine/kine-calibration.js</a>, <a href="kine_kine-calibration.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Estimates strength tier and load from calibration inputs. Persists settings to SQLite kineCfg and syncs on db:changed. Isolated cartridge disposing event listeners.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-catalog.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Displays the exercise library and movement substitution graph. Seeds SQLite kineEx and reacts to kineCfg updates via db:changed. Standalone cartridge disposing listeners.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-catalog.js.html">kine/kine-catalog.js</a>, <a href="kine_kine-catalog.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Displays the exercise library and movement substitution graph. Seeds SQLite kineEx and reacts to kineCfg updates via db:changed. Standalone cartridge disposing listeners.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-cv-coach.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Tracks joint angles, reps, tempo, and voice cues. Consumes kine:pose and kineCfg, emitting rep and duck events. Standalone cartridge canceling speech and listeners on dispose.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-cv-coach.js.html">kine/kine-cv-coach.js</a>, <a href="kine_kine-cv-coach.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Tracks joint angles, reps, tempo, and voice cues. Consumes kine:pose and kineCfg, emitting rep and duck events. Standalone cartridge canceling speech and listeners on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-cv-review.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Records webcam review clips to OPFS storage. Auto-purges unkept WebM clips on kine:session. Standalone cartridge stopping recorders and revoking URLs on dispose.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-cv-review.js.html">kine/kine-cv-review.js</a>, <a href="kine_kine-cv-review.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Records webcam review clips to OPFS storage. Auto-purges unkept WebM clips on kine:session. Standalone cartridge stopping recorders and revoking URLs on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-cv-vision.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Runs webcam pose tracking in an OffscreenCanvas Worker. Emits kine:pose landmarks and reads active exercise plane. Standalone cartridge closing workers and camera streams.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-cv-vision.js.html">kine/kine-cv-vision.js</a>, <a href="kine_kine-cv-vision.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Runs webcam pose tracking in an OffscreenCanvas Worker. Emits kine:pose landmarks and reads active exercise plane. Standalone cartridge closing workers and camera streams.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-demo.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Animates exercise demos and triggers device casting. Listens to kine:tick, kine:cast-req, and state.kineActive. Stateless cartridge canceling frames and listeners on dispose.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-demo.js.html">kine/kine-demo.js</a>, <a href="kine_kine-demo.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Animates exercise demos and triggers device casting. Listens to kine:tick, kine:cast-req, and state.kineActive. Stateless cartridge canceling frames and listeners on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-photos.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-photos.js.html">kine/kine-photos.js</a>, <a href="kine_kine-photos.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-planner.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Builds adaptive workouts and estimates METs calorie burn. Reads SQLite logs and catalog, caching plans and emitting kine:start. Standalone cartridge with dashboard widget.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-planner.js.html">kine/kine-planner.js</a>, <a href="kine_kine-planner.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Builds adaptive workouts and estimates METs calorie burn. Reads SQLite logs and catalog, caching plans and emitting kine:start. Standalone cartridge with dashboard widget.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-player.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Runs workout timers, wake lock, cues, and session logging. Persists SQLite kineLogs and emits kine:* playback events. Standalone cartridge disposing timers, audio, and listeners.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-player.js.html">kine/kine-player.js</a>, <a href="kine_kine-player.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Runs workout timers, wake lock, cues, and session logging. Persists SQLite kineLogs and emits kine:* playback events. Standalone cartridge disposing timers, audio, and listeners.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/kine/kine-profile.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Manages workout program, format, equipment, and injury limits. Saves changes to SQLite kineCfg and reloads on db:changed. Standalone cartridge with listener cleanup.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="kine_kine-profile.js.html">kine/kine-profile.js</a>, <a href="kine_kine-profile.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Manages workout program, format, equipment, and injury limits. Saves changes to SQLite kineCfg and reloads on db:changed. Standalone cartridge with listener cleanup.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/load/load-ingest.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Ingests load bus events into daily rollups.
+### features/load/load-ingest.js
+Ingests load bus events into daily rollups.
 Writes training_load_events and daily_load_ledger tables.
-Runs air-gapped, clearing bus listeners on dispose.</p></li></ul></dd>
-    
+Runs air-gapped, clearing bus listeners on dispose.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="load_load-ingest.js.html">load/load-ingest.js</a>, <a href="load_load-ingest.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
+### features/recovery/recovery-decay.js
+Computes 36-72h muscle decay and 7-day forecast. Reads SQLite recovery_logs and state.readiness, emitting recovery:log. Runs standalone as a tab and widget.
 
-    
+### features/recovery/recovery-ewma.js
+Charts 28-day EWMA load and flags HRV-aware spikes. Reads SQLite recovery_logs and updates state.readiness. Runs standalone and syncs via database events.
 
-    
+### features/recovery/recovery-log.js
+Logs workout RPE, fatigue, and notes via modal. Writes SQLite recovery_logs and emits recovery:logged. Runs standalone to handle completion events.
 
-    
+### features/recovery/recovery-protocols.js
+Displays strength and cardio recovery protocol checklists. Queries latest SQLite modality and emits recovery:log. Runs standalone and syncs via log events.
 
-    
+### features/recovery/recovery-report.js
+Renders session deltas, kcal, and HR zone splits. Reads SQLite recovery_logs and opens post-log sheets. Runs standalone and syncs via log events.
 
-    
+### features/recovery/recovery-soreness.js
+Edits 12-muscle soreness, sets, and session metrics. Updates latest SQLite recovery_logs and emits recovery:log. Runs standalone and syncs via database events.
 
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Ingests load bus events into daily rollups.
-Writes training_load_events and daily_load_ledger tables.
-Runs air-gapped, clearing bus listeners on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/recovery/recovery-decay.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Computes 36-72h muscle decay and 7-day forecast. Reads SQLite recovery_logs and state.readiness, emitting recovery:log. Runs standalone as a tab and widget.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="recovery_recovery-decay.js.html">recovery/recovery-decay.js</a>, <a href="recovery_recovery-decay.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Computes 36-72h muscle decay and 7-day forecast. Reads SQLite recovery_logs and state.readiness, emitting recovery:log. Runs standalone as a tab and widget.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/recovery/recovery-ewma.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Charts 28-day EWMA load and flags HRV-aware spikes. Reads SQLite recovery_logs and updates state.readiness. Runs standalone and syncs via database events.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="recovery_recovery-ewma.js.html">recovery/recovery-ewma.js</a>, <a href="recovery_recovery-ewma.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Charts 28-day EWMA load and flags HRV-aware spikes. Reads SQLite recovery_logs and updates state.readiness. Runs standalone and syncs via database events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/recovery/recovery-log.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Logs workout RPE, fatigue, and notes via modal. Writes SQLite recovery_logs and emits recovery:logged. Runs standalone to handle completion events.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="recovery_recovery-log.js.html">recovery/recovery-log.js</a>, <a href="recovery_recovery-log.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Logs workout RPE, fatigue, and notes via modal. Writes SQLite recovery_logs and emits recovery:logged. Runs standalone to handle completion events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/recovery/recovery-protocols.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Displays strength and cardio recovery protocol checklists. Queries latest SQLite modality and emits recovery:log. Runs standalone and syncs via log events.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="recovery_recovery-protocols.js.html">recovery/recovery-protocols.js</a>, <a href="recovery_recovery-protocols.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Displays strength and cardio recovery protocol checklists. Queries latest SQLite modality and emits recovery:log. Runs standalone and syncs via log events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/recovery/recovery-report.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Renders session deltas, kcal, and HR zone splits. Reads SQLite recovery_logs and opens post-log sheets. Runs standalone and syncs via log events.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="recovery_recovery-report.js.html">recovery/recovery-report.js</a>, <a href="recovery_recovery-report.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Renders session deltas, kcal, and HR zone splits. Reads SQLite recovery_logs and opens post-log sheets. Runs standalone and syncs via log events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/recovery/recovery-soreness.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Edits 12-muscle soreness, sets, and session metrics. Updates latest SQLite recovery_logs and emits recovery:log. Runs standalone and syncs via database events.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="recovery_recovery-soreness.js.html">recovery/recovery-soreness.js</a>, <a href="recovery_recovery-soreness.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Edits 12-muscle soreness, sets, and session metrics. Updates latest SQLite recovery_logs and emits recovery:log. Runs standalone and syncs via database events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-audit.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone audit log recording sleep entry revision diffs.
+### features/sleep/sleep-audit.js
+Standalone audit log recording sleep entry revision diffs.
 Owns SQLite sleep_log_audit and opens detail sheets on demand.
-Syncs via sleep:saved, sleep:audit, and db:changed listeners.</p></li></ul></dd>
-    
+Syncs via sleep:saved, sleep:audit, and db:changed listeners.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-audit.js.html">sleep/sleep-audit.js</a>, <a href="sleep_sleep-audit.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone audit log recording sleep entry revision diffs.
-Owns SQLite sleep_log_audit and opens detail sheets on demand.
-Syncs via sleep:saved, sleep:audit, and db:changed listeners.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-cycles.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone 90-minute bedtime and wake-cycle calculator.
+### features/sleep/sleep-cycles.js
+Standalone 90-minute bedtime and wake-cycle calculator.
 Persists user sleep duration targets in SQLite sleep_prefs.
-Stays synchronized with sibling cartridges via db:changed listeners.</p></li></ul></dd>
-    
+Stays synchronized with sibling cartridges via db:changed listeners.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-cycles.js.html">sleep/sleep-cycles.js</a>, <a href="sleep_sleep-cycles.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone 90-minute bedtime and wake-cycle calculator.
-Persists user sleep duration targets in SQLite sleep_prefs.
-Stays synchronized with sibling cartridges via db:changed listeners.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-dream-archive.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone dream archive with chunk sheets and audio playback.
+### features/sleep/sleep-dream-archive.js
+Standalone dream archive with chunk sheets and audio playback.
 Reads sleep_dreams and chunks while revoking blob URLs on dispose.
-Updates transcripts via sleep:transcript and reloads on db:changed.</p></li></ul></dd>
-    
+Updates transcripts via sleep:transcript and reloads on db:changed.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-dream-archive.js.html">sleep/sleep-dream-archive.js</a>, <a href="sleep_sleep-dream-archive.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone dream archive with chunk sheets and audio playback.
-Reads sleep_dreams and chunks while revoking blob URLs on dispose.
-Updates transcripts via sleep:transcript and reloads on db:changed.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-dream-write.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone virtualized dream editor supporting 2k-char chunks.
+### features/sleep/sleep-dream-write.js
+Standalone virtualized dream editor supporting 2k-char chunks.
 Owns sleep_dreams and sleep_dream_chunks in SQLite.
-Attaches voice notes via sleep:audio-ready and emits sleep:transcribe.</p></li></ul></dd>
-    
+Attaches voice notes via sleep:audio-ready and emits sleep:transcribe.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-dream-write.js.html">sleep/sleep-dream-write.js</a>, <a href="sleep_sleep-dream-write.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone virtualized dream editor supporting 2k-char chunks.
-Owns sleep_dreams and sleep_dream_chunks in SQLite.
-Attaches voice notes via sleep:audio-ready and emits sleep:transcribe.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-entry.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone logger and editor for sleep sessions with auto-nap tagging.
+### features/sleep/sleep-entry.js
+Standalone logger and editor for sleep sessions with auto-nap tagging.
 Owns sleep_logs in SQLite and calculates net duration.
-Listens to sleep:edit and emits sleep:saved.</p></li></ul></dd>
-    
+Listens to sleep:edit and emits sleep:saved.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-entry.js.html">sleep/sleep-entry.js</a>, <a href="sleep_sleep-entry.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone logger and editor for sleep sessions with auto-nap tagging.
-Owns sleep_logs in SQLite and calculates net duration.
-Listens to sleep:edit and emits sleep:saved.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-factors.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone tracker for pre-sleep factors and quality correlations.
+### features/sleep/sleep-factors.js
+Standalone tracker for pre-sleep factors and quality correlations.
 Owns SQLite sleep_factors and safely reads sleep_logs for averages.
-Reloads automatically on external db:changed events.</p></li></ul></dd>
-    
+Reloads automatically on external db:changed events.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-factors.js.html">sleep/sleep-factors.js</a>, <a href="sleep_sleep-factors.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone tracker for pre-sleep factors and quality correlations.
-Owns SQLite sleep_factors and safely reads sleep_logs for averages.
-Reloads automatically on external db:changed events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-history.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone viewer for recent sleep logs and wearable metrics.
+### features/sleep/sleep-history.js
+Standalone viewer for recent sleep logs and wearable metrics.
 Updates sleep_logs and reads state.wearableSleep safely.
-Syncs via wearable:sync and db:changed, emitting edit and audit events.</p></li></ul></dd>
-    
+Syncs via wearable:sync and db:changed, emitting edit and audit events.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-history.js.html">sleep/sleep-history.js</a>, <a href="sleep_sleep-history.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone viewer for recent sleep logs and wearable metrics.
-Updates sleep_logs and reads state.wearableSleep safely.
-Syncs via wearable:sync and db:changed, emitting edit and audit events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-hygiene.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone bedroom checklist and educational CBT-I hygiene guide.
+### features/sleep/sleep-hygiene.js
+Standalone bedroom checklist and educational CBT-I hygiene guide.
 Persists checklist toggles in SQLite sleep_prefs.
-Stays synchronized across air-gapped siblings via db:changed listeners.</p></li></ul></dd>
-    
+Stays synchronized across air-gapped siblings via db:changed listeners.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-hygiene.js.html">sleep/sleep-hygiene.js</a>, <a href="sleep_sleep-hygiene.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone bedroom checklist and educational CBT-I hygiene guide.
-Persists checklist toggles in SQLite sleep_prefs.
-Stays synchronized across air-gapped siblings via db:changed listeners.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-scs.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone Sleep Consistency Score calculator and dashboard widget.
+### features/sleep/sleep-scs.js
+Standalone Sleep Consistency Score calculator and dashboard widget.
 Reads sleep_logs and sleep_prefs safely to compute circular variability.
-Listens to db:changed and sleep:saved, triggering jetlag toasts.</p></li></ul></dd>
-    
+Listens to db:changed and sleep:saved, triggering jetlag toasts.
 
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-scs.js.html">sleep/sleep-scs.js</a>, <a href="sleep_sleep-scs.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone Sleep Consistency Score calculator and dashboard widget.
-Reads sleep_logs and sleep_prefs safely to compute circular variability.
-Listens to db:changed and sleep:saved, triggering jetlag toasts.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/sleep/sleep-voice.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Standalone dream voice recorder with local speech transcription.
+### features/sleep/sleep-voice.js
+Standalone dream voice recorder with local speech transcription.
 Stores audio blobs in assets and cloud flags in sleep_prefs.
-Emits sleep:audio-ready and stops media streams on dispose.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="sleep_sleep-voice.js.html">sleep/sleep-voice.js</a>, <a href="sleep_sleep-voice.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>Standalone dream voice recorder with local speech transcription.
-Stores audio blobs in assets and cloud flags in sleep_prefs.
-Emits sleep:audio-ready and stops media streams on dispose.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-1rm.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-1rm.js estimates 1RM values and renders PR sparklines. It reads completed str_log working sets and unit state. It refreshes on db:changed and str:set events.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-1rm.js.html">strength/strength-1rm.js</a>, <a href="strength_strength-1rm.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-1rm.js estimates 1RM values and renders PR sparklines. It reads completed str_log working sets and unit state. It refreshes on db:changed and str:set events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-anatomy.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-anatomy.js renders a muscle-focus SVG widget for active lifts. It queries str_log and str_ex to highlight primary and secondary muscles. Clicking muscles emits str:filter to siblings.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-anatomy.js.html">strength/strength-anatomy.js</a>, <a href="strength_strength-anatomy.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-anatomy.js renders a muscle-focus SVG widget for active lifts. It queries str_log and str_ex to highlight primary and secondary muscles. Clicking muscles emits str:filter to siblings.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-catalog.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-catalog.js serves a searchable 1000-exercise catalog and routine builder. It saves favorites to SQLite str_ex. It emits str:add and listens to str:filter and db:changed.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-catalog.js.html">strength/strength-catalog.js</a>, <a href="strength_strength-catalog.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-catalog.js serves a searchable 1000-exercise catalog and routine builder. It saves favorites to SQLite str_ex. It emits str:add and listens to str:filter and db:changed.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-custom-ex.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-custom-ex.js.html">strength/strength-custom-ex.js</a>, <a href="strength_strength-custom-ex.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-log.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-log.js logs sets in SQLite str_log. It toggles units, sessions, and endurance clamping via state. It emits str:set and listens to str:add and session events.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-log.js.html">strength/strength-log.js</a>, <a href="strength_strength-log.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-log.js logs sets in SQLite str_log. It toggles units, sessions, and endurance clamping via state. It emits str:set and listens to str:add and session events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-overload.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-overload.js calculates progressive overload and deload targets. It reads strength SQLite tables and shared state safely. Applying targets emits str:add to sibling cartridges.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-overload.js.html">strength/strength-overload.js</a>, <a href="strength_strength-overload.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-overload.js calculates progressive overload and deload targets. It reads strength SQLite tables and shared state safely. Applying targets emits str:add to sibling cartridges.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-plates.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. It reads shared unit state and reacts to str:set updates. Adding warm-ups emits str:add with zero database writes.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-plates.js.html">strength/strength-plates.js</a>, <a href="strength_strength-plates.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. It reads shared unit state and reacts to str:set updates. Adding warm-ups emits str:add with zero database writes.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-programs.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-programs.js.html">strength/strength-programs.js</a>, <a href="strength_strength-programs.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-rest.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-rest.js runs a rest timer widget and quick-log action. It drives worker countdowns, audio cues, haptics, and native updates. It updates str_log and emits str:set.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-rest.js.html">strength/strength-rest.js</a>, <a href="strength_strength-rest.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-rest.js runs a rest timer widget and quick-log action. It drives worker countdowns, audio cues, haptics, and native updates. It updates str_log and emits str:set.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-
-
-
-<section>
-
-<header>
-    
-        <h2>
-        
-            features/strength/strength-rpe.js
-        
-        </h2>
-        
-    
-</header>
-
-<article>
-    
-        <div class="container-overview">
-        
-            
-
-<dl class="details">
-    
-    <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>./features/strength-rpe.js stores RPE, tempo, and notes in SQLite str_meta. It reorders exercises by updating str_log rows. It syncs via shared state and db:changed events.</p></li></ul></dd>
-    
-
-    
-    <dt class="tag-source">Source:</dt>
-    <dd class="tag-source"><ul class="dummy"><li>
-        <a href="strength_strength-rpe.js.html">strength/strength-rpe.js</a>, <a href="strength_strength-rpe.js.html#line1">line 1</a>
-    </li></ul></dd>
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-</dl>
-
-
-
-
-            
-                <div class="description usertext"><p>./features/strength-rpe.js stores RPE, tempo, and notes in SQLite str_meta. It reorders exercises by updating str_log rows. It syncs via shared state and db:changed events.</p></div>
-            
-
-            
-        
-        </div>
-    
-
-    
-
-    
-
-    
-    
-    
-
-     
-
-    
-
-    
-
-    
-
-    
-
-    
-</article>
-
-</section>
-
-
-
-
-    
-    
-</div>
-
-<br class="clear">
-
-<footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 24 2026 22:35:17 GMT+0000 (Coordinated Universal Time) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
-</footer>
-
-<script>prettyPrint();</script>
-<script src="scripts/polyfill.js"></script>
-<script src="scripts/linenumber.js"></script>
-
-<script src="scripts/search.js" defer></script>
-
-
-
+Emits sleep:audio-ready and stops media streams on dispose.
+
+### features/strength/strength-1rm.js
+./features/strength-1rm.js estimates 1RM values and renders PR sparklines. It reads completed str_log working sets and unit state. It refreshes on db:changed and str:set events.
+
+### features/strength/strength-anatomy.js
+./features/strength-anatomy.js renders a muscle-focus SVG widget for active lifts. It queries str_log and str_ex to highlight primary and secondary muscles. Clicking muscles emits str:filter to siblings.
+
+### features/strength/strength-catalog.js
+./features/strength-catalog.js serves a searchable 1000-exercise catalog and routine builder. It saves favorites to SQLite str_ex. It emits str:add and listens to str:filter and db:changed.
+
+### features/strength/strength-custom-ex.js
+./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners.
+
+### features/strength/strength-log.js
+./features/strength-log.js logs sets in SQLite str_log. It toggles units, sessions, and endurance clamping via state. It emits str:set and listens to str:add and session events.
+
+### features/strength/strength-overload.js
+./features/strength-overload.js calculates progressive overload and deload targets. It reads strength SQLite tables and shared state safely. Applying targets emits str:add to sibling cartridges.
+
+### features/strength/strength-plates.js
+./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. It reads shared unit state and reacts to str:set updates. Adding warm-ups emits str:add with zero database writes.
+
+### features/strength/strength-programs.js
+./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add.
+
+### features/strength/strength-rest.js
+./features/strength-rest.js runs a rest timer widget and quick-log action. It drives worker countdowns, audio cues, haptics, and native updates. It updates str_log and emits str:set.
+
+### features/strength/strength-rpe.js
+./features/strength-rpe.js stores RPE, tempo, and notes in SQLite str_meta. It reorders exercises by updating str_log rows. It syncs via shared state and db:changed events.</textarea>
+  <script>
+    const input = document.getElementById('search');
+    const cards = Array.from(document.querySelectorAll('.card'));
+    const stats = document.getElementById('stats');
+    const copyBtn = document.getElementById('copyBtn');
+    const mdSource = document.getElementById('mdSource');
+
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let visible = 0;
+      for (const card of cards) {
+        const match = !q || card.dataset.search.includes(q);
+        card.classList.toggle('hidden', !match);
+        if (match) visible++;
+      }
+      stats.textContent = `Showing ${visible} of ${cards.length} modules`;
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(mdSource.value);
+      const orig = copyBtn.textContent;
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => (copyBtn.textContent = orig), 1500);
+    });
+  </script>
 </body>
 </html>
