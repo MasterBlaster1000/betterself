@@ -1,6 +1,7 @@
 /**
- * @fileoverview Displays community personal bests and publishes opt-in verified records over mesh.
- * Coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.
+ * @fileoverview Renders a community personal best feed and publishes local GPS-verified records to the community:pb mesh scope when sharing is opted in.
+ * Coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioProf/state.phoneId without SQLite access.
+ * Runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().
  */
 export default ({ van, tags, mesh, state, on }) => {
   const { article, div, label, input, small, b } = tags, unsubs = [];
