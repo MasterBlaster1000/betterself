@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Displays the exercise library and movement substitution graph. Seeds SQLite kineEx and reacts to kineCfg updates via db:changed. Standalone cartridge disposing listeners.
+ */
 export default (ctx) => {
   const { van, tags, navigate, db, on } = ctx;
   const { section, article, table, tr, th, td, small, strong } = tags;
