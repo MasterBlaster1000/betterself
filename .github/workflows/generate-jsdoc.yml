@@ -9,7 +9,6 @@ on:
       - 'features/**/*.js'
       - 'kernel/**/*.js'
       - 'jsdoc.json'
-      - 'README.md'
 
 permissions:
   contents: write
