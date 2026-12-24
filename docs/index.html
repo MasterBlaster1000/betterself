@@ -108,14 +108,16 @@ Runs as a zero-import, air-gapped cartridge with defensive query fallbacks and f
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-import.js  imports gpx and tcx files into trackpoints, computing distance and elevation gain.
-persists new routes and running sessions to sqlite and emits cardio:track.  ">
+      <article class="card" data-search="features/cardio/cardio-import.js  parses uploaded .gpx and .tcx xml files into timestamped trackpoints while computing haversine distance, elevation gain, and duration.
+persists parsed tracks to sqlite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
+operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-import.js</span>
           
         </div>
-        <p class="desc">Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
-Persists new routes and running sessions to SQLite and emits cardio:track.</p>
+        <p class="desc">Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while computing Haversine distance, elevation gain, and duration.
+Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
+Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.</p>
         
         
       </article>
@@ -839,8 +841,9 @@ Refreshes automatically on cardio:log db:changed events and emits cardio:track w
 Runs as a zero-import, air-gapped cartridge with defensive query fallbacks and full listener cleanup in dispose().
 
 ### features/cardio/cardio-import.js
-Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
-Persists new routes and running sessions to SQLite and emits cardio:track.
+Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while computing Haversine distance, elevation gain, and duration.
+Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
+Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/cardio-live.js
 Runs the live cardio recording session with a 1-second timer, HR zone accumulation, Edward's TRIMP calculation, and a quick-start app action.
