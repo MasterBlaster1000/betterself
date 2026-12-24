@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Displays recent cardio sessions and a summary widget from SQLite.
+ * Refreshes on cardio:log changes and emits cardio:track to map selected routes.
+ */
 export default ({ van, tags, toast, db, emit, on }) => {
   const { article, table, thead, tbody, tr, th, td, button, div, b, small } = tags, unsubs = [];
   const sess = van.state([]);
