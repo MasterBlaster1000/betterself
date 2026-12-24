@@ -1,3 +1,4 @@
+/** @fileoverview ./features/strength-1rm.js estimates 1RM values and renders PR sparklines. It reads completed str_log working sets and unit state. It refreshes on db:changed and str:set events. */
 export default ({ van, tags, db, state, on, navigate }) => {
   const { div, section, input, select, option, small, strong } = tags;
   const S = van.state, u = state?.strUnit || S('kg'), w = S(100), r = S(8), ex = S('c0'), logs = S([]);
