@@ -4,8 +4,9 @@ Broadcasts decoded telemetry via ble:hr events and renders a graceful fallback n
 Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, and disconnects on dispose().
 
 ### features/cardio/cardio-board.js
-Displays community personal bests and publishes opt-in verified records over mesh.
-Coordinates exclusively through cardio:pb-new, cardio:prof, and incoming mesh:event listeners.
+Renders a community personal best feed and publishes local GPS-verified records to the community:pb mesh scope when sharing is opted in.
+Coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioProf/state.phoneId without SQLite access.
+Runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().
 
 ### features/cardio/cardio-export.js
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
