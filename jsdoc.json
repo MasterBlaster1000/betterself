@@ -7,14 +7,7 @@
   "opts": {
     "destination": "./docs",
     "recurse": true,
-    "template": "./node_modules/docdash"
+    "template": "./.jsdoc-template"
   },
-  "plugins": ["plugins/markdown"],
-  "docdash": {
-    "search": true,
-    "collapse": false,
-    "sort": true,
-    "static": true,
-    "typedefs": true
-  }
+  "plugins": ["plugins/markdown"]
 }
