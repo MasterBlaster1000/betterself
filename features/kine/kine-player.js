@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Runs workout timers, wake lock, cues, and session logging. Persists SQLite kineLogs and emits kine:* playback events. Standalone cartridge disposing timers, audio, and listeners.
+ */
 export default (ctx) => {
   const { van, tags, toast, navigate, ui, db, state, emit, on } = ctx;
   const { section, article, div, strong, span, button, label, input } = tags;
