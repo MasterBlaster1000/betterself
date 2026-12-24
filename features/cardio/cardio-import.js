@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Imports GPX and TCX files into trackpoints, computing distance and elevation gain.
+ * Persists new routes and running sessions to SQLite and emits cardio:track.
+ */
 export default ({ tags, toast, db, emit }) => {
   const { article, div, input, b, small } = tags;
   const uid = () => crypto.randomUUID(), now = () => Date.now(), sq = (x) => x * x;
