@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Standalone dream archive with chunk sheets and audio playback.
+ * Reads sleep_dreams and chunks while revoking blob URLs on dispose.
+ * Updates transcripts via sleep:transcript and reloads on db:changed.
+ */
 export default (ctx) => {
   const { van, tags: T, db, ui, assets, on, navigate } = ctx, id = 'sleep-dream-archive';
   const { div, article, details, summary, small, audio, b, p } = T;
