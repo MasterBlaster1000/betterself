@@ -9,7 +9,6 @@
  * @typedef {Object} StepRecord
  * @property {number} steps Daily accumulated step count.
  * @property {string} src Authoritative data source name.
- * @constant {Object<string, number>} PRIO Priority map resolving conflicting step sources.
  * @param {Object} ctx Cartridge runtime context (`van`, `tags`, `db`, `on`).
  * @returns {{id: string, dispose: Function, nav: Object, widget: Object}} Cartridge descriptor.
  * @throws {Error} When SQLite table initialization, query, or upsert fails.
