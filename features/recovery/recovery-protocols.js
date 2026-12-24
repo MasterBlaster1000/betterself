@@ -1,3 +1,4 @@
+/** @fileoverview Displays strength and cardio recovery protocol checklists. Queries latest SQLite modality and emits recovery:log. Runs standalone and syncs via log events. */
 export default ({ van, tags: T, db, emit, on }) => {
   const { div, section, button, strong, ul, li } = T;
   const DDL = 'CREATE TABLE IF NOT EXISTS recovery_logs(id TEXT PRIMARY KEY,day,ts,mod,dur,rpe,fat,sor,sets,meta,notes)';
