@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 71 of 71 modules</div>
+    <div class="stats" id="stats">Showing 70 of 70 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-backup.js  exports all local cardio sqlite tables to a json archive or sessions to csv, and restores backups idempotently via file upload.
@@ -122,20 +122,6 @@ operates as an air-gapped, zero-import cartridge that flushes pending deletions,
         <p class="desc">Consolidates workout history, telemetry inspection, and session CRUD into a unified searchable, modality- and date-filtered activity log paired with a recent-activity dashboard widget.
 Queries and mutates up to 200 rows in SQLite cardio_sessions with Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
 Operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="features/cardio/cardio-detail.js  delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, hr zones, and splits.
-queries up to 200 rows from sqlite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored gps paths to map views.
-operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/cardio/cardio-detail.js</span>
-          
-        </div>
-        <p class="desc">Delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, HR zones, and splits.
-Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
-Operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().</p>
         
         
       </article>
@@ -950,11 +936,6 @@ Functions as a standalone, zero-import cartridge that cleans up listeners in dis
 Consolidates workout history, telemetry inspection, and session CRUD into a unified searchable, modality- and date-filtered activity log paired with a recent-activity dashboard widget.
 Queries and mutates up to 200 rows in SQLite cardio_sessions with Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
 Operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().
-
-### features/cardio/cardio-detail.js
-Delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, HR zones, and splits.
-Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
-Operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().
 
 ### features/cardio/cardio-gps.js
 Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.

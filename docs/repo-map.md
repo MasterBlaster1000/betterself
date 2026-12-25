@@ -28,11 +28,6 @@ Consolidates workout history, telemetry inspection, and session CRUD into a unif
 Queries and mutates up to 200 rows in SQLite cardio_sessions with Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
 Operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().
 
-### features/cardio/cardio-detail.js
-Delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, HR zones, and splits.
-Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
-Operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().
-
 ### features/cardio/cardio-gps.js
 Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
 Streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
