@@ -187,10 +187,30 @@ Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen con
 ### features/kine/kine-profile.js
 Manages core workout configuration including program split, session format, coaching tone, duration, body weight, tempo BPM, equipment, and injury limitations. Writes updates directly to the SQLite kineCfg table (id='main') and stays synchronized with sibling modules by listening to db:changed. Designed as an independently deletable settings cartridge that cleans up its event subscriptions in dispose().
 
+### features/load/bio-ledger.js
+Ingests daily sleep and HRV biometric bus events and renders a reactive 7-day Load Ledger tab.
+It initializes and upserts biometric columns in the daily_load_ledger SQLite table and emits load:open_log when the log button is triggered.
+Built as an air-gapped sibling cartridge, it refreshes via db:changed and unsubscribes all listeners on dispose.
+
+### features/load/load-analytics.js
+Computes 28-day gated AR(1)-prewhitened correlations with Benjamini-Hochberg FDR correction between daily sRPE load and next-day biometrics.
+It queries daily_load_ledger, updates null-safe state.loadInsights when available, and emits analytics:load_insights payloads.
+Operating as a headless, air-gapped analytics cartridge, it recalculates on db:changed or analytics:sync and clears all listeners on dispose.
+
 ### features/load/load-ingest.js
-Ingests load bus events into daily rollups.
-Writes training_load_events and daily_load_ledger tables.
-Runs air-gapped, clearing bus listeners on dispose.
+Listens for training load bus events, deduplicates entries, and aggregates daily session totals.
+As a side effect, it initializes and writes to the training_load_events and daily_load_ledger SQLite tables, triggering db:changed notifications.
+It operates as an air-gapped sibling cartridge with zero imports and clears its event listeners and deduplication cache on dispose.
+
+### features/load/load-insights.js
+Renders the Load Insights tab and dashboard widget displaying gated progress meters and AR(1)/FDR statistical cards.
+On startup, it hydrates from null-safe state.loadInsights and emits analytics:sync to request fresh analytical results.
+It functions as an air-gapped presentation cartridge that subscribes to analytics:load_insights and removes its listener on dispose.
+
+### features/load/load-log.js
+Provides a manual entry sheet, quick action, and command palette trigger for logging training load and daily biometrics.
+Form submission broadcasts training:load and biometrics:daily events, closes the active sheet, and displays a confirmation toast.
+It runs as a stateless, air-gapped UI cartridge decoupled from SQLite that responds to load:open_log and releases its listener on dispose.
 
 ### features/recovery/recovery-decay.js
 Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, and soreness to render a 7-day readiness calendar, decay rationales, and a dashboard Readiness widget.
