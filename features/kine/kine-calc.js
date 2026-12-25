@@ -1,5 +1,5 @@
 /**
- * @fileoverview Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.
+ * @fileoverview Computes body composition and strength scores including BMI, US Navy BF%, Jackson-Pollock 3/7-site BF%, Epley/Brzycki/Lombardi 1RM, relative strength, DOTS, and Wilks. Runs strictly in memory without SQLite writes, event bus side effects, or timers, surfacing clinical support links when calculated BMI falls below 18.5. Built as a pure, stateless reactive cartridge with zero external sibling dependencies and a no-op dispose() handler.
  */
 export default (ctx) => {
   const { van, tags, navigate } = ctx;
