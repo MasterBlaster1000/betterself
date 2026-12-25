@@ -54,7 +54,7 @@ Queries SQLite cardio_sessions on cardio:log updates and publishes backward-comp
 Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.
 
 ### features/cardio/cardio-log.js
-Provides a structured manual workout entry form for pace, watts, cadence, splits, HR, and sRPE alongside a training command palette shortcut.
+Provides a low-friction 2-tap quick workout logger (modality, duration, optional sRPE) with granular telemetry (distance, elevation, HR, watts, cadence, splits) tucked inside an expandable drawer.
 Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, derives TRIMP, and inserts records into SQLite cardio_sessions with tag cardio:log.
 Operates as an isolated, zero-import cartridge that unsubscribes all listeners on dispose().
 
