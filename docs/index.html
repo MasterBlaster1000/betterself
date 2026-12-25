@@ -472,22 +472,22 @@ Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.</p>
         
       </article>
 
-      <article class="card" data-search="features/kine/kine-body.js  logs anthropometrics and 7-day rolling medians. persists sqlite kinebody, emits kine:body, and syncs on db:changed. standalone cartridge with widget and listener cleanup.  ">
+      <article class="card" data-search="features/kine/kine-body.js  logs body weight, body fat percentage, and girth measurements while computing 7-day rolling medians and estimated lean body mass. initializes and writes records to the sqlite kinebody table, emits kine:body, triggers toast notifications, and refreshes state on db:changed. ships as a self-contained anthropometrics cartridge providing both a full logging view and dashboard widget, unsubscribing listeners in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/kine/kine-body.js</span>
           
         </div>
-        <p class="desc">Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.</p>
+        <p class="desc">Logs body weight, body fat percentage, and girth measurements while computing 7-day rolling medians and estimated lean body mass. Initializes and writes records to the SQLite kineBody table, emits kine:body, triggers toast notifications, and refreshes state on db:changed. Ships as a self-contained anthropometrics cartridge providing both a full logging view and dashboard widget, unsubscribing listeners in dispose().</p>
         
         
       </article>
 
-      <article class="card" data-search="features/kine/kine-calc.js  computes bmi, navy, jackson-pollock, 1rm, dots, and wilks metrics. runs purely in memory without storage or event side effects. stateless standalone cartridge with no-op dispose.  ">
+      <article class="card" data-search="features/kine/kine-calc.js  computes body composition and strength scores including bmi, us navy bf%, jackson-pollock 3/7-site bf%, epley/brzycki/lombardi 1rm, relative strength, dots, and wilks. runs strictly in memory without sqlite writes, event bus side effects, or timers, surfacing clinical support links when calculated bmi falls below 18.5. built as a pure, stateless reactive cartridge with zero external sibling dependencies and a no-op dispose() handler.  ">
         <div class="card-header">
           <span class="file-path">features/kine/kine-calc.js</span>
           
         </div>
-        <p class="desc">Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.</p>
+        <p class="desc">Computes body composition and strength scores including BMI, US Navy BF%, Jackson-Pollock 3/7-site BF%, Epley/Brzycki/Lombardi 1RM, relative strength, DOTS, and Wilks. Runs strictly in memory without SQLite writes, event bus side effects, or timers, surfacing clinical support links when calculated BMI falls below 18.5. Built as a pure, stateless reactive cartridge with zero external sibling dependencies and a no-op dispose() handler.</p>
         
         
       </article>
@@ -552,12 +552,12 @@ Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.</p>
         
       </article>
 
-      <article class="card" data-search="features/kine/kine-photos.js  stores pin-locked, exif-stripped webp photos with split compare. saves hashes to sqlite kinephotos and kinecfg. standalone cartridge revoking object urls on dispose.  ">
+      <article class="card" data-search="features/kine/kine-photos.js  manages a pin-protected progress photo gallery with client-side webp conversion (stripping exif/gps metadata) and a split-screen comparison slider. saves compressed assets via assets.put, persists sha-256 pin hashes and photo records in sqlite kinecfg and kinephotos, creates object urls, and listens to db:changed. functions as a standalone privacy cartridge decoupled from body-metric siblings, revoking all blob urls and cleaning up listeners via dispose().  ">
         <div class="card-header">
           <span class="file-path">features/kine/kine-photos.js</span>
           
         </div>
-        <p class="desc">Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.</p>
+        <p class="desc">Manages a PIN-protected progress photo gallery with client-side WebP conversion (stripping EXIF/GPS metadata) and a split-screen comparison slider. Saves compressed assets via assets.put, persists SHA-256 PIN hashes and photo records in SQLite kineCfg and kinePhotos, creates object URLs, and listens to db:changed. Functions as a standalone privacy cartridge decoupled from body-metric siblings, revoking all blob URLs and cleaning up listeners via dispose().</p>
         
         
       </article>
@@ -1101,10 +1101,10 @@ Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.
 Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
 
 ### features/kine/kine-body.js
-Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.
+Logs body weight, body fat percentage, and girth measurements while computing 7-day rolling medians and estimated lean body mass. Initializes and writes records to the SQLite kineBody table, emits kine:body, triggers toast notifications, and refreshes state on db:changed. Ships as a self-contained anthropometrics cartridge providing both a full logging view and dashboard widget, unsubscribing listeners in dispose().
 
 ### features/kine/kine-calc.js
-Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.
+Computes body composition and strength scores including BMI, US Navy BF%, Jackson-Pollock 3/7-site BF%, Epley/Brzycki/Lombardi 1RM, relative strength, DOTS, and Wilks. Runs strictly in memory without SQLite writes, event bus side effects, or timers, surfacing clinical support links when calculated BMI falls below 18.5. Built as a pure, stateless reactive cartridge with zero external sibling dependencies and a no-op dispose() handler.
 
 ### features/kine/kine-calibration.js
 Estimates user strength tier, experience level, and baseline training load from 5-10 RM, bodyweight, or cardio/RPE calibration inputs. Persists calibrated defaults to the SQLite kineCfg table (id='main'), shows toast feedback, and reloads on db:changed events. Operates as a standalone, zero-import cartridge that unsubscribes all event listeners via dispose().
@@ -1125,7 +1125,7 @@ Captures webcam video and performs on-device pose landmark tracking and 3-second
 Renders a live 2D canvas stick-figure movement animation and triggers remote display casting via Chromecast, AirPlay, native cast plugins, or PresentationRequest. Runs a continuous requestAnimationFrame draw loop, displays casting status toasts, and subscribes to kine:tick and kine:cast-req events. Operates as a stateless, independently deletable visual sibling reading null-safe state.kineActive and canceling animation frames and listeners on dispose().
 
 ### features/kine/kine-photos.js
-Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.
+Manages a PIN-protected progress photo gallery with client-side WebP conversion (stripping EXIF/GPS metadata) and a split-screen comparison slider. Saves compressed assets via assets.put, persists SHA-256 PIN hashes and photo records in SQLite kineCfg and kinePhotos, creates object URLs, and listens to db:changed. Functions as a standalone privacy cartridge decoupled from body-metric siblings, revoking all blob URLs and cleaning up listeners via dispose().
 
 ### features/kine/kine-planner.js
 Generates adaptive workout plans with fatigue-modulated sets, reps, and loads while estimating session calorie burn using Compendium METs. Reads SQLite kineCfg, kineLogs, and kineEx tables, caches the active plan under kineCfg (id='plan'), and emits kine:start to launch playback. Exposes a standalone planner view, dashboard widget, and quick-start action with built-in fallback exercises and listener cleanup in dispose().
