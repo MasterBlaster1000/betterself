@@ -1,5 +1,5 @@
 /**
- * @fileoverview Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes & stacked modality effort, Week-2 7d/28d EWMA trends & Foster Monotony guardrails, and an opt-in Pro Analytics 60-day rolling z-score SVG.
+ * @fileoverview Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes & stacked modality effort, Week-2 7d/28d EWMA trends & Foster Monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in Pro Analytics 60-day rolling z-score SVG.
  * Queries SQLite cardio_sessions on cardio:log updates and publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events.
  * Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.
  */
@@ -9,9 +9,13 @@ export default ({ van, tags, db, state, emit, on }) => {
   const MODS = ["all", "running", "cycling", "rowing", "swimming", "elliptical", "HIIT", "walking"];
   const COLORS = { running: "#2563eb", cycling: "#16a34a", rowing: "#0891b2", swimming: "#0284c7", elliptical: "#9333ea", HIIT: "#dc2626", walking: "#ca8a04" };
   const DAY = 864e5, MVPA_TARGET = 150;
-  const sess = van.state([]), filt = van.state("all"), proView = van.state(false);
+  const sess = van.state([]), filt = van.state("all"), proView = van.state(false), ctxFlags = van.state([]);
 
   const dayKey = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const isoDay = (ts = Date.now()) => {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
   const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const zScore = (a, v) => {
     if (a.length < 2) return 0;
@@ -34,7 +38,6 @@ export default ({ van, tags, db, state, emit, on }) => {
     const calibrated = isCalibrated(), k = scaleFactor(allRows), today = dayKey(Date.now());
     const n = rows.length, cold = n < 21;
 
-    // Harmonized effort series + 60-day rolling z-scores
     const pts = rows.map(s => {
       const srpe = +((s.rpe || 0) * (s.dur || 0)).toFixed(1), tr = +(s.trimp || 0).toFixed(1);
       const load = +((calibrated && tr > 0) ? tr : (srpe > 0 ? srpe * k : tr)).toFixed(1);
@@ -107,7 +110,7 @@ export default ({ van, tags, db, state, emit, on }) => {
     const statusLabel = !hasTrend
       ? "Building Baseline"
       : monotonyFlag
-        ? "High Monotony — Schedule Recovery"
+        ? "High Monotony — Vary Effort"
         : deltaPct > 20
           ? `Rapid Ramp (+${deltaPct}%)`
           : deltaPct < -15
@@ -125,11 +128,16 @@ export default ({ van, tags, db, state, emit, on }) => {
   };
 
   const refresh = async () => {
-    try { sess.val = (await db.query("SELECT ts,mod,dur,rpe,trimp,zones FROM cardio_sessions ORDER BY ts DESC LIMIT 200")) || []; }
+    try { sess.val = (await db.query("SELECT ts,mod,dur,rpe,trimp,zones FROM cardio_sessions ORDER BY ts DESC LIMIT 500")) || []; }
     catch {
-      try { sess.val = (await db.query("SELECT ts,mod,dur,rpe,trimp FROM cardio_sessions ORDER BY ts DESC LIMIT 200")) || []; }
+      try { sess.val = (await db.query("SELECT ts,mod,dur,rpe,trimp FROM cardio_sessions ORDER BY ts DESC LIMIT 500")) || []; }
       catch { sess.val = []; }
     }
+    try {
+      const rRow = (await db.query("SELECT flags FROM cardio_readiness WHERE day=?", [isoDay()]))?.[0];
+      const f = JSON.parse(rRow?.flags || "[]");
+      if (Array.isArray(f) && JSON.stringify(f) !== JSON.stringify(ctxFlags.val)) ctxFlags.val = f;
+    } catch {}
     const h = analyze(sess.val, filt.val);
     try { if (state?.cardioLoad) state.cardioLoad.val = h; } catch {}
     emit("cardio:load", h);
@@ -178,6 +186,10 @@ export default ({ van, tags, db, state, emit, on }) => {
     const pct = Math.min(100, Math.round((h.weeklyMvpaMins / h.mvpaTargetMins) * 100));
     const rem = Math.max(0, h.mvpaTargetMins - h.weeklyMvpaMins);
     const usedMods = [...new Set(h.days7.flatMap(d => Object.keys(d.byMod)))];
+    const flags = ctxFlags.val || [];
+    const protectTags = flags.filter(f => ["illness", "injury", "taper", "travel"].includes(f));
+    const isProtected = protectTags.length > 0;
+
     return div({ style: "display:grid;gap:.5rem" },
       // Tier 1: WHO Weekly MVPA & 7-Day Stacked Modality Effort
       div({ style: "border:1px solid var(--bd);background:var(--bg);padding:.55rem;border-radius:6px;display:grid;gap:.35rem" },
@@ -186,45 +198,52 @@ export default ({ van, tags, db, state, emit, on }) => {
           small(`${h.modMin}m mod · ${h.vigMin}m vig (2x)`)),
         div({ style: "height:8px;border-radius:99px;background:var(--bd);overflow:hidden" },
           div({ style: `height:100%;width:${pct}%;background:var(--ac);transition:width .25s` })),
-        small(rem > 0
-          ? `${rem} moderate min (or ${Math.ceil(rem / 2)} hard min) left to hit weekly WHO baseline.`
-          : "Weekly WHO 150-min baseline reached."),
+        small(isProtected
+          ? `Context mode (${protectTags.join(", ")}) active — weekly baseline targets are flexible.`
+          : rem > 0
+            ? `${rem} moderate min (or ${Math.ceil(rem / 2)} hard min) left to hit weekly WHO baseline.`
+            : "Weekly WHO 150-min baseline reached."),
         stackedSvg(h.days7),
         usedMods.length
           ? div({ style: "display:flex;gap:.5rem;flex-wrap:wrap" }, ...usedMods.map(m => small(span({ style: `display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;background:${COLORS[m] || "var(--ac)"}` }), m)))
           : small("Log any cardio session to populate your 7-day effort chart.")),
 
-      // Tier 2: 7d vs 28d EWMA & Foster Monotony Guardrails
+      // Tier 2: 7d vs 28d EWMA & Foster Monotony Guardrails (Life-Context Aware)
       h.hasTrend
-        ? div({ style: `border:1px solid ${h.monotonyFlag ? "#dc2626" : "var(--bd)"};background:var(--bg);padding:.55rem;border-radius:6px;display:grid;gap:.2rem` },
+        ? div({ style: `border:1px solid ${!isProtected && h.monotonyFlag ? "#d97706" : "var(--bd)"};background:var(--bg);padding:.55rem;border-radius:6px;display:grid;gap:.2rem` },
             div({ style: "display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.4rem" },
-              b(h.statusLabel),
+              b(isProtected ? `Protect / Maintain (${protectTags.join(", ")})` : h.statusLabel),
               small(`7d EWMA ${h.ewma7} vs 28d ${h.ewma28} · Monotony ${h.monotony}`)),
-            small(h.monotonyFlag
-              ? "Repetitive high-load days detected — schedule an easy or rest day to avoid stale fatigue."
-              : h.deltaPct > 20
-                ? "Load jumped more than 20% above your 4-week norm — monitor soreness and sleep."
-                : "Training rhythm is balanced relative to your 4-week norm."))
+            small(isProtected
+              ? "Load-drop and spike guardrails are paused while your life-context mode is active."
+              : h.monotonyFlag
+                ? "Recent days show similar strain — mixing in an easier or rest day can keep fatigue fresh."
+                : h.deltaPct > 20
+                  ? "Load increased more than 20% above your 4-week norm — keep an eye on sleep and perceived effort."
+                  : "Training rhythm is balanced relative to your 4-week norm."))
         : small(`Baseline mode (${h.n} sessions) — 7d/28d trend guardrails unlock after 14 days and 6 sessions.`),
 
-      // Tier 3: Opt-in Pro Analytics
-      proView.val ? proSvg(h) : "");
+      // Tier 3: Strictly Opt-in Pro Analytics
+      proView.val ? proSvg(h) : "",
+      label({ style: "font-size:.78rem;opacity:.75;display:flex;align-items:center;gap:.3rem;cursor:pointer;justify-self:end" },
+        input({ type: "checkbox", checked: () => proView.val, onchange: e => { proView.val = e.target.checked; } }),
+        "Show Pro Analytics (60d Z-Scores)"));
   };
 
   const view = () => section({ style: "display:grid;gap:.45rem" },
-    div({ style: "display:flex;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap" },
-      div({ style: "display:flex;gap:.45rem;align-items:center" },
-        b("Training Load:"),
-        select({ value: () => filt.val, onchange: e => { filt.val = e.target.value; refresh(); } },
-          ...MODS.map(m => option({ value: m, selected: () => filt.val === m }, m === "all" ? "All Cardio" : m)))),
-      label({ style: "font-size:.85rem;display:flex;align-items:center;gap:.3rem;cursor:pointer" },
-        input({ type: "checkbox", checked: () => proView.val, onchange: e => { proView.val = e.target.checked; } }),
-        "Pro Analytics (60d Z-Scores)")),
+    div({ style: "display:flex;gap:.45rem;align-items:center;flex-wrap:wrap" },
+      b("Training Load:"),
+      select({ value: () => filt.val, onchange: e => { filt.val = e.target.value; refresh(); } },
+        ...MODS.map(m => option({ value: m, selected: () => filt.val === m }, m === "all" ? "All Cardio" : m)))),
     content);
 
   unsubs.push(
     on("db:changed", (d) => { if (d?.tag === "cardio:log") refresh(); }),
-    on("cardio:prof", () => refresh())
+    on("cardio:prof", () => refresh()),
+    on("cardio:readiness", (d) => {
+      const next = Array.isArray(d?.flags) ? d.flags : [];
+      if (JSON.stringify(next) !== JSON.stringify(ctxFlags.val)) ctxFlags.val = next;
+    })
   );
   refresh();
   return { id: "cardio-load", view, dispose() { unsubs.splice(0).forEach(u => u?.()); } };
