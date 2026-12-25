@@ -322,16 +322,16 @@ Runs as an independently deletable, zero-import cartridge with toast fallbacks w
         
       </article>
 
-      <article class="card" data-search="features/hrv/hrv-ble.js  captures ble rr beats via native or web bluetooth.
-persists raw traces to hrv_logs and emits hrv:pair.
-standalone cartridge exposing a morning command and dispose cleanup.  ">
+      <article class="card" data-search="features/hrv/hrv-ble.js  captures tier 1 heart rate r-r intervals from ble chest straps via native ble apis or the web bluetooth gatt heart rate service.
+persists raw beat arrays with posture and rpe metadata from state.hrvmeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
+operates as a zero-import, independently deletable sibling cartridge that ensures hrv_logs exists and releases intervals, notifications, and gatt connections in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/hrv/hrv-ble.js</span>
           
         </div>
-        <p class="desc">Captures BLE RR beats via native or Web Bluetooth.
-Persists raw traces to hrv_logs and emits hrv:pair.
-Standalone cartridge exposing a morning command and dispose cleanup.</p>
+        <p class="desc">Captures Tier 1 heart rate R-R intervals from BLE chest straps via native BLE APIs or the Web Bluetooth GATT Heart Rate service.
+Persists raw beat arrays with posture and RPE metadata from state.hrvMeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
+Operates as a zero-import, independently deletable sibling cartridge that ensures hrv_logs exists and releases intervals, notifications, and GATT connections in dispose().</p>
         
         
       </article>
@@ -350,16 +350,16 @@ Standalone chart cartridge removing listeners on dispose.</p>
         
       </article>
 
-      <article class="card" data-search="features/hrv/hrv-manual.js  handles manual hrv entry, csv imports, and posture/rpe state.
-writes rows to hrv_logs, updates hrvmeta, and emits hrv:pair.
-standalone cartridge supporting raw rr and summary files.  ">
+      <article class="card" data-search="features/hrv/hrv-manual.js  provides tier 3 manual hrv logging, csv file import for both raw r-r traces and summary values, and shared posture and rpe context controls.
+writes imported or entered measurements to hrv_logs, updates reactive state.hrvmeta for sibling capture modules, and emits hrv:pair to synchronize downstream views.
+operates as a standalone, zero-import cartridge that provisions hrv_logs independently and guards asynchronous writes with dispose().  ">
         <div class="card-header">
           <span class="file-path">features/hrv/hrv-manual.js</span>
           
         </div>
-        <p class="desc">Handles manual HRV entry, CSV imports, and posture/RPE state.
-Writes rows to hrv_logs, updates hrvMeta, and emits hrv:pair.
-Standalone cartridge supporting raw RR and summary files.</p>
+        <p class="desc">Provides Tier 3 manual HRV logging, CSV file import for both raw R-R traces and summary values, and shared posture and RPE context controls.
+Writes imported or entered measurements to hrv_logs, updates reactive state.hrvMeta for sibling capture modules, and emits hrv:pair to synchronize downstream views.
+Operates as a standalone, zero-import cartridge that provisions hrv_logs independently and guards asynchronous writes with dispose().</p>
         
         
       </article>
@@ -378,16 +378,16 @@ Standalone Poincaré SVG cartridge removing listeners on dispose.</p>
         
       </article>
 
-      <article class="card" data-search="features/hrv/hrv-ppg.js  probes camera torch capability for optical ppg beat detection.
-writes raw rr traces to hrv_logs and emits hrv:pair.
-standalone cartridge releasing media streams and frames on dispose.  ">
+      <article class="card" data-search="features/hrv/hrv-ppg.js  probes rear camera torch and 30fps capabilities to perform experimental tier 4 optical ppg peak detection and r-r interval extraction via an offscreen canvas.
+writes raw optical r-r traces with state.hrvmeta context into hrv_logs, emits hrv:pair, and disables itself if sustained frame rates drop below 24fps.
+runs as a standalone, air-gapped sibling cartridge that initializes hrv_logs and terminates camera tracks and animation frames in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/hrv/hrv-ppg.js</span>
           
         </div>
-        <p class="desc">Probes camera torch capability for optical PPG beat detection.
-Writes raw RR traces to hrv_logs and emits hrv:pair.
-Standalone cartridge releasing media streams and frames on dispose.</p>
+        <p class="desc">Probes rear camera torch and 30fps capabilities to perform experimental Tier 4 optical PPG peak detection and R-R interval extraction via an offscreen canvas.
+Writes raw optical R-R traces with state.hrvMeta context into hrv_logs, emits hrv:pair, and disables itself if sustained frame rates drop below 24fps.
+Runs as a standalone, air-gapped sibling cartridge that initializes hrv_logs and terminates camera tracks and animation frames in dispose().</p>
         
         
       </article>
@@ -406,16 +406,16 @@ Standalone cartridge exposing a widget and dispose cleanup.</p>
         
       </article>
 
-      <article class="card" data-search="features/hrv/hrv-scorer.js  filters rr artifacts and scores sqi, rmssd, and readiness.
-watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
-headless standalone cartridge cleaning listeners on dispose.  ">
+      <article class="card" data-search="features/hrv/hrv-scorer.js  performs headless signal quality analysis on unscored raw r-r traces using a 5-beat median artifact filter to compute sqi, rmssd, ln(rmssd), and readiness scores.
+reacts to db:changed events by updating hrv_logs, enforces the 85% sqi and 60-second duration quality gates with warning toasts, and emits hrv:inspect for rejected traces.
+serves as a zero-import, air-gapped background cartridge that initializes hrv_logs and unsubscribes all event listeners during dispose().  ">
         <div class="card-header">
           <span class="file-path">features/hrv/hrv-scorer.js</span>
           
         </div>
-        <p class="desc">Filters RR artifacts and scores SQI, RMSSD, and readiness.
-Watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
-Headless standalone cartridge cleaning listeners on dispose.</p>
+        <p class="desc">Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
+Reacts to db:changed events by updating hrv_logs, enforces the 85% SQI and 60-second duration quality gates with warning toasts, and emits hrv:inspect for rejected traces.
+Serves as a zero-import, air-gapped background cartridge that initializes hrv_logs and unsubscribes all event listeners during dispose().</p>
         
         
       </article>
@@ -448,16 +448,16 @@ Standalone cartridge removing all listeners on dispose.</p>
         
       </article>
 
-      <article class="card" data-search="features/hrv/hrv-wearables.js  syncs tier 2 hrv metrics from garmin, fitbit, oura, and healthkit.
-upserts scored records into hrv_logs and emits hrv:pair.
-standalone cartridge isolating healthkit sdnn from rmssd baselines.  ">
+      <article class="card" data-search="features/hrv/hrv-wearables.js  synchronizes tier 2 hrv summaries from garmin, fitbit, oura, and apple healthkit through the native health bridge while keeping healthkit sdnn isolated from rmssd baselines.
+computes natural log and readiness scores for rmssd entries, upserts records into hrv_logs using state.hrvmeta defaults, and emits hrv:pair upon completion.
+functions as an independently deletable, zero-import cartridge that guarantees hrv_logs schema existence and halts pending writes safely via dispose().  ">
         <div class="card-header">
           <span class="file-path">features/hrv/hrv-wearables.js</span>
           
         </div>
-        <p class="desc">Syncs Tier 2 HRV metrics from Garmin, Fitbit, Oura, and HealthKit.
-Upserts scored records into hrv_logs and emits hrv:pair.
-Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.</p>
+        <p class="desc">Synchronizes Tier 2 HRV summaries from Garmin, Fitbit, Oura, and Apple HealthKit through the native health bridge while keeping HealthKit SDNN isolated from RMSSD baselines.
+Computes natural log and readiness scores for RMSSD entries, upserts records into hrv_logs using state.hrvMeta defaults, and emits hrv:pair upon completion.
+Functions as an independently deletable, zero-import cartridge that guarantees hrv_logs schema existence and halts pending writes safely via dispose().</p>
         
         
       </article>
@@ -1072,9 +1072,9 @@ Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into 
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
 ### features/hrv/hrv-ble.js
-Captures BLE RR beats via native or Web Bluetooth.
-Persists raw traces to hrv_logs and emits hrv:pair.
-Standalone cartridge exposing a morning command and dispose cleanup.
+Captures Tier 1 heart rate R-R intervals from BLE chest straps via native BLE APIs or the Web Bluetooth GATT Heart Rate service.
+Persists raw beat arrays with posture and RPE metadata from state.hrvMeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
+Operates as a zero-import, independently deletable sibling cartridge that ensures hrv_logs exists and releases intervals, notifications, and GATT connections in dispose().
 
 ### features/hrv/hrv-chart.js
 Plots 60d baseline SVG trends, SWC bands, and 7d averages.
@@ -1082,9 +1082,9 @@ Reads hrv_logs on db:changed and syncs selection via hrv:pair.
 Standalone chart cartridge removing listeners on dispose.
 
 ### features/hrv/hrv-manual.js
-Handles manual HRV entry, CSV imports, and posture/RPE state.
-Writes rows to hrv_logs, updates hrvMeta, and emits hrv:pair.
-Standalone cartridge supporting raw RR and summary files.
+Provides Tier 3 manual HRV logging, CSV file import for both raw R-R traces and summary values, and shared posture and RPE context controls.
+Writes imported or entered measurements to hrv_logs, updates reactive state.hrvMeta for sibling capture modules, and emits hrv:pair to synchronize downstream views.
+Operates as a standalone, zero-import cartridge that provisions hrv_logs independently and guards asynchronous writes with dispose().
 
 ### features/hrv/hrv-nonlinear.js
 Computes 5-min SDNN, pNN50, Poincaré SD1/SD2, and DFA α1 metrics.
@@ -1092,9 +1092,9 @@ Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
 Standalone Poincaré SVG cartridge removing listeners on dispose.
 
 ### features/hrv/hrv-ppg.js
-Probes camera torch capability for optical PPG beat detection.
-Writes raw RR traces to hrv_logs and emits hrv:pair.
-Standalone cartridge releasing media streams and frames on dispose.
+Probes rear camera torch and 30fps capabilities to perform experimental Tier 4 optical PPG peak detection and R-R interval extraction via an offscreen canvas.
+Writes raw optical R-R traces with state.hrvMeta context into hrv_logs, emits hrv:pair, and disables itself if sustained frame rates drop below 24fps.
+Runs as a standalone, air-gapped sibling cartridge that initializes hrv_logs and terminates camera tracks and animation frames in dispose().
 
 ### features/hrv/hrv-readiness.js
 Models isolated 7d readiness, 60d SWC bands, and fatigue nudges.
@@ -1102,9 +1102,9 @@ Syncs hrvReadiness state and emits hrv:nudge from hrv_logs.
 Standalone cartridge exposing a widget and dispose cleanup.
 
 ### features/hrv/hrv-scorer.js
-Filters RR artifacts and scores SQI, RMSSD, and readiness.
-Watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
-Headless standalone cartridge cleaning listeners on dispose.
+Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
+Reacts to db:changed events by updating hrv_logs, enforces the 85% SQI and 60-second duration quality gates with warning toasts, and emits hrv:inspect for rejected traces.
+Serves as a zero-import, air-gapped background cartridge that initializes hrv_logs and unsubscribes all event listeners during dispose().
 
 ### features/hrv/hrv-spectral.js
 Computes 5-min LF, HF, and PSD graphs via 4Hz DFT.
@@ -1117,9 +1117,9 @@ Watches db:changed and hrv:inspect, saving overrides to hrv_logs.
 Standalone cartridge removing all listeners on dispose.
 
 ### features/hrv/hrv-wearables.js
-Syncs Tier 2 HRV metrics from Garmin, Fitbit, Oura, and HealthKit.
-Upserts scored records into hrv_logs and emits hrv:pair.
-Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.
+Synchronizes Tier 2 HRV summaries from Garmin, Fitbit, Oura, and Apple HealthKit through the native health bridge while keeping HealthKit SDNN isolated from RMSSD baselines.
+Computes natural log and readiness scores for RMSSD entries, upserts records into hrv_logs using state.hrvMeta defaults, and emits hrv:pair upon completion.
+Functions as an independently deletable, zero-import cartridge that guarantees hrv_logs schema existence and halts pending writes safely via dispose().
 
 ### features/kine/kine-audio.js
 Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
