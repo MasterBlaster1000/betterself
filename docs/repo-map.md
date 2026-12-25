@@ -149,7 +149,7 @@ Upserts scored records into hrv_logs and emits hrv:pair.
 Standalone cartridge isolating HealthKit SDNN from RMSSD baselines.
 
 ### features/kine/kine-audio.js
-Plays local soundtracks and embeds public YouTube playlists. Ducks Web Audio gain on kine:duck and manages blob URLs. Standalone cartridge closing audio context on dispose.
+Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
 
 ### features/kine/kine-body.js
 Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.
@@ -161,31 +161,31 @@ Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely i
 Estimates user strength tier, experience level, and baseline training load from 5-10 RM, bodyweight, or cardio/RPE calibration inputs. Persists calibrated defaults to the SQLite kineCfg table (id='main'), shows toast feedback, and reloads on db:changed events. Operates as a standalone, zero-import cartridge that unsubscribes all event listeners via dispose().
 
 ### features/kine/kine-catalog.js
-Displays the exercise library and movement substitution graph. Seeds SQLite kineEx and reacts to kineCfg updates via db:changed. Standalone cartridge disposing listeners.
+Displays the 19-exercise movement library alongside live substitution mappings computed from available equipment and injury constraints. Initializes and seeds the SQLite kineEx table on startup while reading kineCfg and reacting to db:changed events. Functions as an air-gapped data and view cartridge decoupled from the planner via SQLite, releasing listeners in dispose().
 
 ### features/kine/kine-cv-coach.js
-Tracks joint angles, reps, tempo, and voice cues. Consumes kine:pose and kineCfg, emitting rep and duck events. Standalone cartridge canceling speech and listeners on dispose.
+Computes live joint angles, counts repetitions, tracks eccentric/concentric tempo, and delivers tone-adapted voice coaching with a manual angle test slider. Reads coaching tone from SQLite kineCfg, triggers SpeechSynthesis cues, consumes kine:pose, kine:tick, and db:changed, and emits kine:cv-rep and kine:duck. Structured as an independently deletable coaching sibling decoupled from camera capture, canceling active speech and unsubscribing listeners in dispose().
 
 ### features/kine/kine-cv-review.js
 Records webcam review clips to OPFS storage. Auto-purges unkept WebM clips on kine:session. Standalone cartridge stopping recorders and revoking URLs on dispose.
 
 ### features/kine/kine-cv-vision.js
-Runs webcam pose tracking in an OffscreenCanvas Worker. Emits kine:pose landmarks and reads active exercise plane. Standalone cartridge closing workers and camera streams.
+Captures webcam video and performs on-device pose landmark tracking and 3-second framing calibration inside an OffscreenCanvas Web Worker with skeleton overlay rendering. Requests camera permissions via getUserMedia, spawns an inline Blob Worker, tracks the active movement plane from kine:tick or state.kineActive, and emits kine:pose telemetry. Acts as a standalone vision cartridge air-gapped from coaching logic, terminating workers, stopping media tracks, and canceling animation frames in dispose().
 
 ### features/kine/kine-demo.js
-Animates exercise demos and triggers device casting. Listens to kine:tick, kine:cast-req, and state.kineActive. Stateless cartridge canceling frames and listeners on dispose.
+Renders a live 2D canvas stick-figure movement animation and triggers remote display casting via Chromecast, AirPlay, native cast plugins, or PresentationRequest. Runs a continuous requestAnimationFrame draw loop, displays casting status toasts, and subscribes to kine:tick and kine:cast-req events. Operates as a stateless, independently deletable visual sibling reading null-safe state.kineActive and canceling animation frames and listeners on dispose().
 
 ### features/kine/kine-photos.js
 Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.
 
 ### features/kine/kine-planner.js
-Builds adaptive workouts and estimates METs calorie burn. Reads SQLite logs and catalog, caching plans and emitting kine:start. Standalone cartridge with dashboard widget.
+Generates adaptive workout plans with fatigue-modulated sets, reps, and loads while estimating session calorie burn using Compendium METs. Reads SQLite kineCfg, kineLogs, and kineEx tables, caches the active plan under kineCfg (id='plan'), and emits kine:start to launch playback. Exposes a standalone planner view, dashboard widget, and quick-start action with built-in fallback exercises and listener cleanup in dispose().
 
 ### features/kine/kine-player.js
-Runs workout timers, wake lock, cues, and session logging. Persists SQLite kineLogs and emits kine:* playback events. Standalone cartridge disposing timers, audio, and listeners.
+Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen controls, exercise skipping/swapping, and post-workout RPE/soreness logging. Writes completed sessions to SQLite kineLogs, acquires Screen Wake Lock, auto-pauses on document blur/visibility loss, and coordinates via kine:tick, kine:duck, kine:cast-req, kine:session, kine:start, and kine:cv-rep events. Serves as an isolated playback cartridge updating optional state.kineActive and releasing timers, wake locks, audio contexts, speech synthesis, and DOM/event listeners in dispose().
 
 ### features/kine/kine-profile.js
-Manages workout program, format, equipment, and injury limits. Saves changes to SQLite kineCfg and reloads on db:changed. Standalone cartridge with listener cleanup.
+Manages core workout configuration including program split, session format, coaching tone, duration, body weight, tempo BPM, equipment, and injury limitations. Writes updates directly to the SQLite kineCfg table (id='main') and stays synchronized with sibling modules by listening to db:changed. Designed as an independently deletable settings cartridge that cleans up its event subscriptions in dispose().
 
 ### features/load/load-ingest.js
 Ingests load bus events into daily rollups.
