@@ -44,9 +44,8 @@ Checkpoints progress to SQLite cardio_checkpoints, reacts to cardio:live-state a
 Runs as a standalone, zero-import cartridge that clears its 1-second interval timer and event listeners in dispose().
 
 ### features/cardio/cardio-live.js
-Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
-Consumes ble:hr, wearos:hr, cardio:gps, and cardio:prof events, emits cardio:live-state lifecycle signals, and persists finished workouts to SQLite cardio_sessions.
-Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
+- **Symbols:**
+  - `exports()`: @fileoverview Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action. Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions. Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
 
 ### features/cardio/cardio-load.js
 Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes &amp; stacked modality effort, Week-2 7d/28d EWMA trends &amp; Foster Monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in Pro Analytics 60-day rolling z-score SVG.
