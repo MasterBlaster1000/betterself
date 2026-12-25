@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Adds pause/resume controls, manual lap splitting, and interrupted-session crash recovery alongside live cardio workouts.
+ * Checkpoints progress to SQLite cardio_checkpoints, reacts to cardio:live-state and cardio:gps, emits cardio:pause and cardio:lap, and attaches splits to cardio_sessions.
+ * Runs as a standalone, zero-import cartridge that clears its 1-second interval timer and event listeners in dispose().
+ */
 export default ({ van, tags, toast, db, emit, on }) => {
   const { article, div, button, ul, li, b, small } = tags, unsubs = [];
   const fm = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
