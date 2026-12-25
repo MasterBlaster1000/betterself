@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Owns the microkernel presentation layer, providing base styling, top-layer modal and sheet dialogs, error-isolated mounting helpers, and shell rendering.
+ * It exposes a frozen `ui` API (`mount`, `open`, `openModal`, `openSheet`, `closeSheet`, `openCommand`, and `confirm`) alongside `mountShell` to render the first registered cartridge implementing a `shell()` function.
+ * As module-level and runtime side effects, importing it immediately appends a constructable `CSSStyleSheet` to `document.adoptedStyleSheets`, while dialog calls dynamically append, show, and remove `<dialog>` elements in `document.body`.
+ */
 import van from "van";
 
 const { div, main, dialog, button, span, b, small, p, h3 } = van.tags;
