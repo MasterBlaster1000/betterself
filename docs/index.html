@@ -816,12 +816,16 @@ Designed as a standalone sibling cartridge, it pushes exercises via str:add and 
         
       </article>
 
-      <article class="card" data-search="features/strength/strength-custom-ex.js  ./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. it writes rows to sqlite str_ex and optionally publishes via mesh. it stays synced through db:changed listeners.  ">
+      <article class="card" data-search="features/strength/strength-custom-ex.js  custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
+it initializes and writes custom records to sqlite str_ex and optionally broadcasts community submissions over mesh.publish using state.phoneid.
+running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strunit fallbacks.  ">
         <div class="card-header">
           <span class="file-path">features/strength/strength-custom-ex.js</span>
           
         </div>
-        <p class="desc">./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners.</p>
+        <p class="desc">Custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
+It initializes and writes custom records to SQLite str_ex and optionally broadcasts community submissions over mesh.publish using state.phoneId.
+Running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strUnit fallbacks.</p>
         
         
       </article>
@@ -1171,7 +1175,9 @@ It initializes and persists favorite overrides to the str_ex SQLite table while 
 Designed as a standalone sibling cartridge, it pushes exercises via str:add and reacts to db:changed and str:filter events with full listener cleanup.
 
 ### features/strength/strength-custom-ex.js
-./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners.
+Custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
+It initializes and writes custom records to SQLite str_ex and optionally broadcasts community submissions over mesh.publish using state.phoneId.
+Running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strUnit fallbacks.
 
 ### features/strength/strength-log.js
 Core workout set logger that manages active sessions, unit toggles, and set completion with automatic ENDURANCE_SET clamping above 12 reps.
