@@ -1,7 +1,7 @@
 /**
-- @fileoverview Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups with schema-safe conflict resolution (Smart Merge, Overwrite, or Fill Missing).
-- Restores cardio_profile first so calibrated HR zones replace fresh-install Tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags.
-- Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
+* @fileoverview Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups with schema-safe conflict resolution (Smart Merge, Overwrite, or Fill Missing).
+* Restores cardio_profile first so calibrated HR zones replace fresh-install Tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags.
+* Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
  */
 export default ({ van, tags, toast, db, assets }) => {
   const { article, div, button, input, select, option, b, small } = tags;
