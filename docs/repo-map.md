@@ -89,8 +89,8 @@ Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route up
 Runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().
 
 ### features/cardio/cardio-steps.js
-Tracks daily step totals via a standalone view, summary widget, and manual +1k increment control.
-Persists priority-ranked counts to SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events.
+Displays passive daily step totals via a read-only standalone view and summary widget.
+Reads priority-ranked counts from SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events.
 Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
 
 ### features/cardio/cardio-sync.js
