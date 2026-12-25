@@ -167,7 +167,7 @@ Displays the 19-exercise movement library alongside live substitution mappings c
 Computes live joint angles, counts repetitions, tracks eccentric/concentric tempo, and delivers tone-adapted voice coaching with a manual angle test slider. Reads coaching tone from SQLite kineCfg, triggers SpeechSynthesis cues, consumes kine:pose, kine:tick, and db:changed, and emits kine:cv-rep and kine:duck. Structured as an independently deletable coaching sibling decoupled from camera capture, canceling active speech and unsubscribing listeners in dispose().
 
 ### features/kine/kine-cv-review.js
-Records webcam review clips to OPFS storage. Auto-purges unkept WebM clips on kine:session. Standalone cartridge stopping recorders and revoking URLs on dispose.
+Records temporary webcam form-review videos into the Origin Private File System (OPFS) with in-app playback, download, and manual purge controls. Requests camera access via getUserMedia, manages kineRev.webm in OPFS alongside blob URLs, and listens to kine:session to auto-purge unkept clips when a workout ends. Operates as an isolated video-review sibling independent of CV tracking, stopping active recorders, purging temporary files, and revoking URLs in dispose().
 
 ### features/kine/kine-cv-vision.js
 Captures webcam video and performs on-device pose landmark tracking and 3-second framing calibration inside an OffscreenCanvas Web Worker with skeleton overlay rendering. Requests camera permissions via getUserMedia, spawns an inline Blob Worker, tracks the active movement plane from kine:tick or state.kineActive, and emits kine:pose telemetry. Acts as a standalone vision cartridge air-gapped from coaching logic, terminating workers, stopping media tracks, and canceling animation frames in dispose().
