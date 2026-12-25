@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Defines the `invite-qr` cartridge, exposing a "Share Cohort QR" action for generating zero-server cohort invitations.
+ * When triggered, it packs the active cohort ID and key from reactive state via `share.packLink`, renders the corresponding QR code SVG via `share.qrSvg`, and presents a truncated invite link inside a native modal dialog.
+ * Executing this action directly mutates `document.body` to mount and auto-remove the dialog, injects SVG markup via `innerHTML`, and writes the full invite link to the system clipboard on confirmation.
+ */
 export default ({ tags: { dialog, header, h3, div, p, code, button }, share, state }) => ({
   id: "invite-qr",
   action: {
