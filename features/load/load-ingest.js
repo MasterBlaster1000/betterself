@@ -1,7 +1,7 @@
 /**
- * @fileoverview Ingests load bus events into daily rollups.
- * Writes training_load_events and daily_load_ledger tables.
- * Runs air-gapped, clearing bus listeners on dispose.
+ * @fileoverview Listens for training load bus events, deduplicates entries, and aggregates daily session totals.
+ * As a side effect, it initializes and writes to the training_load_events and daily_load_ledger SQLite tables, triggering db:changed notifications.
+ * It operates as an air-gapped sibling cartridge with zero imports and clears its event listeners and deduplication cache on dispose.
  */
 export default ({ db, on }) => {
   const seen = new Set(), num = v => +v || 0;
