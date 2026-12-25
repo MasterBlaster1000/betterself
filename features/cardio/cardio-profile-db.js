@@ -1,6 +1,6 @@
 /**
  * @fileoverview Persists athlete heart-rate zone thresholds, calibration provenance, and passive auto-calibration suggestions in SQLite cardio_profile.
- * Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection on workout logs.
+ * Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection on workout logs and synced readiness records.
  * Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
  */
 export default ({ van, tags, toast, db, state, emit, on }) => {
@@ -108,7 +108,7 @@ export default ({ van, tags, toast, db, state, emit, on }) => {
     } catch {}
     if (!nextSug) {
       try {
-        const rr = (await db.query("SELECT rhr FROM cardio_readiness WHERE rhr > 30 AND rhr < 110 ORDER BY ts DESC LIMIT 1"))?.[0];
+        const rr = (await db.query("SELECT rhr FROM cardio_readiness WHERE rhr > 30 AND rhr < 110 ORDER BY day DESC, ts DESC LIMIT 1"))?.[0];
         const syncRhr = rr ? Math.round(rr.rhr) : 0;
         if (syncRhr && (cur.rhr <= 0 || Math.abs(syncRhr - cur.rhr) >= 4) && !dis[`rhr:${syncRhr}`]) {
           nextSug = { field: "rhr", value: syncRhr, label: `Synced Resting HR (${syncRhr} bpm) — upgrade to Karvonen HRR`, detectedAt: Date.now() };
@@ -135,6 +135,6 @@ export default ({ van, tags, toast, db, state, emit, on }) => {
       if (d?.tag === "cardio:log" || d?.tag === "cardio:readiness") detectCalibration();
     })
   );
-  init().then(load);
+  init().then(load).then(detectCalibration);
   return { id: "cardio-profile-db", view, dispose() { unsubs.splice(0).forEach(u => u?.()); } };
 };
