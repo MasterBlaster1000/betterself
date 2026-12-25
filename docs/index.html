@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 81 of 81 modules</div>
+    <div class="stats" id="stats">Showing 85 of 85 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-backup.js  exports all local cardio sqlite tables to a json archive or sessions to csv, and restores backups with schema-safe conflict resolution (smart merge, overwrite, or fill missing).
@@ -322,6 +322,20 @@ Runs as an independently deletable, zero-import cartridge with toast fallbacks w
         
       </article>
 
+      <article class="card" data-search="features/chat.js  defines the chat cartridge, providing a vanjs-powered &amp;quot;cohort chat&amp;quot; tab for sending and viewing cohort-scoped messages.
+it queries the local database for the 50 most recent msg events, renders parsed message payloads reactively, and publishes new signed message events through the mesh transport using current cohort and author state.
+on initialization, it triggers an immediate query and subscribes to &amp;quot;mesh:event&amp;quot; notifications for live refreshes, exposing the teardown handler via dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/chat.js</span>
+          
+        </div>
+        <p class="desc">Defines the chat cartridge, providing a VanJS-powered &amp;quot;Cohort Chat&amp;quot; tab for sending and viewing cohort-scoped messages.
+It queries the local database for the 50 most recent msg events, renders parsed message payloads reactively, and publishes new signed message events through the mesh transport using current cohort and author state.
+On initialization, it triggers an immediate query and subscribes to &amp;quot;mesh:event&amp;quot; notifications for live refreshes, exposing the teardown handler via dispose.</p>
+        
+        
+      </article>
+
       <article class="card" data-search="features/hrv/hrv-ble.js  captures tier 1 heart rate r-r intervals from ble chest straps via native ble apis or the web bluetooth gatt heart rate service.
 persists raw beat arrays with posture and rpe metadata from state.hrvmeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
 operates as a zero-import, independently deletable sibling cartridge that ensures hrv_logs exists and releases intervals, notifications, and gatt connections in dispose().  ">
@@ -462,6 +476,20 @@ Functions as an independently deletable, zero-import cartridge that guarantees h
         
       </article>
 
+      <article class="card" data-search="features/invite-qr.js  defines the invite-qr cartridge, exposing a &amp;quot;share cohort qr&amp;quot; action for generating zero-server cohort invitations.
+when triggered, it packs the active cohort id and key from reactive state via share.packlink, renders the corresponding qr code svg via share.qrsvg, and presents a truncated invite link inside a native modal dialog.
+executing this action directly mutates document.body to mount and auto-remove the dialog, injects svg markup via innerhtml, and writes the full invite link to the system clipboard on confirmation.  ">
+        <div class="card-header">
+          <span class="file-path">features/invite-qr.js</span>
+          
+        </div>
+        <p class="desc">Defines the invite-qr cartridge, exposing a &amp;quot;Share Cohort QR&amp;quot; action for generating zero-server cohort invitations.
+When triggered, it packs the active cohort ID and key from reactive state via share.packLink, renders the corresponding QR code SVG via share.qrSvg, and presents a truncated invite link inside a native modal dialog.
+Executing this action directly mutates document.body to mount and auto-remove the dialog, injects SVG markup via innerHTML, and writes the full invite link to the system clipboard on confirmation.</p>
+        
+        
+      </article>
+
       <article class="card" data-search="features/kine/kine-audio.js  provides local audio file playback routed through an ambient web audio gain bus alongside embedded public youtube playlists. configures native/browser ambient audio sessions, creates object urls for uploaded tracks, and temporarily ducks playback volume on kine:duck events. functions as a zero-import media cartridge decoupled from the player, closing the audiocontext, revoking blob urls, and removing listeners in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/kine/kine-audio.js</span>
@@ -588,6 +616,20 @@ Functions as an independently deletable, zero-import cartridge that guarantees h
           
         </div>
         <p class="desc">Manages core workout configuration including program split, session format, coaching tone, duration, body weight, tempo BPM, equipment, and injury limitations. Writes updates directly to the SQLite kineCfg table (id='main') and stays synchronized with sibling modules by listening to db:changed. Designed as an independently deletable settings cartridge that cleans up its event subscriptions in dispose().</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/leaderboard.js  defines the leaderboard cartridge, rendering a vanjs-backed &amp;quot;leaderboard&amp;quot; tab that ranks cohort members by witness-verified challenge scores.
+it queries the local sql database to sum delta values from signed proof events joined with distinct witness attestations, displaying only authors with at least one witness sorted by descending score.
+on initialization, it performs an immediate data load and subscribes to &amp;quot;mesh:event&amp;quot; updates for proof and witness events, returning the unsubscribe callback through dispose.  ">
+        <div class="card-header">
+          <span class="file-path">features/leaderboard.js</span>
+          
+        </div>
+        <p class="desc">Defines the leaderboard cartridge, rendering a VanJS-backed &amp;quot;Leaderboard&amp;quot; tab that ranks cohort members by witness-verified challenge scores.
+It queries the local SQL database to sum delta values from signed proof events joined with distinct witness attestations, displaying only authors with at least one witness sorted by descending score.
+On initialization, it performs an immediate data load and subscribes to &amp;quot;mesh:event&amp;quot; updates for proof and witness events, returning the unsubscribe callback through dispose.</p>
         
         
       </article>
@@ -1026,6 +1068,20 @@ Built for independent deletion, it safely tolerates missing str_log tables and s
         
       </article>
 
+      <article class="card" data-search="features/vault.js  defines the vault cartridge, registering a &amp;quot;vault &amp;amp; display&amp;quot; configuration drawer alongside a &amp;quot;toggle light / dark theme&amp;quot; system command.
+it displays device connection state, queued outbox counts, and opfs mirror revision while providing controls to edit pairing credentials, trigger outbox flushes, and toggle the ui color scheme.
+user actions produce side effects by persisting credentials and theme preferences to localstorage, updating document.documentelement.style.colorscheme, emitting &amp;quot;mesh:reconnect&amp;quot; and &amp;quot;outbox:flush&amp;quot; events, and dispatching toast notifications.  ">
+        <div class="card-header">
+          <span class="file-path">features/vault.js</span>
+          
+        </div>
+        <p class="desc">Defines the vault cartridge, registering a &amp;quot;Vault &amp;amp; Display&amp;quot; configuration drawer alongside a &amp;quot;Toggle Light / Dark Theme&amp;quot; system command.
+It displays device connection state, queued outbox counts, and OPFS mirror revision while providing controls to edit pairing credentials, trigger outbox flushes, and toggle the UI color scheme.
+User actions produce side effects by persisting credentials and theme preferences to localStorage, updating document.documentElement.style.colorScheme, emitting &amp;quot;mesh:reconnect&amp;quot; and &amp;quot;outbox:flush&amp;quot; events, and dispatching toast notifications.</p>
+        
+        
+      </article>
+
       <article class="card" data-search="kernel/kernel-dock.js  implements the kernel-dock shell cartridge that composes
 loaded feature cartridges into a main view container and persistent
 navigation dock. it aggregates nav, tab, widget, action, and drawer
@@ -1251,6 +1307,11 @@ Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garm
 Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
+### features/chat.js
+Defines the chat cartridge, providing a VanJS-powered &amp;quot;Cohort Chat&amp;quot; tab for sending and viewing cohort-scoped messages.
+It queries the local database for the 50 most recent msg events, renders parsed message payloads reactively, and publishes new signed message events through the mesh transport using current cohort and author state.
+On initialization, it triggers an immediate query and subscribes to &amp;quot;mesh:event&amp;quot; notifications for live refreshes, exposing the teardown handler via dispose.
+
 ### features/hrv/hrv-ble.js
 Captures Tier 1 heart rate R-R intervals from BLE chest straps via native BLE APIs or the Web Bluetooth GATT Heart Rate service.
 Persists raw beat arrays with posture and RPE metadata from state.hrvMeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
@@ -1301,6 +1362,11 @@ Synchronizes Tier 2 HRV summaries from Garmin, Fitbit, Oura, and Apple HealthKit
 Computes natural log and readiness scores for RMSSD entries, upserts records into hrv_logs using state.hrvMeta defaults, and emits hrv:pair upon completion.
 Functions as an independently deletable, zero-import cartridge that guarantees hrv_logs schema existence and halts pending writes safely via dispose().
 
+### features/invite-qr.js
+Defines the invite-qr cartridge, exposing a &amp;quot;Share Cohort QR&amp;quot; action for generating zero-server cohort invitations.
+When triggered, it packs the active cohort ID and key from reactive state via share.packLink, renders the corresponding QR code SVG via share.qrSvg, and presents a truncated invite link inside a native modal dialog.
+Executing this action directly mutates document.body to mount and auto-remove the dialog, injects SVG markup via innerHTML, and writes the full invite link to the system clipboard on confirmation.
+
 ### features/kine/kine-audio.js
 Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
 
@@ -1339,6 +1405,11 @@ Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen con
 
 ### features/kine/kine-profile.js
 Manages core workout configuration including program split, session format, coaching tone, duration, body weight, tempo BPM, equipment, and injury limitations. Writes updates directly to the SQLite kineCfg table (id='main') and stays synchronized with sibling modules by listening to db:changed. Designed as an independently deletable settings cartridge that cleans up its event subscriptions in dispose().
+
+### features/leaderboard.js
+Defines the leaderboard cartridge, rendering a VanJS-backed &amp;quot;Leaderboard&amp;quot; tab that ranks cohort members by witness-verified challenge scores.
+It queries the local SQL database to sum delta values from signed proof events joined with distinct witness attestations, displaying only authors with at least one witness sorted by descending score.
+On initialization, it performs an immediate data load and subscribes to &amp;quot;mesh:event&amp;quot; updates for proof and witness events, returning the unsubscribe callback through dispose.
 
 ### features/load/bio-ledger.js
 Ingests daily sleep and HRV biometric bus events and renders a reactive 7-day Load Ledger tab.
@@ -1494,6 +1565,11 @@ It coordinates with siblings via str:set, db:changed, and native:action events a
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
 It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
 Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
+
+### features/vault.js
+Defines the vault cartridge, registering a &amp;quot;Vault &amp;amp; Display&amp;quot; configuration drawer alongside a &amp;quot;Toggle Light / Dark Theme&amp;quot; system command.
+It displays device connection state, queued outbox counts, and OPFS mirror revision while providing controls to edit pairing credentials, trigger outbox flushes, and toggle the UI color scheme.
+User actions produce side effects by persisting credentials and theme preferences to localStorage, updating document.documentElement.style.colorScheme, emitting &amp;quot;mesh:reconnect&amp;quot; and &amp;quot;outbox:flush&amp;quot; events, and dispatching toast notifications.
 
 ### kernel/kernel-dock.js
 Implements the kernel-dock shell cartridge that composes

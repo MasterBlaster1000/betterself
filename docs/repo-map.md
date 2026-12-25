@@ -98,6 +98,11 @@ Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garm
 Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
+### features/chat.js
+Defines the chat cartridge, providing a VanJS-powered &quot;Cohort Chat&quot; tab for sending and viewing cohort-scoped messages.
+It queries the local database for the 50 most recent msg events, renders parsed message payloads reactively, and publishes new signed message events through the mesh transport using current cohort and author state.
+On initialization, it triggers an immediate query and subscribes to &quot;mesh:event&quot; notifications for live refreshes, exposing the teardown handler via dispose.
+
 ### features/hrv/hrv-ble.js
 Captures Tier 1 heart rate R-R intervals from BLE chest straps via native BLE APIs or the Web Bluetooth GATT Heart Rate service.
 Persists raw beat arrays with posture and RPE metadata from state.hrvMeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
@@ -148,6 +153,11 @@ Synchronizes Tier 2 HRV summaries from Garmin, Fitbit, Oura, and Apple HealthKit
 Computes natural log and readiness scores for RMSSD entries, upserts records into hrv_logs using state.hrvMeta defaults, and emits hrv:pair upon completion.
 Functions as an independently deletable, zero-import cartridge that guarantees hrv_logs schema existence and halts pending writes safely via dispose().
 
+### features/invite-qr.js
+Defines the invite-qr cartridge, exposing a &quot;Share Cohort QR&quot; action for generating zero-server cohort invitations.
+When triggered, it packs the active cohort ID and key from reactive state via share.packLink, renders the corresponding QR code SVG via share.qrSvg, and presents a truncated invite link inside a native modal dialog.
+Executing this action directly mutates document.body to mount and auto-remove the dialog, injects SVG markup via innerHTML, and writes the full invite link to the system clipboard on confirmation.
+
 ### features/kine/kine-audio.js
 Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
 
@@ -186,6 +196,11 @@ Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen con
 
 ### features/kine/kine-profile.js
 Manages core workout configuration including program split, session format, coaching tone, duration, body weight, tempo BPM, equipment, and injury limitations. Writes updates directly to the SQLite kineCfg table (id='main') and stays synchronized with sibling modules by listening to db:changed. Designed as an independently deletable settings cartridge that cleans up its event subscriptions in dispose().
+
+### features/leaderboard.js
+Defines the leaderboard cartridge, rendering a VanJS-backed &quot;Leaderboard&quot; tab that ranks cohort members by witness-verified challenge scores.
+It queries the local SQL database to sum delta values from signed proof events joined with distinct witness attestations, displaying only authors with at least one witness sorted by descending score.
+On initialization, it performs an immediate data load and subscribes to &quot;mesh:event&quot; updates for proof and witness events, returning the unsubscribe callback through dispose.
 
 ### features/load/bio-ledger.js
 Ingests daily sleep and HRV biometric bus events and renders a reactive 7-day Load Ledger tab.
@@ -341,6 +356,11 @@ It coordinates with siblings via str:set, db:changed, and native:action events a
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
 It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
 Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
+
+### features/vault.js
+Defines the vault cartridge, registering a &quot;Vault &amp; Display&quot; configuration drawer alongside a &quot;Toggle Light / Dark Theme&quot; system command.
+It displays device connection state, queued outbox counts, and OPFS mirror revision while providing controls to edit pairing credentials, trigger outbox flushes, and toggle the UI color scheme.
+User actions produce side effects by persisting credentials and theme preferences to localStorage, updating document.documentElement.style.colorScheme, emitting &quot;mesh:reconnect&quot; and &quot;outbox:flush&quot; events, and dispatching toast notifications.
 
 ### kernel/kernel-dock.js
 Implements the kernel-dock shell cartridge that composes
