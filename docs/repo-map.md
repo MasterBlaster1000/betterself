@@ -342,6 +342,29 @@ Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo
 It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
 Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
 
+### kernel/kernel-dock.js
+Implements the kernel-dock shell cartridge that composes
+loaded feature cartridges into a main view container and persistent
+navigation dock. It aggregates nav, tab, widget, action, and drawer
+descriptors—synthesizing a grid-based Home view when widgets exist, rendering
+live/offline outbox and command-palette triggers, and executing actions or
+drawers via UI sheets with toast feedback. As side effects, it keeps
+state.activeView synchronized with URL query parameters and navigation
+events through global popstate and nav:change listeners that are removed
+when dispose() is called.
+
+### kernel/kernel-sync.js
+Implements the kernel-sync cartridge to manage offline
+IndexedDB outbox flushing and URL hash payload ingestion for the application
+kernel. It periodically and on-demand drains queued SQL write batches from
+the outbox object store into db.batch() when a phoneId session is
+active, keeping state.outboxCount synchronized, emitting db:changed
+events, and surfacing status notifications via toast. As side effects, it
+decodes and strips rpc_res and deflate-compressed join hash fragments via
+history.replaceState to dispatch bounce:* or share:join events, and
+registers hashchange, online, event-bus, and 15-second interval listeners
+cleaned up by dispose().
+
 ### web/boot.js
 Is the microkernel entry point that parses the declarative JSON manifest from #app and composes the core, mesh, UI, and plugin subsystems.
 It constructs the frozen ctx dependency container shared across all cartridges and awaits sequential discovery and initialization of configured module directories.

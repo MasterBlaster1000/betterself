@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 79 of 79 modules</div>
+    <div class="stats" id="stats">Showing 81 of 81 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-backup.js  exports all local cardio sqlite tables to a json archive or sessions to csv, and restores backups with schema-safe conflict resolution (smart merge, overwrite, or fill missing).
@@ -1026,6 +1026,60 @@ Built for independent deletion, it safely tolerates missing str_log tables and s
         
       </article>
 
+      <article class="card" data-search="kernel/kernel-dock.js  implements the kernel-dock shell cartridge that composes
+loaded feature cartridges into a main view container and persistent
+navigation dock. it aggregates nav, tab, widget, action, and drawer
+descriptors—synthesizing a grid-based home view when widgets exist, rendering
+live/offline outbox and command-palette triggers, and executing actions or
+drawers via ui sheets with toast feedback. as side effects, it keeps
+state.activeview synchronized with url query parameters and navigation
+events through global popstate and nav:change listeners that are removed
+when dispose() is called.  ">
+        <div class="card-header">
+          <span class="file-path">kernel/kernel-dock.js</span>
+          
+        </div>
+        <p class="desc">Implements the kernel-dock shell cartridge that composes
+loaded feature cartridges into a main view container and persistent
+navigation dock. It aggregates nav, tab, widget, action, and drawer
+descriptors—synthesizing a grid-based Home view when widgets exist, rendering
+live/offline outbox and command-palette triggers, and executing actions or
+drawers via UI sheets with toast feedback. As side effects, it keeps
+state.activeView synchronized with URL query parameters and navigation
+events through global popstate and nav:change listeners that are removed
+when dispose() is called.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="kernel/kernel-sync.js  implements the kernel-sync cartridge to manage offline
+indexeddb outbox flushing and url hash payload ingestion for the application
+kernel. it periodically and on-demand drains queued sql write batches from
+the outbox object store into db.batch() when a phoneid session is
+active, keeping state.outboxcount synchronized, emitting db:changed
+events, and surfacing status notifications via toast. as side effects, it
+decodes and strips rpc_res and deflate-compressed join hash fragments via
+history.replacestate to dispatch bounce:* or share:join events, and
+registers hashchange, online, event-bus, and 15-second interval listeners
+cleaned up by dispose().  ">
+        <div class="card-header">
+          <span class="file-path">kernel/kernel-sync.js</span>
+          
+        </div>
+        <p class="desc">Implements the kernel-sync cartridge to manage offline
+IndexedDB outbox flushing and URL hash payload ingestion for the application
+kernel. It periodically and on-demand drains queued SQL write batches from
+the outbox object store into db.batch() when a phoneId session is
+active, keeping state.outboxCount synchronized, emitting db:changed
+events, and surfacing status notifications via toast. As side effects, it
+decodes and strips rpc_res and deflate-compressed join hash fragments via
+history.replaceState to dispatch bounce:* or share:join events, and
+registers hashchange, online, event-bus, and 15-second interval listeners
+cleaned up by dispose().</p>
+        
+        
+      </article>
+
       <article class="card" data-search="web/boot.js  is the microkernel entry point that parses the declarative json manifest from #app and composes the core, mesh, ui, and plugin subsystems.
 it constructs the frozen ctx dependency container shared across all cartridges and awaits sequential discovery and initialization of configured module directories.
 as boot-time side effects, it updates document.title, initiates the p2p mesh connection via createmesh, registers runtime hot-plug hooks on window, and mounts the active shell cartridge to document.body.  ">
@@ -1440,6 +1494,29 @@ It coordinates with siblings via str:set, db:changed, and native:action events a
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
 It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
 Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
+
+### kernel/kernel-dock.js
+Implements the kernel-dock shell cartridge that composes
+loaded feature cartridges into a main view container and persistent
+navigation dock. It aggregates nav, tab, widget, action, and drawer
+descriptors—synthesizing a grid-based Home view when widgets exist, rendering
+live/offline outbox and command-palette triggers, and executing actions or
+drawers via UI sheets with toast feedback. As side effects, it keeps
+state.activeView synchronized with URL query parameters and navigation
+events through global popstate and nav:change listeners that are removed
+when dispose() is called.
+
+### kernel/kernel-sync.js
+Implements the kernel-sync cartridge to manage offline
+IndexedDB outbox flushing and URL hash payload ingestion for the application
+kernel. It periodically and on-demand drains queued SQL write batches from
+the outbox object store into db.batch() when a phoneId session is
+active, keeping state.outboxCount synchronized, emitting db:changed
+events, and surfacing status notifications via toast. As side effects, it
+decodes and strips rpc_res and deflate-compressed join hash fragments via
+history.replaceState to dispatch bounce:* or share:join events, and
+registers hashchange, online, event-bus, and 15-second interval listeners
+cleaned up by dispose().
 
 ### web/boot.js
 Is the microkernel entry point that parses the declarative JSON manifest from #app and composes the core, mesh, UI, and plugin subsystems.
