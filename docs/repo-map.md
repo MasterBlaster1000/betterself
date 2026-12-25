@@ -261,7 +261,9 @@ Emits sleep:audio-ready and stops media streams on dispose.
 ./features/strength-anatomy.js renders a muscle-focus SVG widget for active lifts. It queries str_log and str_ex to highlight primary and secondary muscles. Clicking muscles emits str:filter to siblings.
 
 ### features/strength/strength-catalog.js
-./features/strength-catalog.js serves a searchable 1000-exercise catalog and routine builder. It saves favorites to SQLite str_ex. It emits str:add and listens to str:filter and db:changed.
+Searchable 1,000-exercise library and quick routine builder with favorite filtering and one-tap set insertion.
+It initializes and persists favorite overrides to the str_ex SQLite table while displaying toast notifications on routine generation.
+Designed as a standalone sibling cartridge, it pushes exercises via str:add and reacts to db:changed and str:filter events with full listener cleanup.
 
 ### features/strength/strength-custom-ex.js
 ./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners.
