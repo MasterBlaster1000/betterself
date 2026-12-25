@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Provides the Tier 1 encrypted peer-to-peer transport layer, native companion RPC proxy, and offline-tolerant SQLite/event bridge built on Trystero.
+ * It routes `native` plugin calls over WebRTC requests to a connected companion phone (falling back to `pocket://` deep links on mobile), caches query results in `localStorage`, and diverts offline writes into the IndexedDB outbox.
+ * Initializing this module immediately joins the configured Trystero room, subscribes to `mesh:reconnect`, requests persistent storage to mirror incoming SQLite snapshots to OPFS, and dispatches live connection events and toasts.
+ */
 import { joinRoom } from "trystero";
 import { createOutbox, opfsWrite, toB64u } from "./core.js";
 
