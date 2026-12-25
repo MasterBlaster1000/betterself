@@ -1,7 +1,7 @@
 /**
- * @fileoverview Standalone tracker for pre-sleep factors and quality correlations.
- * Owns SQLite sleep_factors and safely reads sleep_logs for averages.
- * Reloads automatically on external db:changed events.
+ * @fileoverview Standalone pre-sleep factor tracker that logs preset or custom lifestyle triggers with timing offsets and intensity levels alongside correlated sleep quality averages.
+ * Owns the SQLite `sleep_factors` table and performs fault-tolerant read queries against `sleep_logs` without importing sibling code.
+ * Stays synchronized with external writes via `db:changed` listeners and cleans up its subscription on `dispose()`.
  */
 export default (ctx) => {
   const { van, tags: T, db, on, navigate } = ctx, id = 'sleep-factors';
