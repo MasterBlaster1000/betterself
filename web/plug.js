@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Implements the recursive module discovery engine and runtime hot-plugging lifecycle for `./kernel/` and `./features/` cartridges.
+ * It resolves module URLs via the GitHub Git Trees API with `localStorage` ETag caching on GitHub Pages—falling back to recursive HTTP directory, HTML, and `index.json` scanning—before dynamically importing and invoking each cartridge's default export.
+ * Beyond updating the reactive `registry` state as module groups settle, it attaches `window.plugCode` and `window.unplug` globals to support live blob-URL cartridge injection, disposal, and removal.
+ */
 const toDir = (d, base = location.href) => {
   const u = new URL(d, base);
   if (!u.pathname.endsWith("/")) u.pathname += "/";
