@@ -78,11 +78,6 @@ Computes non-running personal bests across cycling, rowing, swimming, and HIIT s
 Scans SQLite cardio_sessions on cardio:log changes, batch-upserts records into cardio_multi_pbs, and emits cardio:multi-pb notifications.
 Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
 
-### features/cardio/cardio-pb-verify.js
-Manages a bucket-filterable community PB ledger that signs opted-in verified records with SHA-256 digests and supports author retractions.
-Publishes cardio:pb and cardio:pb-retract mesh events, reacts to cardio:pb-new and mesh:event, and stores ledger rows in SQLite cardio_pb_ledger.
-Operates as an air-gapped, zero-import cartridge that unsubscribes all event listeners in dispose().
-
 ### features/cardio/cardio-pbs.js
 Evaluates recent running sessions using a sliding-window Haversine split algorithm to compute verified personal bests across 1K, 5K, 10K, HM, and Marathon distances.
 Batch-upserts improved times into SQLite cardio_pbs on cardio:log updates and emits cardio:pb-new events for newly GPS-verified records.

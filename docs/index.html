@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 74 of 74 modules</div>
+    <div class="stats" id="stats">Showing 73 of 73 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-backup.js  exports all local cardio sqlite tables to a json archive or sessions to csv, and restores backups idempotently via file upload.
@@ -262,20 +262,6 @@ functions as an independently deletable, zero-import cartridge that unsubscribes
         <p class="desc">Computes non-running personal bests across cycling, rowing, swimming, and HIIT sessions including peak power, longest distance, swim pace, and peak TRIMP.
 Scans SQLite cardio_sessions on cardio:log changes, batch-upserts records into cardio_multi_pbs, and emits cardio:multi-pb notifications.
 Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="features/cardio/cardio-pb-verify.js  manages a bucket-filterable community pb ledger that signs opted-in verified records with sha-256 digests and supports author retractions.
-publishes cardio:pb and cardio:pb-retract mesh events, reacts to cardio:pb-new and mesh:event, and stores ledger rows in sqlite cardio_pb_ledger.
-operates as an air-gapped, zero-import cartridge that unsubscribes all event listeners in dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/cardio/cardio-pb-verify.js</span>
-          
-        </div>
-        <p class="desc">Manages a bucket-filterable community PB ledger that signs opted-in verified records with SHA-256 digests and supports author retractions.
-Publishes cardio:pb and cardio:pb-retract mesh events, reacts to cardio:pb-new and mesh:event, and stores ledger rows in SQLite cardio_pb_ledger.
-Operates as an air-gapped, zero-import cartridge that unsubscribes all event listeners in dispose().</p>
         
         
       </article>
@@ -1042,11 +1028,6 @@ Runs as an independently deletable, zero-import cartridge that cleans up pointer
 Computes non-running personal bests across cycling, rowing, swimming, and HIIT sessions including peak power, longest distance, swim pace, and peak TRIMP.
 Scans SQLite cardio_sessions on cardio:log changes, batch-upserts records into cardio_multi_pbs, and emits cardio:multi-pb notifications.
 Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
-
-### features/cardio/cardio-pb-verify.js
-Manages a bucket-filterable community PB ledger that signs opted-in verified records with SHA-256 digests and supports author retractions.
-Publishes cardio:pb and cardio:pb-retract mesh events, reacts to cardio:pb-new and mesh:event, and stores ledger rows in SQLite cardio_pb_ledger.
-Operates as an air-gapped, zero-import cartridge that unsubscribes all event listeners in dispose().
 
 ### features/cardio/cardio-pbs.js
 Evaluates recent running sessions using a sliding-window Haversine split algorithm to compute verified personal bests across 1K, 5K, 10K, HM, and Marathon distances.
