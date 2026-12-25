@@ -126,18 +126,14 @@ Operates as an air-gapped, zero-import cartridge that flushes pending deletions,
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-gps.js  captures foreground gps tracks via capacitor native geolocation or the browser geolocation api, computing cumulative haversine distance and elevation gain/loss.
-streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
-functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().  ">
+      <article class="card" data-search="features/cardio/cardio-gps.js    exports() @fileoverview captures foreground gps tracks via capacitor native geolocation or the browser geolocation api, computing cumulative haversine distance and elevation gain/loss. streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes. functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-gps.js</span>
           
         </div>
-        <p class="desc">Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
-Streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
-Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().</p>
+        <p class="desc"><em>No module description provided.</em></p>
         
-        
+        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss. Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes. Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().</span></li></ul>
       </article>
 
       <article class="card" data-search="features/cardio/cardio-intervals.js  lets athletes build, save, and execute custom work/rest interval templates with live heart-rate zone coaching cues, audio-ducking-friendly web audio tones, native haptics, and drift-resistant wall-clock timing.
@@ -304,18 +300,14 @@ Operates as an air-gapped, zero-import cartridge that cleans up all event subscr
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-sync.js  bridges native capacitor wearable sdks (healthkit, health connect, wear os, garmin, pedometer) and oauth providers (google health, oura) into local sqlite storage.
-upserts priority-resolved daily steps into cardio_steps, overnight hrv/rhr into cardio_readiness, and synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
-runs as an independently deletable, zero-import cartridge with toast fallbacks when native or oauth bridges are unavailable.  ">
+      <article class="card" data-search="features/cardio/cardio-sync.js    exports() @fileoverview bridges native capacitor wearable sdks (healthkit, health connect, wear os, garmin, pedometer) and oauth providers (google health, oura) into local sqlite storage. upserts priority-resolved daily steps into cardio_steps, overnight hrv/rhr into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags. runs as an independently deletable, zero-import cartridge with toast fallbacks when native or oauth bridges are unavailable.">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-sync.js</span>
           
         </div>
-        <p class="desc">Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
-Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
-Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.</p>
+        <p class="desc"><em>No module description provided.</em></p>
         
-        
+        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage. Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags. Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.</span></li></ul>
       </article>
 
       <article class="card" data-search="features/hrv/hrv-ble.js  captures ble rr beats via native or web bluetooth.
@@ -934,9 +926,8 @@ Queries and mutates up to 200 rows in SQLite cardio_sessions with Oat sheet in-p
 Operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().
 
 ### features/cardio/cardio-gps.js
-Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
-Streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
-Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
+- **Symbols:**
+  - `exports()`: @fileoverview Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss. Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes. Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
 
 ### features/cardio/cardio-intervals.js
 Lets athletes build, save, and execute custom work/rest interval templates with live heart-rate zone coaching cues, audio-ducking-friendly Web Audio tones, native haptics, and drift-resistant wall-clock timing.
@@ -998,9 +989,8 @@ Reads priority-ranked counts from SQLite cardio_steps and refreshes automaticall
 Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
 
 ### features/cardio/cardio-sync.js
-Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
-Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
-Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
+- **Symbols:**
+  - `exports()`: @fileoverview Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage. Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags. Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
 ### features/hrv/hrv-ble.js
 Captures BLE RR beats via native or Web Bluetooth.
