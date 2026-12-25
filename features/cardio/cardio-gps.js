@@ -1,7 +1,7 @@
 /**
-- @fileoverview Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
-- Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes.
-- Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
+* @fileoverview Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
+* Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes.
+* Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
  */
 export default ({ van, tags, toast, native, emit, on }) => {
   const { article, div, button, small, b } = tags, unsubs = [];
