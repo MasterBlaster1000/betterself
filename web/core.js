@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Implements the Tier 0 browser-local substrate for reactive state, pub/sub messaging, URL routing, persistent storage, and compact share-link encoding.
+ * Its key responsibilities include exposing a lazy VanJS state proxy, an `EventTarget` bus, content-addressed OPFS asset storage, a cached IndexedDB outbox queue, and deflate-raw Base64URL/QR codecs.
+ * Upon initialization, it hydrates session defaults from `localStorage` and `location.search`, applies any saved `ui_theme` to `document.documentElement.style.colorScheme`, and mutates browser history via `history.replaceState` during navigation.
+ */
 import van from "van";
 import encodeQR from "qr";
 
