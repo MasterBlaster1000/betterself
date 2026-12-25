@@ -73,6 +73,11 @@ Computes non-running personal bests across cycling, rowing, swimming, and HIIT s
 Scans SQLite cardio_sessions on cardio:log changes, batch-upserts records into cardio_multi_pbs, and emits cardio:multi-pb notifications.
 Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
 
+### features/cardio/cardio-pb-verify.js
+Manages a bucket-filterable community PB ledger that signs opted-in verified records with SHA-256 digests and supports author retractions.
+Publishes cardio:pb and cardio:pb-retract mesh events, reacts to cardio:pb-new and mesh:event, and stores ledger rows in SQLite cardio_pb_ledger.
+Operates as an air-gapped, zero-import cartridge that unsubscribes all event listeners in dispose().
+
 ### features/cardio/cardio-pbs.js
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
 Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
