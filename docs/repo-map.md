@@ -158,7 +158,7 @@ Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits 
 Computes BMI, Navy, Jackson-Pollock, 1RM, DOTS, and Wilks metrics. Runs purely in memory without storage or event side effects. Stateless standalone cartridge with no-op dispose.
 
 ### features/kine/kine-calibration.js
-Estimates strength tier and load from calibration inputs. Persists settings to SQLite kineCfg and syncs on db:changed. Isolated cartridge disposing event listeners.
+Estimates user strength tier, experience level, and baseline training load from 5-10 RM, bodyweight, or cardio/RPE calibration inputs. Persists calibrated defaults to the SQLite kineCfg table (id='main'), shows toast feedback, and reloads on db:changed events. Operates as a standalone, zero-import cartridge that unsubscribes all event listeners via dispose().
 
 ### features/kine/kine-catalog.js
 Displays the exercise library and movement substitution graph. Seeds SQLite kineEx and reacts to kineCfg updates via db:changed. Standalone cartridge disposing listeners.
