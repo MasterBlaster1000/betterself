@@ -1,3 +1,14 @@
+/**
+ * @fileoverview Implements the `kernel-dock` shell cartridge that composes
+ * loaded feature cartridges into a main view container and persistent
+ * navigation dock. It aggregates `nav`, `tab`, `widget`, `action`, and `drawer`
+ * descriptors—synthesizing a grid-based Home view when widgets exist, rendering
+ * live/offline outbox and command-palette triggers, and executing actions or
+ * drawers via UI sheets with toast feedback. As side effects, it keeps
+ * `state.activeView` synchronized with URL query parameters and navigation
+ * events through global `popstate` and `nav:change` listeners that are removed
+ * when `dispose()` is called.
+ */
 export default ({ tags, state: s, emit, on, toast, navigate, ui = {} }) => {
   const { div, main, nav, section, button, span, b, p } = tags;
   const arr = (x) => (x ? [].concat(x) : []);
