@@ -28,11 +28,6 @@ Consolidates workout history, telemetry inspection, and session CRUD into a unif
 Queries and mutates up to 200 rows in SQLite cardio_sessions with Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
 Operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().
 
-### features/cardio/cardio-crud.js
-Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
-Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
-Operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().
-
 ### features/cardio/cardio-detail.js
 Delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, HR zones, and splits.
 Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
