@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 72 of 72 modules</div>
+    <div class="stats" id="stats">Showing 71 of 71 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-backup.js  exports all local cardio sqlite tables to a json archive or sessions to csv, and restores backups idempotently via file upload.
@@ -150,20 +150,6 @@ functions as an air-gapped, zero-import cartridge that clears active geolocation
         <p class="desc">Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
 Streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
 Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="features/cardio/cardio-history.js  renders the 15 most recent workouts from sqlite cardio_sessions in a tabular log view paired with a recent-activity dashboard widget.
-refreshes automatically on cardio:log db:changed events and emits cardio:track when a user selects a recorded gps track to map.
-runs as a zero-import, air-gapped cartridge with defensive query fallbacks and full listener cleanup in dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/cardio/cardio-history.js</span>
-          
-        </div>
-        <p class="desc">Renders the 15 most recent workouts from SQLite cardio_sessions in a tabular log view paired with a recent-activity dashboard widget.
-Refreshes automatically on cardio:log db:changed events and emits cardio:track when a user selects a recorded GPS track to map.
-Runs as a zero-import, air-gapped cartridge with defensive query fallbacks and full listener cleanup in dispose().</p>
         
         
       </article>
@@ -974,11 +960,6 @@ Operates as a zero-import, air-gapped cartridge with defensive query fallbacks a
 Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
 Streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
 Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
-
-### features/cardio/cardio-history.js
-Renders the 15 most recent workouts from SQLite cardio_sessions in a tabular log view paired with a recent-activity dashboard widget.
-Refreshes automatically on cardio:log db:changed events and emits cardio:track when a user selects a recorded GPS track to map.
-Runs as a zero-import, air-gapped cartridge with defensive query fallbacks and full listener cleanup in dispose().
 
 ### features/cardio/cardio-intervals.js
 Lets athletes build, save, and execute structured work/rest interval templates with live heart-rate zone coaching cues.

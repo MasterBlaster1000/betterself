@@ -38,11 +38,6 @@ Captures foreground GPS tracks via Capacitor native geolocation or the browser G
 Streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
 Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
 
-### features/cardio/cardio-history.js
-Renders the 15 most recent workouts from SQLite cardio_sessions in a tabular log view paired with a recent-activity dashboard widget.
-Refreshes automatically on cardio:log db:changed events and emits cardio:track when a user selects a recorded GPS track to map.
-Runs as a zero-import, air-gapped cartridge with defensive query fallbacks and full listener cleanup in dispose().
-
 ### features/cardio/cardio-intervals.js
 Lets athletes build, save, and execute structured work/rest interval templates with live heart-rate zone coaching cues.
 Persists plans in SQLite cardio_intervals, consumes ble:hr and wearos:hr, emits cardio:interval ticks, and triggers Web Audio tones and native haptics.
