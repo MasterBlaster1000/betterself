@@ -68,6 +68,11 @@ Provides a structured manual workout entry form for pace, watts, cadence, splits
 Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, derives TRIMP, and inserts records into SQLite cardio_sessions with tag cardio:log.
 Operates as an isolated, zero-import cartridge that unsubscribes all listeners on dispose().
 
+### features/cardio/cardio-map.js
+Renders an interactive Web Mercator canvas basemap over OpenStreetMap tiles with an offline grid fallback for panning, zooming, and plotting route waypoints.
+Calculates cumulative Haversine distance, persists planned tracks to SQLite cardio_routes, and syncs active tracks bidirectionally via cardio:track events.
+Runs as an independently deletable, zero-import cartridge that cleans up pointer listeners, tile caches, and event subscriptions in dispose().
+
 ### features/cardio/cardio-multi-pbs.js
 Computes non-running personal bests across cycling, rowing, swimming, and HIIT sessions including peak power, longest distance, swim pace, and peak TRIMP.
 Scans SQLite cardio_sessions on cardio:log changes, batch-upserts records into cardio_multi_pbs, and emits cardio:multi-pb notifications.
