@@ -84,14 +84,18 @@ Functions as a standalone, zero-import cartridge with safe empty-table fallbacks
         
       </article>
 
-      <article class="card" data-search="features/cardio/adv/cardio-import.js    exports() @fileoverview parses uploaded .gpx and .tcx xml files into timestamped trackpoints while detecting sport modality and computing haversine distance, elevation gain, duration, hr/watts/cadence averages, and edwards trimp. persists parsed tracks to sqlite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers. operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.">
+      <article class="card" data-search="features/cardio/adv/cardio-import.js  parses uploaded .gpx and .tcx xml files into timestamped trackpoints while detecting sport modality and computing haversine distance, elevation gain, duration, hr/watts/cadence averages, and edwards trimp.
+persists parsed tracks to sqlite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers.
+operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.  ">
         <div class="card-header">
           <span class="file-path">features/cardio/adv/cardio-import.js</span>
           
         </div>
-        <p class="desc"><em>No module description provided.</em></p>
+        <p class="desc">Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
+Persists parsed tracks to SQLite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers.
+Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.</p>
         
-        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP. Persists parsed tracks to SQLite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers. Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.</span></li></ul>
+        
       </article>
 
       <article class="card" data-search="features/cardio/adv/cardio-zones.js  manages zero-friction heart-rate zone calibration (tanaka age bootstrap, passive auto-calibration prompts, and collapsed manual overrides) with talk-test effort cues.
@@ -108,24 +112,32 @@ Functions as a standalone, zero-import cartridge that cleans up listeners in dis
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-activity.js    exports() @fileoverview consolidates workout history, telemetry inspection, and session crud into a unified sql-filtered, paginated activity log paired with an independent recent-activity dashboard widget. queries sqlite cardio_sessions with unbounded limit/offset pagination, oat sheet in-place editing, 8-second deferred undo deletion, cardio:log db:changed synchronization, and cardio:track emission for gps map views. operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().">
+      <article class="card" data-search="features/cardio/cardio-activity.js  consolidates workout history, telemetry inspection, and session crud into a unified sql-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
+queries sqlite cardio_sessions with unbounded limit/offset pagination, oat sheet in-place editing, 8-second deferred undo deletion, cardio:log db:changed synchronization, and cardio:track emission for gps map views.
+operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-activity.js</span>
           
         </div>
-        <p class="desc"><em>No module description provided.</em></p>
+        <p class="desc">Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
+Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
+Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().</p>
         
-        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget. Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views. Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().</span></li></ul>
+        
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-gps.js    exports() @fileoverview captures foreground gps tracks via capacitor native geolocation or the browser geolocation api, computing cumulative haversine distance and elevation gain/loss. streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes. functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().">
+      <article class="card" data-search="features/cardio/cardio-gps.js  captures foreground gps tracks via capacitor native geolocation or the browser geolocation api, computing cumulative haversine distance and elevation gain/loss.
+streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes.
+functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-gps.js</span>
           
         </div>
-        <p class="desc"><em>No module description provided.</em></p>
+        <p class="desc">Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
+Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes.
+Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().</p>
         
-        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss. Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes. Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().</span></li></ul>
+        
       </article>
 
       <article class="card" data-search="features/cardio/cardio-intervals.js  lets athletes build, save, and execute custom work/rest interval templates with live heart-rate zone coaching cues, audio-ducking-friendly web audio tones, native haptics, and drift-resistant wall-clock timing.
@@ -156,14 +168,18 @@ Runs as a standalone, zero-import cartridge that clears its 1-second interval ti
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-live.js    exports() @fileoverview runs the live cardio recording session with a 1-second timer, model-aware hr zone accumulation, edward's trimp calculation, 1-tap post-workout cr-10 rpe capture, and a quick-start app action. consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to sqlite cardio_sessions. operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().">
+      <article class="card" data-search="features/cardio/cardio-live.js  runs the live cardio recording session with a 1-second timer, model-aware hr zone accumulation, edward's trimp calculation, 1-tap post-workout cr-10 rpe capture, and a quick-start app action.
+consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to sqlite cardio_sessions.
+operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-live.js</span>
           
         </div>
-        <p class="desc"><em>No module description provided.</em></p>
+        <p class="desc">Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
+Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions.
+Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().</p>
         
-        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action. Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions. Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().</span></li></ul>
+        
       </article>
 
       <article class="card" data-search="features/cardio/cardio-load.js  computes and renders a 3-tier progressive cardio load view: day-1 who weekly intensity minutes &amp;amp; stacked modality effort, week-2 7d/28d ewma trends &amp;amp; foster monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in pro analytics 60-day rolling z-score svg.
@@ -292,14 +308,18 @@ Operates as an air-gapped, zero-import cartridge that cleans up all event subscr
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-sync.js    exports() @fileoverview bridges native capacitor wearable sdks (healthkit, health connect, wear os, garmin, pedometer) and oauth providers (google health, oura) into local sqlite storage. upserts priority-resolved daily steps into cardio_steps, overnight hrv/rhr into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags. runs as an independently deletable, zero-import cartridge with toast fallbacks when native or oauth bridges are unavailable.">
+      <article class="card" data-search="features/cardio/cardio-sync.js  bridges native capacitor wearable sdks (healthkit, health connect, wear os, garmin, pedometer) and oauth providers (google health, oura) into local sqlite storage.
+upserts priority-resolved daily steps into cardio_steps, overnight hrv/rhr into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+runs as an independently deletable, zero-import cartridge with toast fallbacks when native or oauth bridges are unavailable.  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-sync.js</span>
           
         </div>
-        <p class="desc"><em>No module description provided.</em></p>
+        <p class="desc">Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
+Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.</p>
         
-        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage. Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags. Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.</span></li></ul>
+        
       </article>
 
       <article class="card" data-search="features/hrv/hrv-ble.js  captures ble rr beats via native or web bluetooth.
@@ -943,8 +963,9 @@ Synchronizes its route list from SQLite cardio_routes on cardio:route changes an
 Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
 
 ### features/cardio/adv/cardio-import.js
-- **Symbols:**
-  - `exports()`: @fileoverview Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP. Persists parsed tracks to SQLite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers. Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
+Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
+Persists parsed tracks to SQLite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers.
+Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/adv/cardio-zones.js
 Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, passive auto-calibration prompts, and collapsed manual overrides) with Talk-Test effort cues.
@@ -952,12 +973,14 @@ Propagates profile updates to sibling cartridges solely via null-safe state.card
 Functions as a standalone, zero-import cartridge that cleans up listeners in dispose().
 
 ### features/cardio/cardio-activity.js
-- **Symbols:**
-  - `exports()`: @fileoverview Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget. Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views. Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
+Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
+Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
+Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
 
 ### features/cardio/cardio-gps.js
-- **Symbols:**
-  - `exports()`: @fileoverview Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss. Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes. Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
+Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
+Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes.
+Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
 
 ### features/cardio/cardio-intervals.js
 Lets athletes build, save, and execute custom work/rest interval templates with live heart-rate zone coaching cues, audio-ducking-friendly Web Audio tones, native haptics, and drift-resistant wall-clock timing.
@@ -970,8 +993,9 @@ Checkpoints progress to SQLite cardio_checkpoints, reacts to cardio:live-state a
 Runs as a standalone, zero-import cartridge that clears its 1-second interval timer and event listeners in dispose().
 
 ### features/cardio/cardio-live.js
-- **Symbols:**
-  - `exports()`: @fileoverview Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action. Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions. Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
+Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
+Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions.
+Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
 
 ### features/cardio/cardio-load.js
 Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes &amp;amp; stacked modality effort, Week-2 7d/28d EWMA trends &amp;amp; Foster Monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in Pro Analytics 60-day rolling z-score SVG.
@@ -1019,8 +1043,9 @@ Reads priority-ranked counts from SQLite cardio_steps and refreshes automaticall
 Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
 
 ### features/cardio/cardio-sync.js
-- **Symbols:**
-  - `exports()`: @fileoverview Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage. Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags. Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
+Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
+Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
 ### features/hrv/hrv-ble.js
 Captures BLE RR beats via native or Web Bluetooth.
