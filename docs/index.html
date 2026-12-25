@@ -104,18 +104,14 @@ Functions as a standalone, zero-import cartridge that cleans up listeners in dis
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-activity.js  consolidates workout history, telemetry inspection, and session crud into a unified searchable, modality- and date-filtered activity log paired with a recent-activity dashboard widget.
-queries and mutates up to 200 rows in sqlite cardio_sessions with oat sheet in-place editing, 8-second deferred undo deletion, cardio:log db:changed synchronization, and cardio:track emission for gps map views.
-operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().  ">
+      <article class="card" data-search="features/cardio/cardio-activity.js    exports() @fileoverview consolidates workout history, telemetry inspection, and session crud into a unified sql-filtered, paginated activity log paired with an independent recent-activity dashboard widget. queries sqlite cardio_sessions with unbounded limit/offset pagination, oat sheet in-place editing, 8-second deferred undo deletion, cardio:log db:changed synchronization, and cardio:track emission for gps map views. operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-activity.js</span>
           
         </div>
-        <p class="desc">Consolidates workout history, telemetry inspection, and session CRUD into a unified searchable, modality- and date-filtered activity log paired with a recent-activity dashboard widget.
-Queries and mutates up to 200 rows in SQLite cardio_sessions with Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
-Operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().</p>
+        <p class="desc"><em>No module description provided.</em></p>
         
-        
+        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget. Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views. Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().</span></li></ul>
       </article>
 
       <article class="card" data-search="features/cardio/cardio-gps.js    exports() @fileoverview captures foreground gps tracks via capacitor native geolocation or the browser geolocation api, computing cumulative haversine distance and elevation gain/loss. streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes. functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().">
@@ -911,9 +907,8 @@ Propagates profile updates to sibling cartridges solely via null-safe state.card
 Functions as a standalone, zero-import cartridge that cleans up listeners in dispose().
 
 ### features/cardio/cardio-activity.js
-Consolidates workout history, telemetry inspection, and session CRUD into a unified searchable, modality- and date-filtered activity log paired with a recent-activity dashboard widget.
-Queries and mutates up to 200 rows in SQLite cardio_sessions with Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
-Operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().
+- **Symbols:**
+  - `exports()`: @fileoverview Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget. Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views. Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
 
 ### features/cardio/cardio-gps.js
 - **Symbols:**
