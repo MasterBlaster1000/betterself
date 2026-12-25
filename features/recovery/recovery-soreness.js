@@ -1,4 +1,8 @@
-/** @fileoverview Edits 12-muscle soreness, sets, and session metrics. Updates latest SQLite recovery_logs and emits recovery:log. Runs standalone and syncs via database events. */
+/**
+ * @fileoverview Provides an interactive 12-muscle soreness and hard-sets tap grid alongside editors for volume, average heart rate, RIR, and personal records on the latest session.
+ * Reads and updates the most recent row in the SQLite `recovery_logs` table, emits `recovery:log` when no session exists, and refreshes on `db:changed` and `recovery:logged`.
+ * Operates as an independently deletable, zero-import vertical cartridge that coordinates strictly through SQLite and events with full listener cleanup in `dispose()`.
+ */
 export default ({ van, tags: T, db, emit, on }) => {
   const { div, section, button, input, strong, small } = T;
   const M = 'Quads,Hams,Glutes,Calves,Chest,Back,Delts,Biceps,Triceps,Core,Traps,Forearms'.split(',');
