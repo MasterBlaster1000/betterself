@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Computes 28-day gated AR(1)-prewhitened correlations with Benjamini-Hochberg FDR correction between daily sRPE load and next-day biometrics.
+ * It queries daily_load_ledger, updates null-safe state.loadInsights when available, and emits analytics:load_insights payloads.
+ * Operating as a headless, air-gapped analytics cartridge, it recalculates on db:changed or analytics:sync and clears all listeners on dispose.
+ */
 export default ({ db, state, emit, on }) => {
   const { min, max, abs, sqrt, exp } = Math, N = 28;
   const M = [["sleep_min", "Next-Night Sleep", "m"], ["sleep_qual", "Sleep Quality", "pt"], ["rmssd_raw", "Next-AM RMSSD", "ms"]];
