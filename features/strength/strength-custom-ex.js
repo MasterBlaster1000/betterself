@@ -1,4 +1,8 @@
-/** @fileoverview ./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners. */
+/**
+ * @fileoverview Custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
+ * It initializes and writes custom records to SQLite str_ex and optionally broadcasts community submissions over mesh.publish using state.phoneId.
+ * Running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strUnit fallbacks.
+ */
 export default ({ van, tags, db, mesh, state, on, toast }) => {
   const { div, section, input, button, strong, small } = tags;
   const S = van.state, uid = () => crypto.randomUUID(), list = S([]);
