@@ -1,7 +1,7 @@
 /**
- * @fileoverview Computes 5-min SDNN, pNN50, Poincaré SD1/SD2, and DFA α1 metrics.
- * Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
- * Standalone Poincaré SVG cartridge removing listeners on dispose.
+ * @fileoverview Calculates 5-minute time-domain and nonlinear biometrics—SDNN, pNN50, Poincaré SD1/SD2, and detrended fluctuation analysis (DFA α1)—alongside a Poincaré scatter SVG.
+ * Loads qualifying `hrv_logs` captures (>=300s duration and >=95% SQI) in response to `db:changed` and follows active baseline switches via `hrv:pair`.
+ * Operates as a zero-import, air-gapped analytics cartridge that ensures `hrv_logs` schema readiness and unregisters all listeners on `dispose()`.
  */
 export default ({ van, tags: t, db, on }) => {
   const $ = van.state, S = van.tags('http://www.w3.org/2000/svg'), rows = $([]), pair = $('hrv_rmssd_ms|ble'), unsubs = [];
