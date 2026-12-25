@@ -1,4 +1,8 @@
-/** @fileoverview Logs workout RPE, fatigue, and notes via modal. Writes SQLite recovery_logs and emits recovery:logged. Runs standalone to handle completion events. */
+/**
+ * @fileoverview Captures post-workout recovery metrics—including modality, duration, CR-10/Borg RPE, fatigue, and notes—via a modal, global action, and command palette entry.
+ * Persists entries to the SQLite `recovery_logs` table, listens for `recovery:log` and workout completion events, emits `recovery:logged`, and triggers load summary toasts.
+ * Operates as an isolated, zero-import vertical cartridge that remains functional if sibling modules are deleted and cleans up all subscriptions via `dispose()`.
+ */
 export default ({ van, tags: T, ui, db, emit, on, toast }) => {
   const { div, button, input, strong } = T, J = (x) => JSON.stringify(x || {});
   const DDL = 'CREATE TABLE IF NOT EXISTS recovery_logs(id TEXT PRIMARY KEY,day,ts,mod,dur,rpe,fat,sor,sets,meta,notes)';
