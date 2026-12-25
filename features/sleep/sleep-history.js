@@ -1,7 +1,7 @@
 /**
- * @fileoverview Standalone viewer for recent sleep logs and wearable metrics.
- * Updates sleep_logs and reads state.wearableSleep safely.
- * Syncs via wearable:sync and db:changed, emitting edit and audit events.
+ * @fileoverview Standalone sleep history browser that displays recent sleep entries alongside optional wearable duration and efficiency metrics.
+ * Reads and updates the SQLite `sleep_logs` table for nap toggling and wearable syncs while null-safely overlaying live data from `state.wearableSleep`.
+ * Coordinates with siblings via `db:changed` and `wearable:sync` listeners, emits `sleep:saved`, `sleep:edit`, and `sleep:audit`, and cleans up all subscriptions on `dispose()`.
  */
 export default (ctx) => {
   const { van, tags: T, db, state, on, emit, navigate } = ctx, id = 'sleep-history';
