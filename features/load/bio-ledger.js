@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Ingests daily sleep and HRV biometric bus events and renders a reactive 7-day Load Ledger tab.
+ * It initializes and upserts biometric columns in the daily_load_ledger SQLite table and emits load:open_log when the log button is triggered.
+ * Built as an air-gapped sibling cartridge, it refreshes via db:changed and unsubscribes all listeners on dispose.
+ */
 export default ({ van, tags, db, emit, on }) => {
   const { section, header, button, strong, small, table, thead, tbody, tr, th, td, div } = tags;
   const rows = van.state([]);
