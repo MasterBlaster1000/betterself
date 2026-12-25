@@ -1,5 +1,5 @@
 /**
- * @fileoverview Estimates strength tier and load from calibration inputs. Persists settings to SQLite kineCfg and syncs on db:changed. Isolated cartridge disposing event listeners.
+ * @fileoverview Estimates user strength tier, experience level, and baseline training load from 5-10 RM, bodyweight, or cardio/RPE calibration inputs. Persists calibrated defaults to the SQLite kineCfg table (id='main'), shows toast feedback, and reloads on db:changed events. Operates as a standalone, zero-import cartridge that unsubscribes all event listeners via dispose().
  */
 export default (ctx) => {
   const { van, tags, toast, navigate, db, on } = ctx;
