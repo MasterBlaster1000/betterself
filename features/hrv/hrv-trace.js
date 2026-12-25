@@ -1,7 +1,7 @@
 /**
- * @fileoverview Renders HRV capture history and a beat override sheet.
- * Watches db:changed and hrv:inspect, saving overrides to hrv_logs.
- * Standalone cartridge removing all listeners on dispose.
+ * @fileoverview Displays the 15 most recent HRV capture logs and provides an interactive beat-override sheet for manually toggling artifact flags on raw R-R traces.
+ * Subscribes to `db:changed` and `hrv:inspect` events, recalculates SQI and RMSSD live during inspection, and persists manual overrides to `hrv_logs` while clearing stale advanced metrics.
+ * Operates as an independently deletable UI cartridge that ensures `hrv_logs` exists and removes all event subscriptions on `dispose()`.
  */
 export default ({ van: { state: $ }, tags: t, toast, ui, db, on }) => {
   const rows = $([]), unsubs = []; let dead = false;
