@@ -1,4 +1,8 @@
-/** @fileoverview Computes 36-72h muscle decay and 7-day forecast. Reads SQLite recovery_logs and state.readiness, emitting recovery:log. Runs standalone as a tab and widget. */
+/**
+ * @fileoverview Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, and soreness to render a 7-day readiness calendar, decay rationales, and a dashboard Readiness widget.
+ * Reads session history from the SQLite `recovery_logs` table, consumes null-safe `state.readiness` for spike status, emits `recovery:log`, and refreshes on `db:changed` and `recovery:logged`.
+ * Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener teardown in `dispose()`.
+ */
 export default ({ van, tags: T, db, state, emit, on }) => {
   const { div, section, button, strong, small, details, summary, ul, li } = T;
   const M = 'Quads,Hams,Glutes,Calves,Chest,Back,Delts,Biceps,Triceps,Core,Traps,Forearms'.split(',');
