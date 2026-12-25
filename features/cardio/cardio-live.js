@@ -1,7 +1,7 @@
 /**
- * @fileoverview Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
- * Consumes ble:hr, wearos:hr, cardio:gps, and cardio:prof events, emits cardio:live-state lifecycle signals, and persists finished workouts to SQLite cardio_sessions.
- * Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
+- @fileoverview Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
+- Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions.
+- Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
  */
 export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
   const { article, header, div, select, option, button, p, small, b } = tags, unsubs = [];
@@ -10,7 +10,11 @@ export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
   const MODS = ["running", "cycling", "rowing", "swimming", "elliptical", "HIIT", "walking"];
   const ZLABELS = ["", "Z1 Recovery", "Z2 Aerobic", "Z3 Tempo", "Z4 Threshold", "Z5 Max"];
   const RPE_HINT = { 1: "Very Easy", 2: "Easy", 3: "Light", 4: "Comfortable", 5: "Moderate", 6: "Steady", 7: "Hard", 8: "Very Hard", 9: "Near Max", 10: "Maximal" };
-  const blank = (mod = "running") => ({ on: false, mod, sec: 0, dist: 0, gain: 0, loss: 0, hr: 0, maxHr: 0, peakHr: 0, hrBuf: [], hrSum: 0, hrN: 0, rr: [], pts: [], zSec: [0, 0, 0, 0, 0] });
+  const blank = (mod = "running") => ({
+    on: false, paused: false, mod, startedAt: 0, sec: 0, dist: 0, gain: 0, loss: 0,
+    hr: 0, maxHr: 0, peakHr: 0, hrBuf: [], hrSum: 0, hrN: 0, rr: [], pts: [],
+    zSec: [0, 0, 0, 0, 0], interval: "", splits: [], lastSplitSec: 0, lastSplitDist: 0
+  });
   const live = van.state(blank()), pending = van.state(null);
   let timer = null, lastHrTs = 0, prof = { rhr: 0, mhr: 184, lthr: 0, method: "pct_max" };
 
@@ -30,11 +34,24 @@ export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
   const trimp = (zMin) => +(zMin.reduce((a, m, i) => a + m * (i + 1), 0)).toFixed(1);
   const init = () => db.run("CREATE TABLE IF NOT EXISTS cardio_sessions(id TEXT PRIMARY KEY,ts INTEGER,mod TEXT,dur REAL,dist REAL,elev REAL,avg_hr REAL,max_hr REAL,watts REAL,cad REAL,rpe REAL,trimp REAL,zones TEXT,splits TEXT,track TEXT,src TEXT)", [], "cardio:init");
 
+  const setPaused = (paused) => {
+    const L = live.val;
+    if (!L.on || L.paused === paused) return;
+    lastHrTs = 0;
+    live.val = { ...L, paused };
+  };
+
   const onHr = (hr, rr = []) => {
     if (hr < 30 || hr > 235) return;
+    const L = live.val;
+    if (!L.on || L.paused) {
+      lastHrTs = 0;
+      live.val = { ...L, hr, rr: rr.length ? rr : L.rr };
+      return;
+    }
     const t = now(), dt = lastHrTs ? Math.min(10, (t - lastHrTs) / 1e3) : 1; lastHrTs = t;
-    const L = live.val, z = hrZone(hr), zSec = [...L.zSec];
-    if (L.on && z > 0) zSec[z - 1] += dt;
+    const z = hrZone(hr), zSec = [...L.zSec];
+    if (z > 0) zSec[z - 1] += dt;
     const hrBuf = [...L.hrBuf.slice(-4), hr];
     const med = hrBuf.length >= 5 ? [...hrBuf].sort((a, b) => a - b)[2] : 0;
     live.val = {
@@ -49,6 +66,42 @@ export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
       zSec
     };
   };
+
+  const onInterval = (d) => {
+    if (!d) return;
+    const L = live.val;
+    const type = String(d.type || d.event || "").toLowerCase();
+    if (type === "pause" || d.paused === true) return setPaused(true);
+    if (type === "resume" || d.paused === false) return setPaused(false);
+    if (!L.on) return;
+
+    const phase = d.label || d.name || d.phase || "";
+    if (type === "stop" || type === "cancel") {
+      live.val = { ...L, interval: "" };
+      return;
+    }
+
+    const isBoundary = type === "split" || type === "phase" || type === "transition" || type === "step" || type === "complete" || !!d.split || !!phase;
+    if (!isBoundary) return;
+
+    const splitSec = Math.max(0, L.sec - L.lastSplitSec);
+    const splitDist = Math.max(0, L.dist - L.lastSplitDist);
+    const nextSplits = [...L.splits];
+    if (splitSec > 0 || type === "split" || type === "complete") {
+      const tag = L.interval || phase || `Int ${nextSplits.length + 1}`;
+      const distPart = splitDist > 0 ? `/${(splitDist / 1e3).toFixed(2)}km` : "";
+      const hrPart = L.hr ? `/${L.hr}bpm` : "";
+      nextSplits.push(`${tag}:${fm(splitSec || L.sec)}${distPart}${hrPart}`);
+    }
+    live.val = {
+      ...L,
+      interval: type === "complete" ? "" : (phase || L.interval),
+      splits: nextSplits,
+      lastSplitSec: L.sec,
+      lastSplitDist: L.dist
+    };
+  };
+
   const commitSave = async (rpe = 5) => {
     const S = pending.val;
     if (!S) return;
@@ -58,19 +111,22 @@ export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
     const cleanMax = S.peakHr || S.maxHr;
     await db.run(
       "INSERT INTO cardio_sessions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      [uid(), now(), S.mod, dur, S.dist, S.gain, S.hrN ? Math.round(S.hrSum / S.hrN) : S.hr, cleanMax, 0, 0, +rpe || 5, tr, JSON.stringify(zMin), "", JSON.stringify(S.pts), S.pts.length ? "gps_live" : (S.hrN ? "ble_live" : "timer_live")],
+      [uid(), S.startedAt || now(), S.mod, dur, S.dist, S.gain, S.hrN ? Math.round(S.hrSum / S.hrN) : S.hr, cleanMax, 0, 0, +rpe || 5, tr, JSON.stringify(zMin), S.splits.join(" | "), JSON.stringify(S.pts), S.pts.length ? "gps_live" : (S.hrN ? "ble_live" : "timer_live")],
       "cardio:log"
     );
     toast(`Saved ${S.mod} · ${dur} min · RPE ${rpe}${tr ? ` (${tr} TRIMP)` : ""}`, "Cardio");
   };
+
   const toggleRec = async () => {
     const L = live.val;
     if (!L.on) {
       if (pending.val) await commitSave(5);
       lastHrTs = 0;
-      live.val = { ...blank(L.mod), on: true, hr: L.hr, rr: L.rr };
+      live.val = { ...blank(L.mod), on: true, startedAt: now(), hr: L.hr, rr: L.rr };
       emit("cardio:live-state", { on: true });
-      timer = setInterval(() => { live.val = { ...live.val, sec: live.val.sec + 1 }; }, 1e3);
+      timer = setInterval(() => {
+        if (!live.val.paused) live.val = { ...live.val, sec: live.val.sec + 1 };
+      }, 1e3);
       return;
     }
     clearInterval(timer); timer = null;
@@ -82,7 +138,9 @@ export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
   const view = () => article({ style: "border:1px solid var(--bd);background:var(--bg);padding:.75rem;border-radius:8px;display:grid;gap:.5rem" },
     header({ style: "display:flex;gap:.4rem;align-items:center;flex-wrap:wrap" },
       select({ value: () => live.val.mod, onchange: e => { live.val = { ...live.val, mod: e.target.value }; } }, ...MODS.map(m => option({ value: m, selected: () => live.val.mod === m }, m))),
-      button({ type: "button", style: "background:var(--ac);color:#fff", onclick: toggleRec }, () => live.val.on ? `Stop (${fm(live.val.sec)})` : "Start Live")),
+      button({ type: "button", style: "background:var(--ac);color:#fff", onclick: toggleRec }, () => live.val.on ? `Stop (${fm(live.val.sec)}${live.val.paused ? " · Paused" : ""})` : "Start Live"),
+      () => live.val.interval ? small(b(`· ${live.val.interval}`)) : ""
+    ),
     p({ style: "margin:0" }, () => {
       const z = hrZone(live.val.hr);
       return `HR: ${live.val.hr || "--"} bpm (${ZLABELS[z] || "Z-"}) | R-R: ${live.val.rr.slice(-3).join(",") || "--"} ms | Dist: ${(live.val.dist / 1e3).toFixed(2)} km | Elev +${live.val.gain}/-${live.val.loss}m | TRIMP: ${trimp(live.val.zSec.map(s => s / 60))}`;
@@ -105,7 +163,20 @@ export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
     on("ble:hr", d => d?.hr && onHr(d.hr, d.rr)),
     on("wearos:hr", d => d?.hr && onHr(d.hr, d.rr)),
     on("cardio:prof", pr => { if (pr) prof = { ...prof, ...pr }; }),
-    on("cardio:gps", g => { const L = live.val; if (L.on && g?.pt) live.val = { ...L, dist: +(L.dist + (g.d || 0)).toFixed(1), gain: +(L.gain + (g.gain || 0)).toFixed(1), loss: +(L.loss + (g.loss || 0)).toFixed(1), pts: [...L.pts, [g.pt[0], g.pt[1], g.pt[2], g.pt[3], L.hr, 0]] }; })
+    on("cardio:pause", d => setPaused(typeof d === "boolean" ? d : !!(d?.paused ?? d?.on))),
+    on("cardio:interval", onInterval),
+    on("cardio:gps", g => {
+      const L = live.val;
+      if (L.on && !L.paused && g?.pt) {
+        live.val = {
+          ...L,
+          dist: +(L.dist + (g.d || 0)).toFixed(1),
+          gain: +(L.gain + (g.gain || 0)).toFixed(1),
+          loss: +(L.loss + (g.loss || 0)).toFixed(1),
+          pts: [...L.pts, [g.pt[0], g.pt[1], g.pt[2], g.pt[3], L.hr, 0]]
+        };
+      }
+    })
   );
   init();
   return {
