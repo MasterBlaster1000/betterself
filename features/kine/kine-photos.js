@@ -1,5 +1,5 @@
 /**
- * @fileoverview Stores PIN-locked, EXIF-stripped WebP photos with split compare. Saves hashes to SQLite kinePhotos and kineCfg. Standalone cartridge revoking object URLs on dispose.
+ * @fileoverview Manages a PIN-protected progress photo gallery with client-side WebP conversion (stripping EXIF/GPS metadata) and a split-screen comparison slider. Saves compressed assets via assets.put, persists SHA-256 PIN hashes and photo records in SQLite kineCfg and kinePhotos, creates object URLs, and listens to db:changed. Functions as a standalone privacy cartridge decoupled from body-metric siblings, revoking all blob URLs and cleaning up listeners via dispose().
  */
 export default (ctx) => {
   const { van, tags, toast, navigate, db, assets, on } = ctx;
