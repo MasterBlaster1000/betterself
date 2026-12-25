@@ -64,8 +64,8 @@ Calculates cumulative Haversine distance, persists planned tracks to SQLite card
 Runs as an independently deletable, zero-import cartridge that cleans up pointer listeners, tile caches, and event subscriptions in dispose().
 
 ### features/cardio/cardio-multi-pbs.js
-Computes non-running personal bests across cycling, rowing, swimming, and HIIT sessions including peak power, longest distance, swim pace, and peak TRIMP.
-Automatically reconciles deleted or edited source sessions on cardio:log changes, supports per-PB exclusion/removal with runner-up promotion, and emits cardio:multi-pb on actual changes.
+Computes non-running performance personal bests across cycling, rowing, and swimming sessions (peak power, longest distance, and best swim pace).
+Automatically reconciles deleted or edited source sessions on cardio:log changes, removes legacy strain/TRIMP PB entries, supports per-PB exclusion with runner-up promotion, and emits cardio:multi-pb on actual changes.
 Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
 
 ### features/cardio/cardio-pbs.js
