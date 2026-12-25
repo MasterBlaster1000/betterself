@@ -255,7 +255,9 @@ Stores audio blobs in assets and cloud flags in sleep_prefs.
 Emits sleep:audio-ready and stops media streams on dispose.
 
 ### features/strength/strength-1rm.js
-./features/strength-1rm.js estimates 1RM values and renders PR sparklines. It reads completed str_log working sets and unit state. It refreshes on db:changed and str:set events.
+One-rep max estimator and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
+It performs fault-tolerant read queries on completed working sets in str_log, respects state.strUnit, and registers a Fitness command palette entry.
+Staying decoupled from logger internals, it refreshes calculations through db:changed and str:set listeners cleaned up in dispose().
 
 ### features/strength/strength-anatomy.js
 Interactive muscle-focus SVG widget that visually highlights primary and secondary muscle zones for active lifts.
@@ -283,7 +285,9 @@ It performs read-only, null-safe queries across str_log, str_meta, and str_ex wh
 Operating as a decoupled sibling tab, it refreshes on db:changed and str:set and applies recommendations solely by emitting str:add events.
 
 ### features/strength/strength-plates.js
-./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. It reads shared unit state and reacts to str:set updates. Adding warm-ups emits str:add with zero database writes.
+Barbell plate stack and warm-up ramp calculator supporting custom bar weights and plate inventories.
+It runs entirely in memory with no SQLite writes, reading state.strUnit and auto-syncing target loads from incoming str:set events.
+Following the air-gapped cartridge architecture, it adds generated warm-up sets to the active workout solely by emitting str:add events.
 
 ### features/strength/strength-programs.js
 ./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add.
