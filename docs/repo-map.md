@@ -1,7 +1,6 @@
 ### features/cardio/adv/cardio-backup.js
-Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups idempotently via file upload.
-Archives generated blobs through assets.put, triggers browser downloads, and executes INSERT OR IGNORE batches emitting table-specific db:changed tags.
-Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
+- **Symbols:**
+  - `exports()`: @fileoverview Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups with schema-safe conflict resolution (Smart Merge, Overwrite, or Fill Missing). Restores cardio_profile first so calibrated HR zones replace fresh-install Tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags. Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
 
 ### features/cardio/adv/cardio-ble.js
 Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
@@ -14,9 +13,8 @@ Synchronizes its route list from SQLite cardio_routes on cardio:route changes an
 Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
 
 ### features/cardio/adv/cardio-import.js
-Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while computing Haversine distance, elevation gain, and duration.
-Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
-Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
+- **Symbols:**
+  - `exports()`: @fileoverview Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP. Persists parsed tracks to SQLite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers. Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/adv/cardio-zones.js
 Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, passive auto-calibration prompts, and collapsed manual overrides) with Talk-Test effort cues.
