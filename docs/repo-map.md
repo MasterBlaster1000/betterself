@@ -19,9 +19,9 @@ Persists parsed tracks to SQLite cardio_routes and logs corresponding running wo
 Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/adv/cardio-zones.js
-Manages athlete heart-rate zone settings (RHR, MaxHR, LTHR), previews calculated BPM zone bands, and controls community PB leaderboard opt-in.
+Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, passive auto-calibration prompts, and collapsed manual overrides) with Talk-Test effort cues.
 Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
-Functions as a standalone, zero-import cartridge that can be removed without disrupting sibling modules.
+Functions as a standalone, zero-import cartridge that cleans up listeners in dispose().
 
 ### features/cardio/cardio-crud.js
 Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
