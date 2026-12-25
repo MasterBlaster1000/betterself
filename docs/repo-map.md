@@ -193,10 +193,14 @@ Writes training_load_events and daily_load_ledger tables.
 Runs air-gapped, clearing bus listeners on dispose.
 
 ### features/recovery/recovery-decay.js
-Computes 36-72h muscle decay and 7-day forecast. Reads SQLite recovery_logs and state.readiness, emitting recovery:log. Runs standalone as a tab and widget.
+Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, and soreness to render a 7-day readiness calendar, decay rationales, and a dashboard Readiness widget.
+Reads session history from the SQLite recovery_logs table, consumes null-safe state.readiness for spike status, emits recovery:log, and refreshes on db:changed and recovery:logged.
+Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener teardown in dispose().
 
 ### features/recovery/recovery-ewma.js
-Charts 28-day EWMA load and flags HRV-aware spikes. Reads SQLite recovery_logs and updates state.readiness. Runs standalone and syncs via database events.
+Calculates 7-day acute and 28-day chronic EWMA training loads, renders a 28-day SVG trend chart, and flags HRV- or fatigue-confirmed load spikes past a 21-day, 150 AU calibration floor.
+Queries recovery_logs from SQLite, reads null-safe state.hrv, writes computed metrics to state.readiness, emits recovery:log, and syncs on db:changed and recovery:logged.
+Runs as an air-gapped, zero-import vertical cartridge designed to survive sibling removal while releasing all event listeners via dispose().
 
 ### features/recovery/recovery-log.js
 Captures post-workout recovery metrics—including modality, duration, CR-10/Borg RPE, fatigue, and notes—via a modal, global action, and command palette entry.
@@ -204,13 +208,19 @@ Persists entries to the SQLite recovery_logs table, listens for recovery:log and
 Operates as an isolated, zero-import vertical cartridge that remains functional if sibling modules are deleted and cleans up all subscriptions via dispose().
 
 ### features/recovery/recovery-protocols.js
-Displays strength and cardio recovery protocol checklists. Queries latest SQLite modality and emits recovery:log. Runs standalone and syncs via log events.
+Displays actionable post-session recovery checklists tailored to strength or cardio modalities, covering active recovery, mobility, foam rolling, sleep/hydration, and thermal therapy.
+Queries the latest logged modality from the SQLite recovery_logs table, updates automatically on db:changed and recovery:logged, and emits recovery:log to trigger session entry.
+Functions as a standalone, zero-import vertical cartridge that degrades gracefully without sibling files and cleans up its event listeners via dispose().
 
 ### features/recovery/recovery-report.js
-Renders session deltas, kcal, and HR zone splits. Reads SQLite recovery_logs and opens post-log sheets. Runs standalone and syncs via log events.
+Renders per-session performance breakdowns featuring prior-session deltas, estimated kilocalories, personal records, and a five-zone heart-rate distribution bar with a recent-session selector.
+Queries recovery_logs from SQLite, reads state.activeView, and opens a post-log summary sheet with navigation whenever recovery:logged fires outside the report tab.
+Functions as a standalone, zero-import vertical cartridge that stays error-free when siblings are absent and unregisters all listeners through dispose().
 
 ### features/recovery/recovery-soreness.js
-Edits 12-muscle soreness, sets, and session metrics. Updates latest SQLite recovery_logs and emits recovery:log. Runs standalone and syncs via database events.
+Provides an interactive 12-muscle soreness and hard-sets tap grid alongside editors for volume, average heart rate, RIR, and personal records on the latest session.
+Reads and updates the most recent row in the SQLite recovery_logs table, emits recovery:log when no session exists, and refreshes on db:changed and recovery:logged.
+Operates as an independently deletable, zero-import vertical cartridge that coordinates strictly through SQLite and events with full listener cleanup in dispose().
 
 ### features/sleep/sleep-audit.js
 Standalone audit log recording sleep entry revision diffs.
