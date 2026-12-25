@@ -1,4 +1,8 @@
-/** @fileoverview Renders session deltas, kcal, and HR zone splits. Reads SQLite recovery_logs and opens post-log sheets. Runs standalone and syncs via log events. */
+/**
+ * @fileoverview Renders per-session performance breakdowns featuring prior-session deltas, estimated kilocalories, personal records, and a five-zone heart-rate distribution bar with a recent-session selector.
+ * Queries `recovery_logs` from SQLite, reads `state.activeView`, and opens a post-log summary sheet with navigation whenever `recovery:logged` fires outside the report tab.
+ * Functions as a standalone, zero-import vertical cartridge that stays error-free when siblings are absent and unregisters all listeners through `dispose()`.
+ */
 export default ({ van, tags: T, ui, db, state, on, navigate }) => {
   const { div, section, select, option, span, small, strong, mark } = T;
   const ZC = ['#94a3b8', '#38bdf8', '#22c55e', '#f59e0b', '#ef4444'];
