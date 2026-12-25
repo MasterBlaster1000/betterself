@@ -23,6 +23,11 @@ Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, passive
 Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
 Functions as a standalone, zero-import cartridge that cleans up listeners in dispose().
 
+### features/cardio/cardio-activity.js
+Consolidates workout history, telemetry inspection, and session CRUD into a unified searchable, modality- and date-filtered activity log paired with a recent-activity dashboard widget.
+Queries and mutates up to 200 rows in SQLite cardio_sessions with Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
+Operates as an air-gapped, zero-import cartridge that flushes pending deletions, closes active sheets, and unsubscribes all runtime listeners in dispose().
+
 ### features/cardio/cardio-crud.js
 Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
 Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
