@@ -1,7 +1,7 @@
 /**
- * @fileoverview Standalone dream archive with chunk sheets and audio playback.
- * Reads sleep_dreams and chunks while revoking blob URLs on dispose.
- * Updates transcripts via sleep:transcript and reloads on db:changed.
+ * @fileoverview Standalone dream archive browser that lists saved dream entries and opens detail sheets with collapsible text chunks, transcripts, and audio playback.
+ * Reads `sleep_dreams` and `sleep_dream_chunks` from SQLite, resolves stored audio via `assets.get`, and revokes all generated object URLs on `dispose()`.
+ * Applies incoming transcripts via `sleep:transcript`, reloads on external `db:changed` events, and detaches all listeners on `dispose()`.
  */
 export default (ctx) => {
   const { van, tags: T, db, ui, assets, on, navigate } = ctx, id = 'sleep-dream-archive';
