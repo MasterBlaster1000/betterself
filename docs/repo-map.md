@@ -385,6 +385,11 @@ history.replaceState to dispatch bounce:* or share:join events, and
 registers hashchange, online, event-bus, and 15-second interval listeners
 cleaned up by dispose().
 
+### mobile/companion.js
+Initializes a zero-cloud peer-to-peer companion that bridges an encrypted local SQLite database (FastSQL) and native Capacitor plugins over a password-protected Trystero room.
+Exposes an allowlisted RPC handler enabling remote peers to execute database queries, mutations, batches, and restores alongside native device haptics, geolocation, local notifications, and barcode scanning.
+Tracks database revisions in localStorage, broadcasts change events, and schedules debounced 30-second native snapshot exports (snap.sqlite) over P2P while returning a teardown callback to clear timers, leave the room, and close the database.
+
 ### web/boot.js
 Is the microkernel entry point that parses the declarative JSON manifest from #app and composes the core, mesh, UI, and plugin subsystems.
 It constructs the frozen ctx dependency container shared across all cartridges and awaits sequential discovery and initialization of configured module directories.

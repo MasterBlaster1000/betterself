@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 85 of 85 modules</div>
+    <div class="stats" id="stats">Showing 86 of 86 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-backup.js  exports all local cardio sqlite tables to a json archive or sessions to csv, and restores backups with schema-safe conflict resolution (smart merge, overwrite, or fill missing).
@@ -1136,6 +1136,20 @@ cleaned up by dispose().</p>
         
       </article>
 
+      <article class="card" data-search="mobile/companion.js  initializes a zero-cloud peer-to-peer companion that bridges an encrypted local sqlite database (fastsql) and native capacitor plugins over a password-protected trystero room.
+exposes an allowlisted rpc handler enabling remote peers to execute database queries, mutations, batches, and restores alongside native device haptics, geolocation, local notifications, and barcode scanning.
+tracks database revisions in localstorage, broadcasts change events, and schedules debounced 30-second native snapshot exports (snap.sqlite) over p2p while returning a teardown callback to clear timers, leave the room, and close the database.  ">
+        <div class="card-header">
+          <span class="file-path">mobile/companion.js</span>
+          
+        </div>
+        <p class="desc">Initializes a zero-cloud peer-to-peer companion that bridges an encrypted local SQLite database (FastSQL) and native Capacitor plugins over a password-protected Trystero room.
+Exposes an allowlisted RPC handler enabling remote peers to execute database queries, mutations, batches, and restores alongside native device haptics, geolocation, local notifications, and barcode scanning.
+Tracks database revisions in localStorage, broadcasts change events, and schedules debounced 30-second native snapshot exports (snap.sqlite) over P2P while returning a teardown callback to clear timers, leave the room, and close the database.</p>
+        
+        
+      </article>
+
       <article class="card" data-search="web/boot.js  is the microkernel entry point that parses the declarative json manifest from #app and composes the core, mesh, ui, and plugin subsystems.
 it constructs the frozen ctx dependency container shared across all cartridges and awaits sequential discovery and initialization of configured module directories.
 as boot-time side effects, it updates document.title, initiates the p2p mesh connection via createmesh, registers runtime hot-plug hooks on window, and mounts the active shell cartridge to document.body.  ">
@@ -1593,6 +1607,11 @@ decodes and strips rpc_res and deflate-compressed join hash fragments via
 history.replaceState to dispatch bounce:* or share:join events, and
 registers hashchange, online, event-bus, and 15-second interval listeners
 cleaned up by dispose().
+
+### mobile/companion.js
+Initializes a zero-cloud peer-to-peer companion that bridges an encrypted local SQLite database (FastSQL) and native Capacitor plugins over a password-protected Trystero room.
+Exposes an allowlisted RPC handler enabling remote peers to execute database queries, mutations, batches, and restores alongside native device haptics, geolocation, local notifications, and barcode scanning.
+Tracks database revisions in localStorage, broadcasts change events, and schedules debounced 30-second native snapshot exports (snap.sqlite) over P2P while returning a teardown callback to clear timers, leave the room, and close the database.
 
 ### web/boot.js
 Is the microkernel entry point that parses the declarative JSON manifest from #app and composes the core, mesh, UI, and plugin subsystems.
