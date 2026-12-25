@@ -1,12 +1,22 @@
-### features/cardio/cardio-backup.js
+### features/cardio/adv/cardio-backup.js
 Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups idempotently via file upload.
 Archives generated blobs through assets.put, triggers browser downloads, and executes INSERT OR IGNORE batches emitting table-specific db:changed tags.
 Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
 
-### features/cardio/cardio-ble.js
+### features/cardio/adv/cardio-ble.js
 Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
 Broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as iOS Safari/WebKit.
 Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, and disconnects on dispose().
+
+### features/cardio/adv/cardio-export.js
+Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
+Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
+Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
+
+### features/cardio/adv/cardio-import.js
+Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while computing Haversine distance, elevation gain, and duration.
+Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
+Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/cardio-board.js
 Renders a community personal best feed and publishes local GPS-verified records to the community:pb mesh scope when sharing is opted in.
@@ -23,11 +33,6 @@ Delivers a searchable, modality- and date-filtered session browser with a sheet 
 Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
 Operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().
 
-### features/cardio/cardio-export.js
-Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
-Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
-Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
-
 ### features/cardio/cardio-gps.js
 Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
 Streams point deltas through cardio:gps, sends full tracks via cardio:track, and resets or stops automatically in response to cardio:live-state events.
@@ -37,11 +42,6 @@ Functions as an air-gapped, zero-import cartridge that clears active geolocation
 Renders the 15 most recent workouts from SQLite cardio_sessions in a tabular log view paired with a recent-activity dashboard widget.
 Refreshes automatically on cardio:log db:changed events and emits cardio:track when a user selects a recorded GPS track to map.
 Runs as a zero-import, air-gapped cartridge with defensive query fallbacks and full listener cleanup in dispose().
-
-### features/cardio/cardio-import.js
-Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while computing Haversine distance, elevation gain, and duration.
-Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
-Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/cardio-intervals.js
 Lets athletes build, save, and execute structured work/rest interval templates with live heart-rate zone coaching cues.
