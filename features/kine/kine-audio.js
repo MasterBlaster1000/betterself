@@ -1,5 +1,5 @@
 /**
- * @fileoverview Plays local soundtracks and embeds public YouTube playlists. Ducks Web Audio gain on kine:duck and manages blob URLs. Standalone cartridge closing audio context on dispose.
+ * @fileoverview Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
  */
 export default (ctx) => {
   const { van, tags, navigate, native, on } = ctx;
