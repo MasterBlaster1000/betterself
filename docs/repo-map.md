@@ -283,7 +283,9 @@ Operating as a decoupled sibling tab, it refreshes on db:changed and str:set and
 ./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add.
 
 ### features/strength/strength-rest.js
-./features/strength-rest.js runs a rest timer widget and quick-log action. It drives worker countdowns, audio cues, haptics, and native updates. It updates str_log and emits str:set.
+Live rest timer widget and quick-log action that tracks the next pending set and automates inter-set countdowns.
+Its side effects include Web Worker and fallback timers, Web Audio chimes, speech synthesis cues, haptics, native live-activity updates, and marking sets done in str_log.
+It coordinates with siblings via str:set, db:changed, and native:action events and releases all timers, workers, audio, and listeners inside dispose().
 
 ### features/strength/strength-rpe.js
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
