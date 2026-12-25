@@ -18,6 +18,11 @@ Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while compu
 Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
 Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
+### features/cardio/adv/cardio-zones.js
+Manages athlete heart-rate zone settings (RHR, MaxHR, LTHR), previews calculated BPM zone bands, and controls community PB leaderboard opt-in.
+Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
+Functions as a standalone, zero-import cartridge that can be removed without disrupting sibling modules.
+
 ### features/cardio/cardio-crud.js
 Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
 Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
@@ -102,11 +107,6 @@ Operates as an air-gapped, zero-import cartridge that cleans up all event subscr
 Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
 Upserts priority-resolved daily steps into cardio_steps and inserts synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
-
-### features/cardio/cardio-zones.js
-Manages athlete heart-rate zone settings (RHR, MaxHR, LTHR), previews calculated BPM zone bands, and controls community PB leaderboard opt-in.
-Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
-Functions as a standalone, zero-import cartridge that can be removed without disrupting sibling modules.
 
 ### features/hrv/hrv-ble.js
 Captures BLE RR beats via native or Web Bluetooth.
