@@ -84,8 +84,8 @@ Batch-upserts improved times into SQLite cardio_pbs on cardio:log updates and em
 Operates as an air-gapped, zero-import cartridge that cleans up its db:changed subscription on dispose().
 
 ### features/cardio/cardio-profile-db.js
-Persists athlete heart-rate zone thresholds (RHR, MaxHR, LTHR) and community PB opt-in settings in the SQLite cardio_profile table.
-Hydrates null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and mirrors incoming profile changes back to storage.
+Persists athlete heart-rate zone thresholds, calibration provenance, and passive auto-calibration suggestions in SQLite cardio_profile.
+Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection on workout logs.
 Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
 
 ### features/cardio/cardio-readiness.js
