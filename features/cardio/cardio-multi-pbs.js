@@ -1,6 +1,6 @@
 /**
- * @fileoverview Computes non-running personal bests across cycling, rowing, swimming, and HIIT sessions including peak power, longest distance, swim pace, and peak TRIMP.
- * Automatically reconciles deleted or edited source sessions on cardio:log changes, supports per-PB exclusion/removal with runner-up promotion, and emits cardio:multi-pb on actual changes.
+ * @fileoverview Computes non-running performance personal bests across cycling, rowing, and swimming sessions (peak power, longest distance, and best swim pace).
+ * Automatically reconciles deleted or edited source sessions on cardio:log changes, removes legacy strain/TRIMP PB entries, supports per-PB exclusion with runner-up promotion, and emits cardio:multi-pb on actual changes.
  * Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
  */
 export default ({ van, tags, toast, db, emit, on }) => {
@@ -14,8 +14,7 @@ export default ({ van, tags, toast, db, emit, on }) => {
     ["rowing", "Peak Power", "W", "max", s => s.watts],
     ["rowing", "Longest Row", "km", "max", s => +(s.dist / 1e3).toFixed(2)],
     ["swimming", "Longest Swim", "m", "max", s => Math.round(s.dist)],
-    ["swimming", "Best Pace", "min/100m", "min", s => s.dist >= 100 && s.dur > 0 ? +(s.dur / (s.dist / 100)).toFixed(2) : 0],
-    ["HIIT", "Peak TRIMP", "TRIMP", "max", s => s.trimp]
+    ["swimming", "Best Pace", "min/100m", "min", s => s.dist >= 100 && s.dur > 0 ? +(s.dur / (s.dist / 100)).toFixed(2) : 0]
   ];
   const RULE_IDS = new Set(RULES.map(([mod, metric]) => `${mod}:${metric}`));
 
@@ -34,7 +33,7 @@ export default ({ van, tags, toast, db, emit, on }) => {
   const scan = async (emitChanged = true) => {
     let rows = [];
     try {
-      rows = (await db.query("SELECT id,mod,dur,dist,watts,trimp FROM cardio_sessions WHERE mod IN ('cycling','rowing','swimming','HIIT') ORDER BY ts DESC")) || [];
+      rows = (await db.query("SELECT id,mod,dur,dist,watts FROM cardio_sessions WHERE mod IN ('cycling','rowing','swimming') ORDER BY ts DESC")) || [];
     } catch {
       return load();
     }
@@ -131,7 +130,7 @@ export default ({ van, tags, toast, db, emit, on }) => {
             td(`${x.val} ${x.unit}`),
             td(new Date(x.ts).toISOString().slice(0, 10)),
             td(button({ type: "button", style: "color:#dc2626;border:1px solid var(--bd);background:transparent;font-size:.8rem;padding:.15rem .4rem", onclick: () => { confirmDel.val = x; } }, "Remove"))))))
-      : small("Log cycling, rowing, swimming, or HIIT sessions to compute PBs."));
+      : small("Log cycling, rowing, or swimming sessions to compute performance PBs."));
 
   unsubs.push(on("db:changed", d => {
     if (d?.tag === "cardio:log") scan(true);
