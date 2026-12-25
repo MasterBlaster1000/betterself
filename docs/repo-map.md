@@ -199,7 +199,9 @@ Computes 36-72h muscle decay and 7-day forecast. Reads SQLite recovery_logs and 
 Charts 28-day EWMA load and flags HRV-aware spikes. Reads SQLite recovery_logs and updates state.readiness. Runs standalone and syncs via database events.
 
 ### features/recovery/recovery-log.js
-Logs workout RPE, fatigue, and notes via modal. Writes SQLite recovery_logs and emits recovery:logged. Runs standalone to handle completion events.
+Captures post-workout recovery metrics—including modality, duration, CR-10/Borg RPE, fatigue, and notes—via a modal, global action, and command palette entry.
+Persists entries to the SQLite recovery_logs table, listens for recovery:log and workout completion events, emits recovery:logged, and triggers load summary toasts.
+Operates as an isolated, zero-import vertical cartridge that remains functional if sibling modules are deleted and cleans up all subscriptions via dispose().
 
 ### features/recovery/recovery-protocols.js
 Displays strength and cardio recovery protocol checklists. Queries latest SQLite modality and emits recovery:log. Runs standalone and syncs via log events.
