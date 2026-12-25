@@ -223,54 +223,54 @@ Reads and updates the most recent row in the SQLite recovery_logs table, emits r
 Operates as an independently deletable, zero-import vertical cartridge that coordinates strictly through SQLite and events with full listener cleanup in dispose().
 
 ### features/sleep/sleep-audit.js
-Standalone audit log recording sleep entry revision diffs.
-Owns SQLite sleep_log_audit and opens detail sheets on demand.
-Syncs via sleep:saved, sleep:audit, and db:changed listeners.
+Standalone revision history and audit trail cartridge that captures field-level diffs whenever sleep logs are created or updated.
+Owns the SQLite sleep_log_audit table, renders a chronological revision feed, and opens per-entry audit sheets on demand via ui.openSheet.
+Operates independently through sleep:saved, sleep:audit, and db:changed listeners, releasing all subscriptions on dispose().
 
 ### features/sleep/sleep-cycles.js
-Standalone 90-minute bedtime and wake-cycle calculator.
-Persists user sleep duration targets in SQLite sleep_prefs.
-Stays synchronized with sibling cartridges via db:changed listeners.
+Standalone 90-minute bedtime and wake-cycle calculator that computes 4-, 5-, and 6-cycle schedules adjusted for sleep onset latency.
+Reads and persists the user's sleep duration target in the SQLite sleep_prefs table with zero cross-module imports.
+Listens for external db:changed events to keep target settings synchronized across air-gapped siblings and unsubscribes on dispose().
 
 ### features/sleep/sleep-dream-archive.js
-Standalone dream archive with chunk sheets and audio playback.
-Reads sleep_dreams and chunks while revoking blob URLs on dispose.
-Updates transcripts via sleep:transcript and reloads on db:changed.
+Standalone dream archive browser that lists saved dream entries and opens detail sheets with collapsible text chunks, transcripts, and audio playback.
+Reads sleep_dreams and sleep_dream_chunks from SQLite, resolves stored audio via assets.get, and revokes all generated object URLs on dispose().
+Applies incoming transcripts via sleep:transcript, reloads on external db:changed events, and detaches all listeners on dispose().
 
 ### features/sleep/sleep-dream-write.js
-Standalone virtualized dream editor supporting 2k-char chunks.
-Owns sleep_dreams and sleep_dream_chunks in SQLite.
-Attaches voice notes via sleep:audio-ready and emits sleep:transcribe.
+Standalone virtualized dream journal editor that paginates long entries into 2,000-character chunks up to a 50,000-character limit.
+Owns the SQLite sleep_dreams and sleep_dream_chunks tables while safely querying sleep_logs and sleep_prefs for log linkage and cloud transcription settings.
+Attaches recorded voice memos via sleep:audio-ready, optionally emits sleep:transcribe on save, and removes its listener on dispose().
 
 ### features/sleep/sleep-entry.js
-Standalone logger and editor for sleep sessions with auto-nap tagging.
-Owns sleep_logs in SQLite and calculates net duration.
-Listens to sleep:edit and emits sleep:saved.
+Standalone sleep logger and editor cartridge that calculates net sleep duration from bedtime, wake time, onset latency, and awakenings, automatically tagging entries under 240 minutes as naps.
+Persists and updates records directly in the SQLite sleep_logs table while remaining completely air-gapped from sibling cartridges.
+Listens for sleep:edit events to populate the form, emits sleep:saved payloads for downstream modules, and unregisters its listener on dispose().
 
 ### features/sleep/sleep-factors.js
-Standalone tracker for pre-sleep factors and quality correlations.
-Owns SQLite sleep_factors and safely reads sleep_logs for averages.
-Reloads automatically on external db:changed events.
+Standalone pre-sleep factor tracker that logs preset or custom lifestyle triggers with timing offsets and intensity levels alongside correlated sleep quality averages.
+Owns the SQLite sleep_factors table and performs fault-tolerant read queries against sleep_logs without importing sibling code.
+Stays synchronized with external writes via db:changed listeners and cleans up its subscription on dispose().
 
 ### features/sleep/sleep-history.js
-Standalone viewer for recent sleep logs and wearable metrics.
-Updates sleep_logs and reads state.wearableSleep safely.
-Syncs via wearable:sync and db:changed, emitting edit and audit events.
+Standalone sleep history browser that displays recent sleep entries alongside optional wearable duration and efficiency metrics.
+Reads and updates the SQLite sleep_logs table for nap toggling and wearable syncs while null-safely overlaying live data from state.wearableSleep.
+Coordinates with siblings via db:changed and wearable:sync listeners, emits sleep:saved, sleep:edit, and sleep:audit, and cleans up all subscriptions on dispose().
 
 ### features/sleep/sleep-hygiene.js
-Standalone bedroom checklist and educational CBT-I hygiene guide.
-Persists checklist toggles in SQLite sleep_prefs.
-Stays synchronized across air-gapped siblings via db:changed listeners.
+Standalone sleep hygiene module offering an interactive bedroom environment checklist alongside collapsible, educational CBT-I-inspired guides.
+Persists checklist toggles directly in the SQLite sleep_prefs table without coupling to or importing from sibling cartridges.
+Listens to db:changed notifications to reflect external preference updates and removes its event subscription on dispose().
 
 ### features/sleep/sleep-scs.js
-Standalone Sleep Consistency Score calculator and dashboard widget.
-Reads sleep_logs and sleep_prefs safely to compute circular variability.
-Listens to db:changed and sleep:saved, triggering jetlag toasts.
+Standalone Sleep Consistency Score (0–100) calculator and dashboard readiness widget combining circular bedtime/midpoint variability with duration and quality metrics.
+Queries SQLite sleep_logs and sleep_prefs inside guarded blocks so it degrades gracefully if sibling tables are missing.
+Subscribes to db:changed and sleep:saved to refresh scores and fire Social Jetlag (&gt;45m) toast nudges, detaching all listeners on dispose().
 
 ### features/sleep/sleep-voice.js
-Standalone dream voice recorder with local speech transcription.
-Stores audio blobs in assets and cloud flags in sleep_prefs.
-Emits sleep:audio-ready and stops media streams on dispose.
+Standalone dream voice-note recorder capturing compressed audio at ≤64 kbps with optional local Web Speech API transcription and a cloud opt-in toggle.
+Stores audio blobs via assets.put, persists the cloud preference in SQLite sleep_prefs, and emits sleep:audio-ready for sibling dream editors.
+Syncs preferences via db:changed and stops active media tracks, recorders, speech recognition, and listeners on dispose().
 
 ### features/strength/strength-1rm.js
 One-rep max estimator and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
