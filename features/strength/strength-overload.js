@@ -1,4 +1,8 @@
-/** @fileoverview ./features/strength-overload.js calculates progressive overload and deload targets. It reads strength SQLite tables and shared state safely. Applying targets emits str:add to sibling cartridges. */
+/**
+ * @fileoverview Progressive overload and deload advisor that computes next-session load and rep recommendations by experience level and movement pattern.
+ * It performs read-only, null-safe queries across str_log, str_meta, and str_ex while toggling state.strDeload without owning any database table.
+ * Operating as a decoupled sibling tab, it refreshes on db:changed and str:set and applies recommendations solely by emitting str:add events.
+ */
 export default ({ van, tags, db, state, emit, on }) => {
   const { div, section, button, small, strong } = tags;
   const S = van.state, R = (v, n) => n > 0 ? Math.max(0, Math.round(v / n) * n) : v;
