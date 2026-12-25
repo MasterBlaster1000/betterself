@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups idempotently via file upload.
+ * Archives generated blobs through assets.put, triggers browser downloads, and executes INSERT OR IGNORE batches emitting table-specific db:changed tags.
+ * Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
+ */
 export default ({ van, tags, toast, db, assets }) => {
   const { article, div, button, input, b, small } = tags;
   const TABLES = [
