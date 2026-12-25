@@ -18,11 +18,6 @@ Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while compu
 Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
 Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
-### features/cardio/cardio-board.js
-Renders a community personal best feed and publishes local GPS-verified records to the community:pb mesh scope when sharing is opted in.
-Coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioProf/state.phoneId without SQLite access.
-Runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().
-
 ### features/cardio/cardio-crud.js
 Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
 Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.

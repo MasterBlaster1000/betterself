@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 73 of 73 modules</div>
+    <div class="stats" id="stats">Showing 72 of 72 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-backup.js  exports all local cardio sqlite tables to a json archive or sessions to csv, and restores backups idempotently via file upload.
@@ -94,20 +94,6 @@ operates as a self-contained, zero-import cartridge with no runtime dependencies
         <p class="desc">Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while computing Haversine distance, elevation gain, and duration.
 Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
 Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="features/cardio/cardio-board.js  renders a community personal best feed and publishes local gps-verified records to the community:pb mesh scope when sharing is opted in.
-coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioprof/state.phoneid without sqlite access.
-runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/cardio/cardio-board.js</span>
-          
-        </div>
-        <p class="desc">Renders a community personal best feed and publishes local GPS-verified records to the community:pb mesh scope when sharing is opted in.
-Coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioProf/state.phoneId without SQLite access.
-Runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().</p>
         
         
       </article>
@@ -968,11 +954,6 @@ Functions as a standalone, zero-import cartridge with safe empty-table fallbacks
 Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while computing Haversine distance, elevation gain, and duration.
 Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
 Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
-
-### features/cardio/cardio-board.js
-Renders a community personal best feed and publishes local GPS-verified records to the community:pb mesh scope when sharing is opted in.
-Coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioProf/state.phoneId without SQLite access.
-Runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().
 
 ### features/cardio/cardio-crud.js
 Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
