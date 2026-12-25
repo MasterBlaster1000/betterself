@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Persists athlete heart-rate zone thresholds (RHR, MaxHR, LTHR) and community PB opt-in settings in the SQLite cardio_profile table.
+ * Hydrates null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and mirrors incoming profile changes back to storage.
+ * Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
+ */
 export default ({ van, tags, toast, db, state, emit, on }) => {
   const { article, div, label, input, button, b, small } = tags, unsubs = [];
   const DEF = { rhr: 58, mhr: 190, lthr: 0, pbOptIn: false };
