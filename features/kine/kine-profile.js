@@ -1,5 +1,5 @@
 /**
- * @fileoverview Manages workout program, format, equipment, and injury limits. Saves changes to SQLite kineCfg and reloads on db:changed. Standalone cartridge with listener cleanup.
+ * @fileoverview Manages core workout configuration including program split, session format, coaching tone, duration, body weight, tempo BPM, equipment, and injury limitations. Writes updates directly to the SQLite kineCfg table (id='main') and stays synchronized with sibling modules by listening to db:changed. Designed as an independently deletable settings cartridge that cleans up its event subscriptions in dispose().
  */
 export default (ctx) => {
   const { van, tags, navigate, db, on } = ctx;
