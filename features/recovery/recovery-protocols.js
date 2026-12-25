@@ -1,4 +1,8 @@
-/** @fileoverview Displays strength and cardio recovery protocol checklists. Queries latest SQLite modality and emits recovery:log. Runs standalone and syncs via log events. */
+/**
+ * @fileoverview Displays actionable post-session recovery checklists tailored to strength or cardio modalities, covering active recovery, mobility, foam rolling, sleep/hydration, and thermal therapy.
+ * Queries the latest logged modality from the SQLite `recovery_logs` table, updates automatically on `db:changed` and `recovery:logged`, and emits `recovery:log` to trigger session entry.
+ * Functions as a standalone, zero-import vertical cartridge that degrades gracefully without sibling files and cleans up its event listeners via `dispose()`.
+ */
 export default ({ van, tags: T, db, emit, on }) => {
   const { div, section, button, strong, ul, li } = T;
   const DDL = 'CREATE TABLE IF NOT EXISTS recovery_logs(id TEXT PRIMARY KEY,day,ts,mod,dur,rpe,fat,sor,sets,meta,notes)';
