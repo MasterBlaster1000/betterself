@@ -1,3 +1,8 @@
+### features/cardio/cardio-backup.js
+Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups idempotently via file upload.
+Archives generated blobs through assets.put, triggers browser downloads, and executes INSERT OR IGNORE batches emitting table-specific db:changed tags.
+Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
+
 ### features/cardio/cardio-ble.js
 Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
 Broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as iOS Safari/WebKit.
@@ -38,6 +43,11 @@ Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while compu
 Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
 Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
+### features/cardio/cardio-intervals.js
+Lets athletes build, save, and execute structured work/rest interval templates with live heart-rate zone coaching cues.
+Persists plans in SQLite cardio_intervals, consumes ble:hr and wearos:hr, emits cardio:interval ticks, and triggers Web Audio tones and native haptics.
+Runs as an air-gapped, zero-import cartridge that stops timers, closes its AudioContext, and removes listeners in dispose().
+
 ### features/cardio/cardio-laps.js
 Adds pause/resume controls, manual lap splitting, and interrupted-session crash recovery alongside live cardio workouts.
 Checkpoints progress to SQLite cardio_checkpoints, reacts to cardio:live-state and cardio:gps, emits cardio:pause and cardio:lap, and attaches splits to cardio_sessions.
@@ -58,6 +68,11 @@ Provides a structured manual workout entry form for pace, watts, cadence, splits
 Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, derives TRIMP, and inserts records into SQLite cardio_sessions with tag cardio:log.
 Operates as an isolated, zero-import cartridge that unsubscribes all listeners on dispose().
 
+### features/cardio/cardio-multi-pbs.js
+Computes non-running personal bests across cycling, rowing, swimming, and HIIT sessions including peak power, longest distance, swim pace, and peak TRIMP.
+Scans SQLite cardio_sessions on cardio:log changes, batch-upserts records into cardio_multi_pbs, and emits cardio:multi-pb notifications.
+Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
+
 ### features/cardio/cardio-pbs.js
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
 Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
@@ -67,6 +82,11 @@ Functions as a standalone, zero-import cartridge with safe empty-table fallbacks
 Persists athlete heart-rate zone thresholds (RHR, MaxHR, LTHR) and community PB opt-in settings in the SQLite cardio_profile table.
 Hydrates null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and mirrors incoming profile changes back to storage.
 Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
+
+### features/cardio/cardio-readiness.js
+Computes live RMSSD HRV from R-R intervals, 7d/28d ACWR fatigue ratios, and weekly volume goal progress in a main view and summary widget.
+Consumes ble:hr, wearos:hr, and db:changed events, persists daily records to SQLite cardio_readiness, and broadcasts snapshots via cardio:readiness.
+Functions as a standalone, zero-import cartridge that cleanly detaches all event subscriptions in dispose().
 
 ### features/cardio/cardio-routes.js
 Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation.
