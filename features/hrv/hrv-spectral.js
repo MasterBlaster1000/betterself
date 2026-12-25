@@ -1,7 +1,7 @@
 /**
- * @fileoverview Computes 5-min LF, HF, and PSD graphs via 4Hz DFT.
- * Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
- * Standalone SVG cartridge removing listeners on dispose.
+ * @fileoverview Computes 5-minute frequency-domain HRV metrics (LF, HF, and LF/HF ratio) via 4Hz linear resampling and discrete Fourier transform, rendering the power spectral density curve as an SVG.
+ * Queries qualifying `hrv_logs` captures meeting the 300-second duration and 95% SQI thresholds on `db:changed` while tracking the active baseline via `hrv:pair`.
+ * Runs as an independently deletable, zero-import analytics cartridge that provisions `hrv_logs` and removes all event subscriptions in `dispose()`.
  */
 export default ({ van, tags: t, db, on }) => {
   const $ = van.state, S = van.tags('http://www.w3.org/2000/svg'), rows = $([]), pair = $('hrv_rmssd_ms|ble'), unsubs = [];
