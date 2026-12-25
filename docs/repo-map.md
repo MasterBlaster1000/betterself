@@ -267,10 +267,14 @@ Emits sleep:audio-ready and stops media streams on dispose.
 ./features/strength-custom-ex.js creates custom exercises and toggles per-exercise units. It writes rows to SQLite str_ex and optionally publishes via mesh. It stays synced through db:changed listeners.
 
 ### features/strength/strength-log.js
-./features/strength-log.js logs sets in SQLite str_log. It toggles units, sessions, and endurance clamping via state. It emits str:set and listens to str:add and session events.
+Core workout set logger that manages active sessions, unit toggles, and set completion with automatic ENDURANCE_SET clamping above 12 reps.
+It owns and initializes the str_log SQLite table, mutating shared state.strUnit and state.strWid while persisting set updates as its primary side effects.
+As an air-gapped sibling cartridge, it coordinates via str:set emissions and db:changed, str:add, and str:session listeners that are cleaned up in dispose().
 
 ### features/strength/strength-overload.js
-./features/strength-overload.js calculates progressive overload and deload targets. It reads strength SQLite tables and shared state safely. Applying targets emits str:add to sibling cartridges.
+Progressive overload and deload advisor that computes next-session load and rep recommendations by experience level and movement pattern.
+It performs read-only, null-safe queries across str_log, str_meta, and str_ex while toggling state.strDeload without owning any database table.
+Operating as a decoupled sibling tab, it refreshes on db:changed and str:set and applies recommendations solely by emitting str:add events.
 
 ### features/strength/strength-plates.js
 ./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. It reads shared unit state and reacts to str:set updates. Adding warm-ups emits str:add with zero database writes.
@@ -282,4 +286,6 @@ Emits sleep:audio-ready and stops media streams on dispose.
 ./features/strength-rest.js runs a rest timer widget and quick-log action. It drives worker countdowns, audio cues, haptics, and native updates. It updates str_log and emits str:set.
 
 ### features/strength/strength-rpe.js
-./features/strength-rpe.js stores RPE, tempo, and notes in SQLite str_meta. It reorders exercises by updating str_log rows. It syncs via shared state and db:changed events.
+Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
+It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
+Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
