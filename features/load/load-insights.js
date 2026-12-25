@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Renders the Load Insights tab and dashboard widget displaying gated progress meters and AR(1)/FDR statistical cards.
+ * On startup, it hydrates from null-safe state.loadInsights and emits analytics:sync to request fresh analytical results.
+ * It functions as an air-gapped presentation cartridge that subscribes to analytics:load_insights and removes its listener on dispose.
+ */
 export default ({ van, tags, state, emit, on }) => {
   const { article, section, header, small, strong, meter, div } = tags;
   const N = 28, insights = van.state(state.loadInsights?.val || []);
