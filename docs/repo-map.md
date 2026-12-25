@@ -13,6 +13,11 @@ Provides a tabbed management view for editing cardio sessions and deleting recor
 Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
 Operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().
 
+### features/cardio/cardio-detail.js
+Delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, HR zones, and splits.
+Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
+Operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().
+
 ### features/cardio/cardio-export.js
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
 Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.

@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 67 of 67 modules</div>
+    <div class="stats" id="stats">Showing 68 of 68 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/cardio-ble.js  connects web bluetooth or native capacitor ble heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live bpm and r-r interval frames.
@@ -80,6 +80,20 @@ operates as an air-gapped, zero-import cartridge that unsubscribes its db:change
         <p class="desc">Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
 Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
 Operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/cardio/cardio-detail.js  delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, hr zones, and splits.
+queries up to 200 rows from sqlite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored gps paths to map views.
+operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-detail.js</span>
+          
+        </div>
+        <p class="desc">Delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, HR zones, and splits.
+Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
+Operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().</p>
         
         
       </article>
@@ -879,6 +893,11 @@ Runs as an independently deletable, zero-import cartridge that removes all event
 Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
 Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
 Operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().
+
+### features/cardio/cardio-detail.js
+Delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, HR zones, and splits.
+Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
+Operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().
 
 ### features/cardio/cardio-export.js
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
