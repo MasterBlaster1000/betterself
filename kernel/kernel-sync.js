@@ -1,3 +1,15 @@
+/**
+ * @fileoverview Implements the `kernel-sync` cartridge to manage offline
+ * IndexedDB outbox flushing and URL hash payload ingestion for the application
+ * kernel. It periodically and on-demand drains queued SQL write batches from
+ * the `outbox` object store into `db.batch()` when a `phoneId` session is
+ * active, keeping `state.outboxCount` synchronized, emitting `db:changed`
+ * events, and surfacing status notifications via toast. As side effects, it
+ * decodes and strips `rpc_res` and deflate-compressed `join` hash fragments via
+ * `history.replaceState` to dispatch `bounce:*` or `share:join` events, and
+ * registers `hashchange`, `online`, event-bus, and 15-second interval listeners
+ * cleaned up by `dispose()`.
+ */
 export default ({ db, state: s, emit, on, toast }) => {
   const idb = (fn, rw) => new Promise((res, rej) => {
     const q = indexedDB.open(`${s.appId?.val || "zero-cloud-pocket"}-k`, 1);
