@@ -79,8 +79,8 @@ Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts 
 Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
 
 ### features/cardio/cardio-readiness.js
-Replaces ACWR with an evidence-based 3-signal readiness engine combining passive overnight lnRMSSD/RHR trends, week-over-week volume progression with a 110% 30-day single-session spike check, and a 1-tap subjective check-in.
-Persists daily check-ins, weekly goals, and optional manual BLE HRV spot checks in SQLite cardio_readiness, consumes cardio:load monotony flags, and broadcasts plain-language readiness snapshots via cardio:readiness.
+Evidence-based 3-signal readiness engine combining passive overnight lnRMSSD/RHR trends, week-over-week volume progression with a 110% 30-day single-session spike check, and a 1-tap subjective + life-context check-in (illness, injury, travel, taper, and race-day mute).
+Persists daily check-ins and weekly goals in SQLite cardio_readiness, consumes cardio:load monotony flags, and broadcasts non-alarmist readiness snapshots via cardio:readiness.
 Operates as an air-gapped, zero-import cartridge with a glanceable 3-line dashboard widget and full listener cleanup in dispose().
 
 ### features/cardio/cardio-routes.js
