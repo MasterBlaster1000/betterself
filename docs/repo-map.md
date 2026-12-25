@@ -104,9 +104,9 @@ Persists raw beat arrays with posture and RPE metadata from state.hrvMeta into h
 Operates as a zero-import, independently deletable sibling cartridge that ensures hrv_logs exists and releases intervals, notifications, and GATT connections in dispose().
 
 ### features/hrv/hrv-chart.js
-Plots 60d baseline SVG trends, SWC bands, and 7d averages.
-Reads hrv_logs on db:changed and syncs selection via hrv:pair.
-Standalone chart cartridge removing listeners on dispose.
+Renders a 60-day isolated baseline SVG trend chart visualizing daily HRV points, the 7-day rolling mean, and the shaded 60-day smallest worthwhile change band.
+Queries hrv_logs on db:changed and stays synchronized with sibling modules by listening to and emitting hrv:pair baseline selection events.
+Operates as a standalone, air-gapped visualization cartridge that ensures table creation and unsubscribes all listeners upon dispose().
 
 ### features/hrv/hrv-manual.js
 Provides Tier 3 manual HRV logging, CSV file import for both raw R-R traces and summary values, and shared posture and RPE context controls.
@@ -114,9 +114,9 @@ Writes imported or entered measurements to hrv_logs, updates reactive state.hrvM
 Operates as a standalone, zero-import cartridge that provisions hrv_logs independently and guards asynchronous writes with dispose().
 
 ### features/hrv/hrv-nonlinear.js
-Computes 5-min SDNN, pNN50, Poincaré SD1/SD2, and DFA α1 metrics.
-Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
-Standalone Poincaré SVG cartridge removing listeners on dispose.
+Calculates 5-minute time-domain and nonlinear biometrics—SDNN, pNN50, Poincaré SD1/SD2, and detrended fluctuation analysis (DFA α1)—alongside a Poincaré scatter SVG.
+Loads qualifying hrv_logs captures (&gt;=300s duration and &gt;=95% SQI) in response to db:changed and follows active baseline switches via hrv:pair.
+Operates as a zero-import, air-gapped analytics cartridge that ensures hrv_logs schema readiness and unregisters all listeners on dispose().
 
 ### features/hrv/hrv-ppg.js
 Probes rear camera torch and 30fps capabilities to perform experimental Tier 4 optical PPG peak detection and R-R interval extraction via an offscreen canvas.
@@ -124,9 +124,9 @@ Writes raw optical R-R traces with state.hrvMeta context into hrv_logs, emits hr
 Runs as a standalone, air-gapped sibling cartridge that initializes hrv_logs and terminates camera tracks and animation frames in dispose().
 
 ### features/hrv/hrv-readiness.js
-Models isolated 7d readiness, 60d SWC bands, and fatigue nudges.
-Syncs hrvReadiness state and emits hrv:nudge from hrv_logs.
-Standalone cartridge exposing a widget and dispose cleanup.
+Models isolated metric-and-method baselines to calculate 7-day rolling averages, coefficients of variation, 60-day SWC bands, 14-day calibration status, and fatigue nudges.
+Reacts to db:changed and hrv:pair events, syncs readiness summaries to state.hrvReadiness, emits hrv:nudge with toast alerts, and exposes both a main tab and dashboard widget.
+Functions as a zero-import sibling cartridge that initializes hrv_logs independently and cleans up all event listeners in dispose().
 
 ### features/hrv/hrv-scorer.js
 Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
@@ -134,14 +134,14 @@ Reacts to db:changed events by updating hrv_logs, enforces the 85% SQI and 60-se
 Serves as a zero-import, air-gapped background cartridge that initializes hrv_logs and unsubscribes all event listeners during dispose().
 
 ### features/hrv/hrv-spectral.js
-Computes 5-min LF, HF, and PSD graphs via 4Hz DFT.
-Queries high-SQI hrv_logs on db:changed and follows hrv:pair.
-Standalone SVG cartridge removing listeners on dispose.
+Computes 5-minute frequency-domain HRV metrics (LF, HF, and LF/HF ratio) via 4Hz linear resampling and discrete Fourier transform, rendering the power spectral density curve as an SVG.
+Queries qualifying hrv_logs captures meeting the 300-second duration and 95% SQI thresholds on db:changed while tracking the active baseline via hrv:pair.
+Runs as an independently deletable, zero-import analytics cartridge that provisions hrv_logs and removes all event subscriptions in dispose().
 
 ### features/hrv/hrv-trace.js
-Renders HRV capture history and a beat override sheet.
-Watches db:changed and hrv:inspect, saving overrides to hrv_logs.
-Standalone cartridge removing all listeners on dispose.
+Displays the 15 most recent HRV capture logs and provides an interactive beat-override sheet for manually toggling artifact flags on raw R-R traces.
+Subscribes to db:changed and hrv:inspect events, recalculates SQI and RMSSD live during inspection, and persists manual overrides to hrv_logs while clearing stale advanced metrics.
+Operates as an independently deletable UI cartridge that ensures hrv_logs exists and removes all event subscriptions on dispose().
 
 ### features/hrv/hrv-wearables.js
 Synchronizes Tier 2 HRV summaries from Garmin, Fitbit, Oura, and Apple HealthKit through the native health bridge while keeping HealthKit SDNN isolated from RMSSD baselines.
