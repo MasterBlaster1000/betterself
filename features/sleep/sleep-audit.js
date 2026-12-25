@@ -1,7 +1,7 @@
 /**
- * @fileoverview Standalone audit log recording sleep entry revision diffs.
- * Owns SQLite sleep_log_audit and opens detail sheets on demand.
- * Syncs via sleep:saved, sleep:audit, and db:changed listeners.
+ * @fileoverview Standalone revision history and audit trail cartridge that captures field-level diffs whenever sleep logs are created or updated.
+ * Owns the SQLite `sleep_log_audit` table, renders a chronological revision feed, and opens per-entry audit sheets on demand via `ui.openSheet`.
+ * Operates independently through `sleep:saved`, `sleep:audit`, and `db:changed` listeners, releasing all subscriptions on `dispose()`.
  */
 export default (ctx) => {
   const { van, tags: T, db, ui, on, navigate } = ctx, id = 'sleep-audit';
