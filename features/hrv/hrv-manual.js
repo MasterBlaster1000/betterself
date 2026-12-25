@@ -1,7 +1,7 @@
 /**
- * @fileoverview Handles manual HRV entry, CSV imports, and posture/RPE state.
- * Writes rows to hrv_logs, updates hrvMeta, and emits hrv:pair.
- * Standalone cartridge supporting raw RR and summary files.
+ * @fileoverview Provides Tier 3 manual HRV logging, CSV file import for both raw R-R traces and summary values, and shared posture and RPE context controls.
+ * Writes imported or entered measurements to `hrv_logs`, updates reactive `state.hrvMeta` for sibling capture modules, and emits `hrv:pair` to synchronize downstream views.
+ * Operates as a standalone, zero-import cartridge that provisions `hrv_logs` independently and guards asynchronous writes with `dispose()`.
  */
 export default ({ van: { state: $ }, tags: t, toast, db, state, emit }) => {
   const pos = $('supine'), rpe = $(5), man = $({ src: 'manual', metric: 'hrv_rmssd_ms', val: '', dur: 60 });
