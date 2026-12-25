@@ -290,7 +290,9 @@ It runs entirely in memory with no SQLite writes, reading state.strUnit and auto
 Following the air-gapped cartridge architecture, it adds generated warm-up sets to the active workout solely by emitting str:add events.
 
 ### features/strength/strength-programs.js
-./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add.
+Mesocycle template and deload scheduler that saves current workouts and launches multi-week training blocks.
+It owns the str_tpl SQLite table, snapshots exercises from str_log, mutates state.strWid and state.strDeload, and triggers route navigation.
+Maintaining strict sibling isolation, it orchestrates new sessions purely via str:session and str:add emissions while refreshing on db:changed.
 
 ### features/strength/strength-rest.js
 Live rest timer widget and quick-log action that tracks the next pending set and automates inter-set countdowns.
