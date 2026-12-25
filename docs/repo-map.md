@@ -34,9 +34,9 @@ Streams point deltas through cardio:gps, sends full tracks via cardio:track, and
 Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
 
 ### features/cardio/cardio-intervals.js
-Lets athletes build, save, and execute structured work/rest interval templates with live heart-rate zone coaching cues.
-Persists plans in SQLite cardio_intervals, consumes ble:hr and wearos:hr, emits cardio:interval ticks, and triggers Web Audio tones and native haptics.
-Runs as an air-gapped, zero-import cartridge that stops timers, closes its AudioContext, and removes listeners in dispose().
+Lets athletes build, save, and execute custom work/rest interval templates with live heart-rate zone coaching cues, audio-ducking-friendly Web Audio tones, native haptics, and drift-resistant wall-clock timing.
+Persists plans in SQLite cardio_intervals, consumes ble:hr and wearos:hr, and emits structured cardio:interval lifecycle &amp; split boundary events for sibling lap/live cartridges.
+Runs as an air-gapped, zero-import cartridge that stops timers, suspends/closes its AudioContext, and removes listeners in dispose().
 
 ### features/cardio/cardio-laps.js
 Adds pause/resume controls, manual lap splitting, and interrupted-session crash recovery alongside live cardio workouts.
