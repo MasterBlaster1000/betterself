@@ -1,4 +1,8 @@
-/** @fileoverview ./features/strength-catalog.js serves a searchable 1000-exercise catalog and routine builder. It saves favorites to SQLite str_ex. It emits str:add and listens to str:filter and db:changed. */
+/**
+ * @fileoverview Searchable 1,000-exercise library and quick routine builder with favorite filtering and one-tap set insertion.
+ * It initializes and persists favorite overrides to the str_ex SQLite table while displaying toast notifications on routine generation.
+ * Designed as a standalone sibling cartridge, it pushes exercises via str:add and reacts to db:changed and str:filter events with full listener cleanup.
+ */
 export default ({ van, tags, db, emit, on, toast }) => {
   const { div, section, input, button, small, strong } = tags;
   const S = van.state, exDb = S([]), q = S(''), favOnly = S(false);
