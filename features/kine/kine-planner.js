@@ -1,5 +1,5 @@
 /**
- * @fileoverview Builds adaptive workouts and estimates METs calorie burn. Reads SQLite logs and catalog, caching plans and emitting kine:start. Standalone cartridge with dashboard widget.
+ * @fileoverview Generates adaptive workout plans with fatigue-modulated sets, reps, and loads while estimating session calorie burn using Compendium METs. Reads SQLite kineCfg, kineLogs, and kineEx tables, caches the active plan under kineCfg (id='plan'), and emits kine:start to launch playback. Exposes a standalone planner view, dashboard widget, and quick-start action with built-in fallback exercises and listener cleanup in dispose().
  */
 export default (ctx) => {
   const { van, tags, navigate, db, emit, on } = ctx;
