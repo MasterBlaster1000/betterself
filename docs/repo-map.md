@@ -95,7 +95,7 @@ Operates as an air-gapped, zero-import cartridge that cleans up all event subscr
 
 ### features/cardio/cardio-sync.js
 Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
-Upserts priority-resolved daily steps into cardio_steps and inserts synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
 ### features/hrv/hrv-ble.js

@@ -309,14 +309,14 @@ Operates as an air-gapped, zero-import cartridge that cleans up all event subscr
       </article>
 
       <article class="card" data-search="features/cardio/cardio-sync.js  bridges native capacitor wearable sdks (healthkit, health connect, wear os, garmin, pedometer) and oauth providers (google health, oura) into local sqlite storage.
-upserts priority-resolved daily steps into cardio_steps and inserts synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+upserts priority-resolved daily steps into cardio_steps, overnight hrv/rhr into cardio_readiness, and synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
 runs as an independently deletable, zero-import cartridge with toast fallbacks when native or oauth bridges are unavailable.  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-sync.js</span>
           
         </div>
         <p class="desc">Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
-Upserts priority-resolved daily steps into cardio_steps and inserts synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.</p>
         
         
@@ -1004,7 +1004,7 @@ Operates as an air-gapped, zero-import cartridge that cleans up all event subscr
 
 ### features/cardio/cardio-sync.js
 Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
-Upserts priority-resolved daily steps into cardio_steps and inserts synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
+Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and synced workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
 Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
 
 ### features/hrv/hrv-ble.js
