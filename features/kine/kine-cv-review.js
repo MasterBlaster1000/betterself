@@ -1,5 +1,5 @@
 /**
- * @fileoverview Records webcam review clips to OPFS storage. Auto-purges unkept WebM clips on kine:session. Standalone cartridge stopping recorders and revoking URLs on dispose.
+ * @fileoverview Records temporary webcam form-review videos into the Origin Private File System (OPFS) with in-app playback, download, and manual purge controls. Requests camera access via getUserMedia, manages kineRev.webm in OPFS alongside blob URLs, and listens to kine:session to auto-purge unkept clips when a workout ends. Operates as an isolated video-review sibling independent of CV tracking, stopping active recorders, purging temporary files, and revoking URLs in dispose().
  */
 export default (ctx) => {
   const { van, tags, toast, navigate, on } = ctx;
