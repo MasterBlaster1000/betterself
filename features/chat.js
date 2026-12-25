@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Defines the `chat` cartridge, providing a VanJS-powered "Cohort Chat" tab for sending and viewing cohort-scoped messages.
+ * It queries the local database for the 50 most recent `msg` events, renders parsed message payloads reactively, and publishes new signed message events through the `mesh` transport using current cohort and author state.
+ * On initialization, it triggers an immediate query and subscribes to `"mesh:event"` notifications for live refreshes, exposing the teardown handler via `dispose`.
+ */
 export default ({ van, tags: { div, form, input, button, ul, li, b, small }, db, mesh, state, on }) => {
   const msgs = van.state([]), text = input({ placeholder: "Encrypted cohort message...", required: true });
   const load = async () => { msgs.val = await db.query("SELECT * FROM events WHERE kind='msg' ORDER BY ts DESC LIMIT 50"); };
