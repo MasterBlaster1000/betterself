@@ -1,5 +1,5 @@
 /**
- * @fileoverview Tracks joint angles, reps, tempo, and voice cues. Consumes kine:pose and kineCfg, emitting rep and duck events. Standalone cartridge canceling speech and listeners on dispose.
+ * @fileoverview Computes live joint angles, counts repetitions, tracks eccentric/concentric tempo, and delivers tone-adapted voice coaching with a manual angle test slider. Reads coaching tone from SQLite kineCfg, triggers SpeechSynthesis cues, consumes kine:pose, kine:tick, and db:changed, and emits kine:cv-rep and kine:duck. Structured as an independently deletable coaching sibling decoupled from camera capture, canceling active speech and unsubscribing listeners in dispose().
  */
 export default (ctx) => {
   const { van, tags, navigate, db, state, emit, on } = ctx;
