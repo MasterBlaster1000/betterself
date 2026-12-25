@@ -1,6 +1,7 @@
 ### features/cardio/adv/cardio-backup.js
-- **Symbols:**
-  - `exports()`: @fileoverview Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups with schema-safe conflict resolution (Smart Merge, Overwrite, or Fill Missing). Restores cardio_profile first so calibrated HR zones replace fresh-install Tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags. Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
+Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups with schema-safe conflict resolution (Smart Merge, Overwrite, or Fill Missing).
+Restores cardio_profile first so calibrated HR zones replace fresh-install Tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags.
+Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
 
 ### features/cardio/adv/cardio-ble.js
 Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
