@@ -1,7 +1,7 @@
 /**
- * @fileoverview Models isolated 7d readiness, 60d SWC bands, and fatigue nudges.
- * Syncs hrvReadiness state and emits hrv:nudge from hrv_logs.
- * Standalone cartridge exposing a widget and dispose cleanup.
+ * @fileoverview Models isolated metric-and-method baselines to calculate 7-day rolling averages, coefficients of variation, 60-day SWC bands, 14-day calibration status, and fatigue nudges.
+ * Reacts to `db:changed` and `hrv:pair` events, syncs readiness summaries to `state.hrvReadiness`, emits `hrv:nudge` with toast alerts, and exposes both a main tab and dashboard widget.
+ * Functions as a zero-import sibling cartridge that initializes `hrv_logs` independently and cleans up all event listeners in `dispose()`.
  */
 export default ({ van: { state: $ }, tags: t, toast, db, state, emit, on }) => {
   const rows = $([]), pair = $('hrv_rmssd_ms|ble'), D = 864e5, unsubs = [];
