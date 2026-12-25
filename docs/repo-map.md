@@ -75,7 +75,7 @@ Operates as an air-gapped, zero-import cartridge that cleans up its db:changed s
 
 ### features/cardio/cardio-profile-db.js
 Persists athlete heart-rate zone thresholds, calibration provenance, and passive auto-calibration suggestions in SQLite cardio_profile.
-Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection on workout logs.
+Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection on workout logs and synced readiness records.
 Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
 
 ### features/cardio/cardio-readiness.js
