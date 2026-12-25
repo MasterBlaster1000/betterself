@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Delivers a searchable, modality- and date-filtered session browser with a sheet inspector exposing watts, cadence, HR zones, and splits.
+ * Queries up to 200 rows from SQLite cardio_sessions on cardio:log updates and emits cardio:track when forwarding stored GPS paths to map views.
+ * Operates as a zero-import, air-gapped cartridge with defensive query fallbacks and complete listener teardown in dispose().
+ */
 export default ({ van, tags, ui, toast, db, emit, on }) => {
   const { article, div, input, select, option, table, thead, tbody, tr, th, td, button, b, small } = tags, unsubs = [];
   const MODS = ["all", "running", "cycling", "rowing", "swimming", "elliptical", "HIIT", "walking"];
