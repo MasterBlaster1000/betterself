@@ -210,16 +210,16 @@ Operates as an independently deletable, zero-import cartridge that clears interv
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-load.js  computes and renders modality-filtered svg training load charts transitioning from dual-axis cold-start srpe/trimp plots (&amp;lt;21 sessions) to 60-day rolling z-scores.
-queries sqlite cardio_sessions on cardio:log changes and publishes harmonized load series via null-safe state.cardioload and cardio:load events.
-operates as an independently deletable, zero-import cartridge that disposes its db:changed listener cleanly.  ">
+      <article class="card" data-search="features/cardio/cardio-load.js  computes and renders a 3-tier progressive cardio load view: day-1 who weekly intensity minutes &amp;amp; stacked modality effort, week-2 7d/28d ewma trends &amp;amp; foster monotony guardrails, and an opt-in pro analytics 60-day rolling z-score svg.
+queries sqlite cardio_sessions on cardio:log updates and publishes backward-compatible harmonized load metrics via null-safe state.cardioload and cardio:load events.
+operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-load.js</span>
           
         </div>
-        <p class="desc">Computes and renders modality-filtered SVG training load charts transitioning from dual-axis cold-start sRPE/TRIMP plots (&amp;lt;21 sessions) to 60-day rolling z-scores.
-Queries SQLite cardio_sessions on cardio:log changes and publishes harmonized load series via null-safe state.cardioLoad and cardio:load events.
-Operates as an independently deletable, zero-import cartridge that disposes its db:changed listener cleanly.</p>
+        <p class="desc">Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes &amp;amp; stacked modality effort, Week-2 7d/28d EWMA trends &amp;amp; Foster Monotony guardrails, and an opt-in Pro Analytics 60-day rolling z-score SVG.
+Queries SQLite cardio_sessions on cardio:log updates and publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events.
+Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.</p>
         
         
       </article>
@@ -996,9 +996,9 @@ Consumes ble:hr, wearos:hr, cardio:gps, and cardio:prof events, emits cardio:liv
 Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
 
 ### features/cardio/cardio-load.js
-Computes and renders modality-filtered SVG training load charts transitioning from dual-axis cold-start sRPE/TRIMP plots (&amp;lt;21 sessions) to 60-day rolling z-scores.
-Queries SQLite cardio_sessions on cardio:log changes and publishes harmonized load series via null-safe state.cardioLoad and cardio:load events.
-Operates as an independently deletable, zero-import cartridge that disposes its db:changed listener cleanly.
+Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes &amp;amp; stacked modality effort, Week-2 7d/28d EWMA trends &amp;amp; Foster Monotony guardrails, and an opt-in Pro Analytics 60-day rolling z-score SVG.
+Queries SQLite cardio_sessions on cardio:log updates and publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events.
+Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.
 
 ### features/cardio/cardio-log.js
 Provides a structured manual workout entry form for pace, watts, cadence, splits, HR, and sRPE alongside a training command palette shortcut.
