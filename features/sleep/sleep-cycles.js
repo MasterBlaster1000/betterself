@@ -1,7 +1,7 @@
 /**
- * @fileoverview Standalone 90-minute bedtime and wake-cycle calculator.
- * Persists user sleep duration targets in SQLite sleep_prefs.
- * Stays synchronized with sibling cartridges via db:changed listeners.
+ * @fileoverview Standalone 90-minute bedtime and wake-cycle calculator that computes 4-, 5-, and 6-cycle schedules adjusted for sleep onset latency.
+ * Reads and persists the user's sleep duration target in the SQLite `sleep_prefs` table with zero cross-module imports.
+ * Listens for external `db:changed` events to keep target settings synchronized across air-gapped siblings and unsubscribes on `dispose()`.
  */
 export default (ctx) => {
   const { van, tags: T, db, on, navigate } = ctx, id = 'sleep-cycles';
