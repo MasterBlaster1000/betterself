@@ -75,7 +75,7 @@ Runs as an independently deletable, zero-import cartridge that cleans up pointer
 
 ### features/cardio/cardio-multi-pbs.js
 Computes non-running personal bests across cycling, rowing, swimming, and HIIT sessions including peak power, longest distance, swim pace, and peak TRIMP.
-Scans SQLite cardio_sessions on cardio:log changes, batch-upserts records into cardio_multi_pbs, and emits cardio:multi-pb notifications.
+Automatically reconciles deleted or edited source sessions on cardio:log changes, supports per-PB exclusion/removal with runner-up promotion, and emits cardio:multi-pb on actual changes.
 Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
 
 ### features/cardio/cardio-pbs.js
