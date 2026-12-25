@@ -8,6 +8,11 @@ Renders a community personal best feed and publishes local GPS-verified records 
 Coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioProf/state.phoneId without SQLite access.
 Runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().
 
+### features/cardio/cardio-crud.js
+Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
+Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
+Operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().
+
 ### features/cardio/cardio-export.js
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
 Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.

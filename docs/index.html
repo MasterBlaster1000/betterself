@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 64 of 64 modules</div>
+    <div class="stats" id="stats">Showing 65 of 65 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/cardio-ble.js  connects web bluetooth or native capacitor ble heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live bpm and r-r interval frames.
@@ -66,6 +66,20 @@ runs as an independently deletable, zero-import cartridge that removes all event
         <p class="desc">Renders a community personal best feed and publishes local GPS-verified records to the community:pb mesh scope when sharing is opted in.
 Coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioProf/state.phoneId without SQLite access.
 Runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/cardio/cardio-crud.js  provides a tabbed management view for editing cardio sessions and deleting records across sqlite cardio_sessions, cardio_routes, and cardio_pbs.
+opens an oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
+operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().  ">
+        <div class="card-header">
+          <span class="file-path">features/cardio/cardio-crud.js</span>
+          
+        </div>
+        <p class="desc">Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
+Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
+Operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().</p>
         
         
       </article>
@@ -832,6 +846,11 @@ Operates as a self-contained, zero-import cartridge that detaches GATT listeners
 Renders a community personal best feed and publishes local GPS-verified records to the community:pb mesh scope when sharing is opted in.
 Coordinates exclusively through cardio:pb-new, cardio:prof, mesh:event, and null-safe state.cardioProf/state.phoneId without SQLite access.
 Runs as an independently deletable, zero-import cartridge that removes all event listeners on dispose().
+
+### features/cardio/cardio-crud.js
+Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
+Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
+Operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().
 
 ### features/cardio/cardio-export.js
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
