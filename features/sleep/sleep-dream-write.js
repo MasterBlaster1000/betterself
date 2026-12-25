@@ -1,7 +1,7 @@
 /**
- * @fileoverview Standalone virtualized dream editor supporting 2k-char chunks.
- * Owns sleep_dreams and sleep_dream_chunks in SQLite.
- * Attaches voice notes via sleep:audio-ready and emits sleep:transcribe.
+ * @fileoverview Standalone virtualized dream journal editor that paginates long entries into 2,000-character chunks up to a 50,000-character limit.
+ * Owns the SQLite `sleep_dreams` and `sleep_dream_chunks` tables while safely querying `sleep_logs` and `sleep_prefs` for log linkage and cloud transcription settings.
+ * Attaches recorded voice memos via `sleep:audio-ready`, optionally emits `sleep:transcribe` on save, and removes its listener on `dispose()`.
  */
 export default (ctx) => {
   const { van, tags: T, db, toast, on, emit } = ctx, id = 'sleep-dream-write';
