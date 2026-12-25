@@ -54,7 +54,7 @@ Checkpoints progress to SQLite cardio_checkpoints, reacts to cardio:live-state a
 Runs as a standalone, zero-import cartridge that clears its 1-second interval timer and event listeners in dispose().
 
 ### features/cardio/cardio-live.js
-Runs the live cardio recording session with a 1-second timer, HR zone accumulation, Edward's TRIMP calculation, and a quick-start app action.
+Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
 Consumes ble:hr, wearos:hr, cardio:gps, and cardio:prof events, emits cardio:live-state lifecycle signals, and persists finished workouts to SQLite cardio_sessions.
 Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
 
