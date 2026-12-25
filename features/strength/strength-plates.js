@@ -1,4 +1,8 @@
-/** @fileoverview ./features/strength-plates.js calculates barbell plate stacks and warm-up ramps. It reads shared unit state and reacts to str:set updates. Adding warm-ups emits str:add with zero database writes. */
+/**
+ * @fileoverview Barbell plate stack and warm-up ramp calculator supporting custom bar weights and plate inventories.
+ * It runs entirely in memory with no SQLite writes, reading state.strUnit and auto-syncing target loads from incoming str:set events.
+ * Following the air-gapped cartridge architecture, it adds generated warm-up sets to the active workout solely by emitting str:add events.
+ */
 export default ({ van, tags, state, emit, on }) => {
   const { div, section, input, select, option, button, span, small, strong } = tags;
   const S = van.state, R = (v, n) => n > 0 ? Math.max(0, Math.round(v / n) * n) : v;
