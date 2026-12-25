@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Computes non-running personal bests across cycling, rowing, swimming, and HIIT sessions including peak power, longest distance, swim pace, and peak TRIMP.
+ * Scans SQLite cardio_sessions on cardio:log changes, batch-upserts records into cardio_multi_pbs, and emits cardio:multi-pb notifications.
+ * Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
+ */
 export default ({ van, tags, db, emit, on }) => {
   const { article, table, thead, tbody, tr, th, td, b, small } = tags, unsubs = [];
   const pbs = van.state([]);
