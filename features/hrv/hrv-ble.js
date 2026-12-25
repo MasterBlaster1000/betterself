@@ -1,7 +1,7 @@
 /**
- * @fileoverview Captures BLE RR beats via native or Web Bluetooth.
- * Persists raw traces to hrv_logs and emits hrv:pair.
- * Standalone cartridge exposing a morning command and dispose cleanup.
+ * @fileoverview Captures Tier 1 heart rate R-R intervals from BLE chest straps via native BLE APIs or the Web Bluetooth GATT Heart Rate service.
+ * Persists raw beat arrays with posture and RPE metadata from `state.hrvMeta` into `hrv_logs`, emits `hrv:pair`, and registers the morning capture command.
+ * Operates as a zero-import, independently deletable sibling cartridge that ensures `hrv_logs` exists and releases intervals, notifications, and GATT connections in `dispose()`.
  */
 export default ({ van: { state: $ }, tags: t, toast, db, native, state, emit }) => {
   const live = $(null); let stop, dead;
