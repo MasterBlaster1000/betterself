@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Lets athletes build, save, and execute structured work/rest interval templates with live heart-rate zone coaching cues.
+ * Persists plans in SQLite cardio_intervals, consumes ble:hr and wearos:hr, emits cardio:interval ticks, and triggers Web Audio tones and native haptics.
+ * Runs as an air-gapped, zero-import cartridge that stops timers, closes its AudioContext, and removes listeners in dispose().
+ */
 export default ({ van, tags, toast, db, native, state, emit, on }) => {
   const { article, div, form, input, select, option, button, b, small } = tags, unsubs = [];
   const plans = van.state([]), run = van.state({ on: false, idx: 0, rem: 0, steps: [], hr: 0, cue: "Idle" });
