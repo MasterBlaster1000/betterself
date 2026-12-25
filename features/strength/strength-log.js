@@ -1,4 +1,8 @@
-/** @fileoverview ./features/strength-log.js logs sets in SQLite str_log. It toggles units, sessions, and endurance clamping via state. It emits str:set and listens to str:add and session events. */
+/**
+ * @fileoverview Core workout set logger that manages active sessions, unit toggles, and set completion with automatic ENDURANCE_SET clamping above 12 reps.
+ * It owns and initializes the str_log SQLite table, mutating shared state.strUnit and state.strWid while persisting set updates as its primary side effects.
+ * As an air-gapped sibling cartridge, it coordinates via str:set emissions and db:changed, str:add, and str:session listeners that are cleaned up in dispose().
+ */
 export default ({ van, tags, db, state, emit, on }) => {
   const { div, section, input, select, option, button, strong } = tags;
   const S = van.state, uid = () => crypto.randomUUID(), T = 'WORKING,WARMUP,DROP_SET,MYO_REP,AMRAP,FAILED,ENDURANCE_SET'.split(',');
