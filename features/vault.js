@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Defines the `vault` cartridge, registering a "Vault & Display" configuration drawer alongside a "Toggle Light / Dark Theme" system command.
+ * It displays device connection state, queued outbox counts, and OPFS mirror revision while providing controls to edit pairing credentials, trigger outbox flushes, and toggle the UI color scheme.
+ * User actions produce side effects by persisting credentials and theme preferences to `localStorage`, updating `document.documentElement.style.colorScheme`, emitting `"mesh:reconnect"` and `"outbox:flush"` events, and dispatching toast notifications.
+ */
 export default ({ tags: { div, label, input, button, small, hr }, state, emit, toast }) => {
   const toggleTheme = () => {
     const next = getComputedStyle(document.documentElement).colorScheme.includes("dark") ? "light" : "dark";
