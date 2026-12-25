@@ -59,8 +59,8 @@ Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, der
 Operates as an isolated, zero-import cartridge that unsubscribes all listeners on dispose().
 
 ### features/cardio/cardio-map.js
-Renders an interactive Web Mercator canvas basemap over OpenStreetMap tiles with an offline grid fallback for panning, zooming, and plotting route waypoints.
-Calculates cumulative Haversine distance, persists planned tracks to SQLite cardio_routes, and syncs active tracks bidirectionally via cardio:track events.
+Pure recorded-track viewer and editor over OpenStreetMap tiles with an offline grid fallback.
+Supports pan/zoom, auto-fit framing, start/end track trimming, GPS speed-spike outlier filtering, and saving cleaned tracks back to cardio_routes and source cardio_sessions via cardio:track synchronization.
 Runs as an independently deletable, zero-import cartridge that cleans up pointer listeners, tile caches, and event subscriptions in dispose().
 
 ### features/cardio/cardio-multi-pbs.js
