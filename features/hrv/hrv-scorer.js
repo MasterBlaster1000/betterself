@@ -1,7 +1,7 @@
 /**
- * @fileoverview Filters RR artifacts and scores SQI, RMSSD, and readiness.
- * Watches db:changed, updates hrv_logs, and emits hrv:inspect when gated.
- * Headless standalone cartridge cleaning listeners on dispose.
+ * @fileoverview Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
+ * Reacts to `db:changed` events by updating `hrv_logs`, enforces the 85% SQI and 60-second duration quality gates with warning toasts, and emits `hrv:inspect` for rejected traces.
+ * Serves as a zero-import, air-gapped background cartridge that initializes `hrv_logs` and unsubscribes all event listeners during `dispose()`.
  */
 export default ({ toast, db, emit, on }) => {
   let dead = false, busy = false; const unsubs = [];
