@@ -1,7 +1,7 @@
 /**
- * @fileoverview Standalone logger and editor for sleep sessions with auto-nap tagging.
- * Owns sleep_logs in SQLite and calculates net duration.
- * Listens to sleep:edit and emits sleep:saved.
+ * @fileoverview Standalone sleep logger and editor cartridge that calculates net sleep duration from bedtime, wake time, onset latency, and awakenings, automatically tagging entries under 240 minutes as naps.
+ * Persists and updates records directly in the SQLite `sleep_logs` table while remaining completely air-gapped from sibling cartridges.
+ * Listens for `sleep:edit` events to populate the form, emits `sleep:saved` payloads for downstream modules, and unregisters its listener on `dispose()`.
  */
 export default (ctx) => {
   const { van, tags: T, db, toast, on, emit, navigate } = ctx, id = 'sleep-entry';
