@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Computes live RMSSD HRV from R-R intervals, 7d/28d ACWR fatigue ratios, and weekly volume goal progress in a main view and summary widget.
+ * Consumes ble:hr, wearos:hr, and db:changed events, persists daily records to SQLite cardio_readiness, and broadcasts snapshots via cardio:readiness.
+ * Functions as a standalone, zero-import cartridge that cleanly detaches all event subscriptions in dispose().
+ */
 export default ({ van, tags, toast, db, emit, on }) => {
   const { article, div, label, input, button, b, small } = tags, unsubs = [];
   const day = () => new Date().toISOString().slice(0, 10);
