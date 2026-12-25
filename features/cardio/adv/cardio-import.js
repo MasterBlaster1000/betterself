@@ -1,7 +1,7 @@
 /**
-- @fileoverview Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
-- Persists parsed tracks to SQLite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers.
-- Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
+* @fileoverview Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
+* Persists parsed tracks to SQLite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers.
+* Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
  */
 export default ({ tags, toast, db, state, emit }) => {
   const { article, div, input, select, option, b, small } = tags;
