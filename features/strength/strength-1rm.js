@@ -1,4 +1,8 @@
-/** @fileoverview ./features/strength-1rm.js estimates 1RM values and renders PR sparklines. It reads completed str_log working sets and unit state. It refreshes on db:changed and str:set events. */
+/**
+ * @fileoverview One-rep max estimator and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
+ * It performs fault-tolerant read queries on completed working sets in str_log, respects state.strUnit, and registers a Fitness command palette entry.
+ * Staying decoupled from logger internals, it refreshes calculations through db:changed and str:set listeners cleaned up in dispose().
+ */
 export default ({ van, tags, db, state, on, navigate }) => {
   const { div, section, input, select, option, small, strong } = tags;
   const S = van.state, u = state?.strUnit || S('kg'), w = S(100), r = S(8), ex = S('c0'), logs = S([]);
