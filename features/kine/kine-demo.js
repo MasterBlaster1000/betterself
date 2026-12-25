@@ -1,5 +1,5 @@
 /**
- * @fileoverview Animates exercise demos and triggers device casting. Listens to kine:tick, kine:cast-req, and state.kineActive. Stateless cartridge canceling frames and listeners on dispose.
+ * @fileoverview Renders a live 2D canvas stick-figure movement animation and triggers remote display casting via Chromecast, AirPlay, native cast plugins, or PresentationRequest. Runs a continuous requestAnimationFrame draw loop, displays casting status toasts, and subscribes to kine:tick and kine:cast-req events. Operates as a stateless, independently deletable visual sibling reading null-safe state.kineActive and canceling animation frames and listeners on dispose().
  */
 export default (ctx) => {
   const { van, tags, toast, navigate, native, state, on } = ctx;
