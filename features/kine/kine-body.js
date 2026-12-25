@@ -1,5 +1,5 @@
 /**
- * @fileoverview Logs anthropometrics and 7-day rolling medians. Persists SQLite kineBody, emits kine:body, and syncs on db:changed. Standalone cartridge with widget and listener cleanup.
+ * @fileoverview Logs body weight, body fat percentage, and girth measurements while computing 7-day rolling medians and estimated lean body mass. Initializes and writes records to the SQLite kineBody table, emits kine:body, triggers toast notifications, and refreshes state on db:changed. Ships as a self-contained anthropometrics cartridge providing both a full logging view and dashboard widget, unsubscribing listeners in dispose().
  */
 export default (ctx) => {
   const { van, tags, toast, navigate, db, emit, on } = ctx;
