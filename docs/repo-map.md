@@ -94,7 +94,7 @@ Consumes ble:hr, wearos:hr, and db:changed events, persists daily records to SQL
 Functions as a standalone, zero-import cartridge that cleanly detaches all event subscriptions in dispose().
 
 ### features/cardio/cardio-routes.js
-Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation.
+Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation and confirmed route deletion.
 Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, and persists incoming share:join community routes.
 Runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().
 
