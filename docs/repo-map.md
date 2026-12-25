@@ -258,7 +258,9 @@ Emits sleep:audio-ready and stops media streams on dispose.
 ./features/strength-1rm.js estimates 1RM values and renders PR sparklines. It reads completed str_log working sets and unit state. It refreshes on db:changed and str:set events.
 
 ### features/strength/strength-anatomy.js
-./features/strength-anatomy.js renders a muscle-focus SVG widget for active lifts. It queries str_log and str_ex to highlight primary and secondary muscles. Clicking muscles emits str:filter to siblings.
+Interactive muscle-focus SVG widget that visually highlights primary and secondary muscle zones for active lifts.
+It has no database write side effects, instead issuing fault-tolerant read queries against str_log and str_ex whenever lift state updates.
+As a zero-import sibling widget, it tracks str:set and db:changed events and emits str:filter when the user clicks a muscle group.
 
 ### features/strength/strength-catalog.js
 Searchable 1,000-exercise library and quick routine builder with favorite filtering and one-tap set insertion.
