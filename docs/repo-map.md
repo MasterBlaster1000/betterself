@@ -341,3 +341,28 @@ It coordinates with siblings via str:set, db:changed, and native:action events a
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
 It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
 Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
+
+### web/boot.js
+Is the microkernel entry point that parses the declarative JSON manifest from #app and composes the core, mesh, UI, and plugin subsystems.
+It constructs the frozen ctx dependency container shared across all cartridges and awaits sequential discovery and initialization of configured module directories.
+As boot-time side effects, it updates document.title, initiates the P2P mesh connection via createMesh, registers runtime hot-plug hooks on window, and mounts the active shell cartridge to document.body.
+
+### web/core.js
+Implements the Tier 0 browser-local substrate for reactive state, pub/sub messaging, URL routing, persistent storage, and compact share-link encoding.
+Its key responsibilities include exposing a lazy VanJS state proxy, an EventTarget bus, content-addressed OPFS asset storage, a cached IndexedDB outbox queue, and deflate-raw Base64URL/QR codecs.
+Upon initialization, it hydrates session defaults from localStorage and location.search, applies any saved ui_theme to document.documentElement.style.colorScheme, and mutates browser history via history.replaceState during navigation.
+
+### web/mesh.js
+Provides the Tier 1 encrypted peer-to-peer transport layer, native companion RPC proxy, and offline-tolerant SQLite/event bridge built on Trystero.
+It routes native plugin calls over WebRTC requests to a connected companion phone (falling back to pocket:// deep links on mobile), caches query results in localStorage, and diverts offline writes into the IndexedDB outbox.
+Initializing this module immediately joins the configured Trystero room, subscribes to mesh:reconnect, requests persistent storage to mirror incoming SQLite snapshots to OPFS, and dispatches live connection events and toasts.
+
+### web/plug.js
+Implements the recursive module discovery engine and runtime hot-plugging lifecycle for ./kernel/ and ./features/ cartridges.
+It resolves module URLs via the GitHub Git Trees API with localStorage ETag caching on GitHub Pages—falling back to recursive HTTP directory, HTML, and index.json scanning—before dynamically importing and invoking each cartridge's default export.
+Beyond updating the reactive registry state as module groups settle, it attaches window.plugCode and window.unplug globals to support live blob-URL cartridge injection, disposal, and removal.
+
+### web/ui.js
+Owns the microkernel presentation layer, providing base styling, top-layer modal and sheet dialogs, error-isolated mounting helpers, and shell rendering.
+It exposes a frozen ui API (mount, open, openModal, openSheet, closeSheet, openCommand, and confirm) alongside mountShell to render the first registered cartridge implementing a shell() function.
+As module-level and runtime side effects, importing it immediately appends a constructable CSSStyleSheet to document.adoptedStyleSheets, while dialog calls dynamically append, show, and remove &lt;dialog&gt; elements in document.body.
