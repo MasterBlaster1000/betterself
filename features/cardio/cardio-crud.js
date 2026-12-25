@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Provides a tabbed management view for editing cardio sessions and deleting records across SQLite cardio_sessions, cardio_routes, and cardio_pbs.
+ * Opens an Oat sheet for in-place edits, requires confirmation before destructive deletes, and notifies siblings via cardio db:changed tags.
+ * Operates as an air-gapped, zero-import cartridge that unsubscribes its db:changed listener in dispose().
+ */
 export default ({ van, tags, ui, toast, db, on }) => {
   const { article, div, button, input, table, thead, tbody, tr, th, td, b, small } = tags, unsubs = [];
   const tab = van.state("sessions"), rows = van.state([]);
