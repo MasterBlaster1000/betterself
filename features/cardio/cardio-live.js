@@ -1,7 +1,7 @@
 /**
-- @fileoverview Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
-- Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions.
-- Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
+* @fileoverview Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
+* Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions.
+* Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
  */
 export default ({ van, tags, toast, navigate, db, state, emit, on }) => {
   const { article, header, div, select, option, button, p, small, b } = tags, unsubs = [];
