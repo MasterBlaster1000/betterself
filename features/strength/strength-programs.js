@@ -1,4 +1,8 @@
-/** @fileoverview ./features/strength-programs.js manages mesocycle templates and deload weeks in SQLite str_tpl. It snapshots str_log sessions and updates shared session state. Applying weeks emits str:session and str:add. */
+/**
+ * @fileoverview Mesocycle template and deload scheduler that saves current workouts and launches multi-week training blocks.
+ * It owns the str_tpl SQLite table, snapshots exercises from str_log, mutates state.strWid and state.strDeload, and triggers route navigation.
+ * Maintaining strict sibling isolation, it orchestrates new sessions purely via str:session and str:add emissions while refreshing on db:changed.
+ */
 export default ({ van, tags, db, state, emit, on, toast, navigate }) => {
   const { div, section, article, input, button, small, strong } = tags;
   const S = van.state, uid = () => crypto.randomUUID();
