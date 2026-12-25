@@ -1,5 +1,5 @@
 /**
- * @fileoverview Displays the exercise library and movement substitution graph. Seeds SQLite kineEx and reacts to kineCfg updates via db:changed. Standalone cartridge disposing listeners.
+ * @fileoverview Displays the 19-exercise movement library alongside live substitution mappings computed from available equipment and injury constraints. Initializes and seeds the SQLite kineEx table on startup while reading kineCfg and reacting to db:changed events. Functions as an air-gapped data and view cartridge decoupled from the planner via SQLite, releasing listeners in dispose().
  */
 export default (ctx) => {
   const { van, tags, navigate, db, on } = ctx;
