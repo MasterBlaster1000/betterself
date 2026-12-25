@@ -1,5 +1,5 @@
 /**
- * @fileoverview Runs workout timers, wake lock, cues, and session logging. Persists SQLite kineLogs and emits kine:* playback events. Standalone cartridge disposing timers, audio, and listeners.
+ * @fileoverview Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen controls, exercise skipping/swapping, and post-workout RPE/soreness logging. Writes completed sessions to SQLite kineLogs, acquires Screen Wake Lock, auto-pauses on document blur/visibility loss, and coordinates via kine:tick, kine:duck, kine:cast-req, kine:session, kine:start, and kine:cv-rep events. Serves as an isolated playback cartridge updating optional state.kineActive and releasing timers, wake locks, audio contexts, speech synthesis, and DOM/event listeners in dispose().
  */
 export default (ctx) => {
   const { van, tags, toast, navigate, ui, db, state, emit, on } = ctx;
