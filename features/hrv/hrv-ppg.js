@@ -1,7 +1,7 @@
 /**
- * @fileoverview Probes camera torch capability for optical PPG beat detection.
- * Writes raw RR traces to hrv_logs and emits hrv:pair.
- * Standalone cartridge releasing media streams and frames on dispose.
+ * @fileoverview Probes rear camera torch and 30fps capabilities to perform experimental Tier 4 optical PPG peak detection and R-R interval extraction via an offscreen canvas.
+ * Writes raw optical R-R traces with `state.hrvMeta` context into `hrv_logs`, emits `hrv:pair`, and disables itself if sustained frame rates drop below 24fps.
+ * Runs as a standalone, air-gapped sibling cartridge that initializes `hrv_logs` and terminates camera tracks and animation frames in `dispose()`.
  */
 export default ({ van: { state: $ }, tags: t, db, state, emit }) => {
   const cap = $(navigator.mediaDevices?.getUserMedia ? 'probe' : 'off'), live = $(null);
