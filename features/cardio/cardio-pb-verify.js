@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Manages a bucket-filterable community PB ledger that signs opted-in verified records with SHA-256 digests and supports author retractions.
+ * Publishes cardio:pb and cardio:pb-retract mesh events, reacts to cardio:pb-new and mesh:event, and stores ledger rows in SQLite cardio_pb_ledger.
+ * Operates as an air-gapped, zero-import cartridge that unsubscribes all event listeners in dispose().
+ */
 export default ({ van, tags, toast, db, mesh, state, on }) => {
   const { article, div, select, option, table, thead, tbody, tr, th, td, button, b, small } = tags, unsubs = [];
   const fm = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
