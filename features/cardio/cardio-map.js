@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Renders an interactive Web Mercator canvas basemap over OpenStreetMap tiles with an offline grid fallback for panning, zooming, and plotting route waypoints.
+ * Calculates cumulative Haversine distance, persists planned tracks to SQLite cardio_routes, and syncs active tracks bidirectionally via cardio:track events.
+ * Runs as an independently deletable, zero-import cartridge that cleans up pointer listeners, tile caches, and event subscriptions in dispose().
+ */
 export default ({ van, tags, toast, db, emit, on }) => {
   const { article, div, input, button, canvas, b, small } = tags, unsubs = [], domOff = [];
   const sq = (x) => x * x, hav = (a, b) => { const r = Math.PI / 180; return 12742e3 * Math.asin(Math.sqrt(sq(Math.sin((b[0] - a[0]) * r / 2)) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * sq(Math.sin((b[1] - a[1]) * r / 2)))); };
