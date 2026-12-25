@@ -1,7 +1,7 @@
 /**
- * @fileoverview Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
- * Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
- * Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
+ * @fileoverview Evaluates recent running sessions using a sliding-window Haversine split algorithm to compute verified personal bests across 1K, 5K, 10K, HM, and Marathon distances.
+ * Batch-upserts improved times into SQLite cardio_pbs on cardio:log updates and emits cardio:pb-new events for newly GPS-verified records.
+ * Operates as an air-gapped, zero-import cartridge that cleans up its db:changed subscription on dispose().
  */
 export default ({ van, tags, db, state, emit, on }) => {
   const { article, table, thead, tbody, tr, th, td, b } = tags, unsubs = [];
