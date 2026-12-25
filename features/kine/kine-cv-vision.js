@@ -1,5 +1,5 @@
 /**
- * @fileoverview Runs webcam pose tracking in an OffscreenCanvas Worker. Emits kine:pose landmarks and reads active exercise plane. Standalone cartridge closing workers and camera streams.
+ * @fileoverview Captures webcam video and performs on-device pose landmark tracking and 3-second framing calibration inside an OffscreenCanvas Web Worker with skeleton overlay rendering. Requests camera permissions via getUserMedia, spawns an inline Blob Worker, tracks the active movement plane from kine:tick or state.kineActive, and emits kine:pose telemetry. Acts as a standalone vision cartridge air-gapped from coaching logic, terminating workers, stopping media tracks, and canceling animation frames in dispose().
  */
 export default (ctx) => {
   const { van, tags, toast, navigate, state, emit, on } = ctx;
