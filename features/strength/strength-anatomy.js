@@ -1,4 +1,8 @@
-/** @fileoverview ./features/strength-anatomy.js renders a muscle-focus SVG widget for active lifts. It queries str_log and str_ex to highlight primary and secondary muscles. Clicking muscles emits str:filter to siblings. */
+/**
+ * @fileoverview Interactive muscle-focus SVG widget that visually highlights primary and secondary muscle zones for active lifts.
+ * It has no database write side effects, instead issuing fault-tolerant read queries against str_log and str_ex whenever lift state updates.
+ * As a zero-import sibling widget, it tracks str:set and db:changed events and emits str:filter when the user clicks a muscle group.
+ */
 export default ({ van, tags, db, emit, on }) => {
   const { div, section, span, button, strong } = tags;
   const S = van.state, pri = S('Chest'), sec = S('Triceps');
