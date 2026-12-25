@@ -33,6 +33,11 @@ Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while compu
 Persists parsed tracks to SQLite cardio_routes and logs corresponding running workouts to cardio_sessions before emitting cardio:track for sibling viewers.
 Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
+### features/cardio/cardio-laps.js
+Adds pause/resume controls, manual lap splitting, and interrupted-session crash recovery alongside live cardio workouts.
+Checkpoints progress to SQLite cardio_checkpoints, reacts to cardio:live-state and cardio:gps, emits cardio:pause and cardio:lap, and attaches splits to cardio_sessions.
+Runs as a standalone, zero-import cartridge that clears its 1-second interval timer and event listeners in dispose().
+
 ### features/cardio/cardio-live.js
 Runs the live cardio recording session with a 1-second timer, HR zone accumulation, Edward's TRIMP calculation, and a quick-start app action.
 Consumes ble:hr, wearos:hr, cardio:gps, and cardio:prof events, emits cardio:live-state lifecycle signals, and persists finished workouts to SQLite cardio_sessions.
@@ -52,6 +57,11 @@ Operates as an isolated, zero-import cartridge that unsubscribes all listeners o
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
 Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
 Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
+
+### features/cardio/cardio-profile-db.js
+Persists athlete heart-rate zone thresholds (RHR, MaxHR, LTHR) and community PB opt-in settings in the SQLite cardio_profile table.
+Hydrates null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and mirrors incoming profile changes back to storage.
+Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
 
 ### features/cardio/cardio-routes.js
 Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation.
