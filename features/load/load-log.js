@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Provides a manual entry sheet, quick action, and command palette trigger for logging training load and daily biometrics.
+ * Form submission broadcasts training:load and biometrics:daily events, closes the active sheet, and displays a confirmation toast.
+ * It runs as a stateless, air-gapped UI cartridge decoupled from SQLite that responds to load:open_log and releases its listener on dispose.
+ */
 export default ({ tags, ui, toast, emit, on }) => {
   const { form, input, select, option, button, div } = tags;
   const fld = (n, p, t = "number") => input({ name: n, type: t, ...(t === "number" ? { step: "any" } : {}), placeholder: p });
