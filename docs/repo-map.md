@@ -79,9 +79,9 @@ Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts 
 Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
 
 ### features/cardio/cardio-readiness.js
-Computes live RMSSD HRV from R-R intervals, 7d/28d ACWR fatigue ratios, and weekly volume goal progress in a main view and summary widget.
-Consumes ble:hr, wearos:hr, and db:changed events, persists daily records to SQLite cardio_readiness, and broadcasts snapshots via cardio:readiness.
-Functions as a standalone, zero-import cartridge that cleanly detaches all event subscriptions in dispose().
+Replaces ACWR with an evidence-based 3-signal readiness engine combining passive overnight lnRMSSD/RHR trends, week-over-week volume progression with a 110% 30-day single-session spike check, and a 1-tap subjective check-in.
+Persists daily check-ins, weekly goals, and optional manual BLE HRV spot checks in SQLite cardio_readiness, consumes cardio:load monotony flags, and broadcasts plain-language readiness snapshots via cardio:readiness.
+Operates as an air-gapped, zero-import cartridge with a glanceable 3-line dashboard widget and full listener cleanup in dispose().
 
 ### features/cardio/cardio-routes.js
 Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation and confirmed route deletion.
