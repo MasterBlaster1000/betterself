@@ -84,9 +84,9 @@ Publishes cardio:pb and cardio:pb-retract mesh events, reacts to cardio:pb-new a
 Operates as an air-gapped, zero-import cartridge that unsubscribes all event listeners in dispose().
 
 ### features/cardio/cardio-pbs.js
-Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
-Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
-Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
+Evaluates recent running sessions using a sliding-window Haversine split algorithm to compute verified personal bests across 1K, 5K, 10K, HM, and Marathon distances.
+Batch-upserts improved times into SQLite cardio_pbs on cardio:log updates and emits cardio:pb-new events for newly GPS-verified records.
+Operates as an air-gapped, zero-import cartridge that cleans up its db:changed subscription on dispose().
 
 ### features/cardio/cardio-profile-db.js
 Persists athlete heart-rate zone thresholds (RHR, MaxHR, LTHR) and community PB opt-in settings in the SQLite cardio_profile table.
