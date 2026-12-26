@@ -401,7 +401,7 @@ async function load(path, meta = manifestMods.get(path) || {}) {
     url: b => { const u = URL.createObjectURL(b); defer(() => URL.revokeObjectURL(u)); return u; },
     wake: async () => { const s = await navigator.wakeLock?.request?.('screen').catch(() => null); if (s) defer(() => s.release().catch(() => {})); return s; }
   });
-  const mod = await import(path), inst = await (mod.default || mod)(scopedCtx);
+  const mod = await import(new URL(path, document.baseURI).href), inst = await (mod.default || mod)(scopedCtx);
   const fcs = (Array.isArray(inst) ? inst : inst?.facets || []).map(f => ({ ...f, _owner: path, tier: f.tier ?? meta.tier }));
   if (fcs.length) facetsList.val = [...facetsList.val, ...fcs];
   loaded.set(path, {
