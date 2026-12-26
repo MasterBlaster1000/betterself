@@ -1,0 +1,51 @@
+export default async function init(cfg = {}) {
+  const P = Capacitor.Plugins, N = P.LocalNotifications, B = P.BackgroundGeolocation;
+  const c = { ...JSON.parse(localStorage.pk_pair || '{}'), ...cfg };
+  const d = await FastSQL.open({ name: 'pocket.db', encrypted: true, key: c.dbKey || c.password || '' });
+  for (const s of 'sessions(id @,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src)|daily_bio(day,kind,key,val,meta,prio DEFAULT 9,@(day,kind,key))|catalog(id @,kind,name,muscles,equip,swap_id,spec)|schedule(id @,day,kind,tpl_id,spec)|kv_cfg(k @,v)|vault_items(id @,kind,ts,hash,meta)'.split('|'))
+    await d.exec('CREATE TABLE IF NOT EXISTS ' + s.replace(/@/g, 'PRIMARY KEY'));
+  const r = joinRoom({ appId: 'pocket-v1', password: c.password || '' }, c.roomId || 'pocket');
+  const [tx, rx] = r.makeAction('rpc'), [pub] = r.makeAction('pub'), gw = new Set();
+  const ls = [await N?.addListener('localNotificationActionPerformed', e => pub({ topic: 'native:action', payload: e }))];
+  const nf = n => N?.schedule({ notifications: [].concat(n) });
+  const bt = async l => { await d.exec('BEGIN IMMEDIATE'); try { for (const [s, p] of l) await d.exec(s, p); await d.exec('COMMIT'); } catch (e) { await d.exec('ROLLBACK'); throw e; } };
+  const sc = async o => (await (P.BarcodeScanner || P.MLKitBarcodeScanner)?.scan(o))?.barcodes?.[0]?.rawValue ?? null;
+  const A = {
+    db: {
+      query: (s, p) => d.query(s, p), exec: (s, p) => d.exec(s, p), batch: bt,
+      restore: m => bt(Object.entries(m).flatMap(([t, a]) => /^\w+$/.test(t) ? a.map(x => { const k = Object.keys(x).filter(v => /^\w+$/.test(v)); return [`INSERT OR IGNORE INTO ${t}(${k}) VALUES(${k.map(() => '?')})`, k.map(v => x[v])]; }) : [])),
+      exportSnap: async () => { const u = new Uint8Array(await d.export('snap.sqlite')), o = []; for (let i = 0; i < u.length; i += 65536) o.push(u.subarray(i, i + 65536)); return o; }
+    },
+    haptics: { impact: (style = 'MEDIUM') => P.Haptics?.impact({ style }), vibrate: (duration = 80) => P.Haptics?.vibrate({ duration }) },
+    geo: {
+      watch: async (o = {}) => {
+        const f = (p, e) => { const g = !e && (p?.coords || p); g && pub({ topic: 'geo', payload: { lat: g.latitude, lon: g.longitude, ele: g.altitude || 0, acc: g.accuracy || 99, speed: g.speed || 0, ts: p.time || p.timestamp || Date.now() } }); };
+        const id = B ? await B.addWatcher({ background: true, backgroundTitle: o.title || 'Workout', backgroundMessage: o.body || 'GPS active', requestPermissions: true }, f) : await P.Geolocation?.watchPosition({ enableHighAccuracy: true }, f);
+        return gw.add(id), id;
+      },
+      stop: id => (gw.delete(id), B ? B.removeWatcher({ id }) : P.Geolocation?.clearWatch({ id }))
+    },
+    health: {
+      sync: async ({ days = 45 } = {}) => {
+        const since = Date.now() - days * 864e5, q = await (P.Health || P.HealthKit || P.HealthConnect)?.queryAll({ since }) || {}, w = await P.WearOS?.sync({ since }) || {}, o = {};
+        for (const k of 'steps hrv rhr sleep workouts body cycle'.split(' ')) o[k] = [...(q[k] || []), ...(w[k] || [])];
+        o.steps.push(...((await P.Pedometer?.query({ since }))?.steps || []));
+        o.hrv = o.hrv.map(x => ({ ...x, metric: x.source === 'healthkit' || x.metric === 'sdnn' ? 'sdnn' : 'rmssd' }));
+        return o;
+      }
+    },
+    notify: {
+      schedule: nf, cancel: i => N?.cancel({ notifications: [].concat(i).map(id => ({ id })) }),
+      liveActivity: s => P.LiveActivity?.update(s) || nf({ id: 9, title: s.title || 'Active', body: s.body || '', ongoing: true, extra: s })
+    },
+    auth: {
+      unlock: async (key, value) => { await P.NativeBiometric?.verifyIdentity({ reason: 'Unlock' }); const S = P.SecureStoragePlugin || P.Keychain; return value === undefined ? (await S?.get({ key }))?.value ?? true : (await S?.set({ key, value }), true); }
+    },
+    scan: { barcodeScan: sc, 'barcode.scan': sc, 'qr.scan': sc, scan: sc }, barcode: { scan: sc }, qr: { scan: sc }
+  };
+  rx(async (m, p) => {
+    const [n, f, a = []] = Array.isArray(m) ? m : [m?.ns, m?.fn, m?.args], h = Object.hasOwn(A, n) && Object.hasOwn(A[n], f) && A[n][f];
+    try { if (!h) throw 0; tx({ id: m?.id, res: await h(...a) }, p); } catch (e) { tx({ id: m?.id, err: e?.message || 'denied' }, p); }
+  });
+  return { dispose: async () => { for (const id of [...gw]) await A.geo.stop(id); for (const l of ls) await l?.remove?.(); r.leave?.(); } };
+}
