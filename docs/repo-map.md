@@ -240,8 +240,8 @@ Translates statistically significant findings into structured plain-language tak
 Operating as a headless, air-gapped analytics cartridge, it recalculates on db:changed, analytics:sync, and cardio-sync events, clearing all listeners on dispose.
 
 ### features/load/load-ingest.js
-Listens for training load bus events, deduplicates entries, and aggregates daily session totals.
-As a side effect, it initializes and writes to the training_load_events and daily_load_ledger SQLite tables, triggering db:changed notifications.
+Listens for training load bus events (create, update, delete), normalizes session metadata across emitters, upserts idempotently on (source, source_id), and aggregates daily session totals.
+As a side effect, it initializes/migrates and writes to the training_load_events and daily_load_ledger SQLite tables, triggering db:changed notifications.
 It operates as an air-gapped sibling cartridge with zero imports and clears its event listeners and deduplication cache on dispose.
 
 ### features/load/load-insights.js
