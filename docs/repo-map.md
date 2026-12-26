@@ -177,7 +177,10 @@ Provides local audio file playback routed through an ambient Web Audio gain bus 
 Logs body weight, body fat percentage, and girth measurements while computing 7-day rolling medians and estimated lean body mass (LBM). Initializes and writes idempotently to SQLite kineBody, emits kine:body and biometrics:daily on writes, consumes synced smart-scale weights from unified Health Sync (cardio-sync.js), and provides an optional body-measurement trend sparkline with gentle, non-alarmist 7-day median framing. Ships as a self-contained zero-import cartridge with full view, dashboard widget, and listener cleanup in dispose().
 
 ### features/kine/kine-calibration.js
-Estimates user strength tier, experience level, and baseline training load from 5-10 RM, bodyweight, or cardio/RPE calibration inputs. Persists calibrated defaults to the SQLite kineCfg table (id='main'), shows toast feedback, and reloads on db:changed events. Operates as a standalone, zero-import cartridge that unsubscribes all event listeners via dispose().
+Inline strength &amp; fitness calibration onboarding step for kine-profile and kine-planner.
+Estimates strength tier, experience level, and baseline training load from 5-10 RM, bodyweight, or cardio/RPE inputs,
+persists calibrated defaults idempotently to SQLite kineCfg (id='main'), removes itself from planner once completed,
+and collapses to a compact recalibration drawer inside profile with no standalone navigation tab.
 
 ### features/kine/kine-catalog.js
 Displays the 19-exercise movement library alongside live substitution mappings computed from available equipment and injury constraints. Initializes and seeds the SQLite kineEx table on startup while reading kineCfg and reacting to db:changed events. Functions as an air-gapped data and view cartridge decoupled from the planner via SQLite, releasing listeners in dispose().
