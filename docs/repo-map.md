@@ -235,8 +235,9 @@ hiding the manual load:open_log button whenever automatic workout ingestion is a
 
 ### features/load/load-analytics.js
 Computes 28-day gated AR(1)-prewhitened correlations with Benjamini-Hochberg FDR correction between daily sRPE load and next-day biometrics.
-It queries daily_load_ledger, updates null-safe state.loadInsights when available, and emits analytics:load_insights payloads.
-Operating as a headless, air-gapped analytics cartridge, it recalculates on db:changed or analytics:sync and clears all listeners on dispose.
+Automatically triggers historical backfill calculation when 28+ days of wearable data are synced via cardio-sync.js so users do not wait 28 calendar days.
+Translates statistically significant findings into structured plain-language takeaways on null-safe state.loadInsights and emits analytics:load_insights payloads.
+Operating as a headless, air-gapped analytics cartridge, it recalculates on db:changed, analytics:sync, and cardio-sync events, clearing all listeners on dispose.
 
 ### features/load/load-ingest.js
 Listens for training load bus events, deduplicates entries, and aggregates daily session totals.
