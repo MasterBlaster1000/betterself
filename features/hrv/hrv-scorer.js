@@ -1,7 +1,7 @@
 /**
- * @fileoverview Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
- * Reacts to `db:changed` events by updating `hrv_logs`, enforces the 85% SQI and 60-second duration quality gates with warning toasts, and emits `hrv:inspect` for rejected traces.
- * Serves as a zero-import, air-gapped background cartridge that initializes `hrv_logs` and unsubscribes all event listeners during `dispose()`.
+* @fileoverview Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
+* Reacts to `db:changed` events by updating `hrv_logs`, enforces the 80% hard SQI and 60-second duration quality gates, flags 80–85% SQI captures as "Low confidence" without hard rejection, emits `hrv:inspect` only for SQI < 80%, and emits `biometrics:daily` for passing captures.
+* Serves as a zero-import, air-gapped background cartridge that initializes `hrv_logs` and unsubscribes all event listeners during `dispose()`.
  */
 export default ({ toast, db, emit, on }) => {
   let dead = false, busy = false; const unsubs = [];
@@ -23,13 +23,37 @@ export default ({ toast, db, emit, on }) => {
       const list = Array.isArray(r) ? r : r?.rows || [];
       for (const rec of list) {
         if (dead) return;
-        const rr = JSON.parse(rec.raw || '[]'); if (!rr.length) continue;
-        const a = analyze(rr), bad = a.sqi < 85 || (rec.dur || 0) < 60;
-        if (bad) toast(a.sqi < 85 ? `SQI ${a.sqi}% (<85%) — automated scoring discarded; re-measure or inspect trace.` : `Capture ${Math.round(rec.dur)}s (<60s) — re-measure ≥60s.`, 'Quality Gate', { variant: 'warning' });
+        let rr; try { rr = JSON.parse(rec.raw || '[]'); } catch { continue; }
+        if (!Array.isArray(rr) || !rr.length) continue;
+        const a = analyze(rr), lowSqi = a.sqi < 80, shortDur = (rec.dur || 0) < 60, bad = lowSqi || shortDur;
+        const lowConf = !bad && a.sqi < 85, adv = lowConf ? 'Low confidence' : null;
+        if (bad) toast(lowSqi ? `SQI ${a.sqi}% (<80%) — automated scoring discarded; re-measure or inspect trace.` : `Capture ${Math.round(rec.dur || 0)}s (<60s) — re-measure ≥60s.`, 'Quality Gate', { variant: 'warning' });
+        else if (lowConf) toast(`SQI ${a.sqi}% (80–85%) — scored with Low confidence.`, 'Quality Gate', { variant: 'warning' });
         const flags = JSON.stringify(a.fl);
-        await db.run('UPDATE hrv_logs SET sqi=?,flags=?,val=?,ln=?,score=?,adv=NULL WHERE id=?',
-          [a.sqi, flags, bad ? null : a.rmssd, bad ? null : a.ln, bad ? null : a.score, rec.id], 'hrv');
-        if (a.sqi < 85) emit('hrv:inspect', { ...rec, sqi: a.sqi, flags });
+        await db.run('UPDATE hrv_logs SET sqi=?,flags=?,val=?,ln=?,score=?,adv=? WHERE id=?',
+          [a.sqi, flags, bad ? null : a.rmssd, bad ? null : a.ln, bad ? null : a.score, adv, rec.id], 'hrv');
+        if (dead) return;
+        if (lowSqi) emit('hrv:inspect', { ...rec, sqi: a.sqi, flags });
+        if (!bad) emit('biometrics:daily', {
+          id: rec.id,
+          ts: rec.ts,
+          day: rec.day || (rec.ts ? new Date(rec.ts).toISOString().slice(0, 10) : null),
+          tier: rec.tier,
+          method: rec.method,
+          metric: rec.metric,
+          posture: rec.posture,
+          dur: rec.dur,
+          rpe: rec.rpe,
+          sqi: a.sqi,
+          rmssd: a.rmssd,
+          val: a.rmssd,
+          ln: a.ln,
+          lnRmssd: a.ln,
+          score: a.score,
+          adv,
+          confidence: lowConf ? 'Low confidence' : 'high',
+          lowConfidence: lowConf,
+        });
       }
     } finally { busy = false; }
   };
