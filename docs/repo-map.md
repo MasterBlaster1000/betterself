@@ -228,9 +228,10 @@ to automatically sign and publish verified proofs without manual cryptographic p
 to &quot;mesh:event&quot; updates for proof and witness events with full cleanup in dispose().
 
 ### features/load/bio-ledger.js
-Ingests daily sleep and HRV biometric bus events and renders a reactive 7-day Load Ledger tab.
-It initializes and upserts biometric columns in the daily_load_ledger SQLite table and emits load:open_log when the log button is triggered.
-Built as an air-gapped sibling cartridge, it refreshes via db:changed and unsubscribes all listeners on dispose.
+Bridges sleep (sleep-entry, cardio-sync), HRV (hrv-scorer, hrv-wearables, cardio-sync),
+and body (kine-body) cartridges into canonical biometrics:daily events and daily_load_ledger.
+Embeds into the unified Load &amp; Readiness view and demotes the standalone tab behind the pro-lab pack,
+hiding the manual load:open_log button whenever automatic workout ingestion is active.
 
 ### features/load/load-analytics.js
 Computes 28-day gated AR(1)-prewhitened correlations with Benjamini-Hochberg FDR correction between daily sRPE load and next-day biometrics.
