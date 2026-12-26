@@ -176,9 +176,6 @@ Provides local audio file playback routed through an ambient Web Audio gain bus 
 ### features/kine/kine-body.js
 Logs body weight, body fat percentage, and girth measurements while computing 7-day rolling medians and estimated lean body mass (LBM). Initializes and writes idempotently to SQLite kineBody, emits kine:body and biometrics:daily on writes, consumes synced smart-scale weights from unified Health Sync (cardio-sync.js), and provides an optional body-measurement trend sparkline with gentle, non-alarmist 7-day median framing. Ships as a self-contained zero-import cartridge with full view, dashboard widget, and listener cleanup in dispose().
 
-### features/kine/kine-calc.js
-Computes body composition and strength scores including BMI, US Navy BF%, Jackson-Pollock 3/7-site BF%, Epley/Brzycki/Lombardi 1RM, relative strength, DOTS, and Wilks. Runs strictly in memory without SQLite writes, event bus side effects, or timers, surfacing clinical support links when calculated BMI falls below 18.5. Built as a pure, stateless reactive cartridge with zero external sibling dependencies and a no-op dispose() handler.
-
 ### features/kine/kine-calibration.js
 Estimates user strength tier, experience level, and baseline training load from 5-10 RM, bodyweight, or cardio/RPE calibration inputs. Persists calibrated defaults to the SQLite kineCfg table (id='main'), shows toast feedback, and reloads on db:changed events. Operates as a standalone, zero-import cartridge that unsubscribes all event listeners via dispose().
 
