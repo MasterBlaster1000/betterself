@@ -39,9 +39,9 @@ Persists interval metadata, splits, and active GPS track buffer pointers in SQLi
 Reacts to cardio:live-state and cardio:gps, emits cardio:pause and cardio:lap, attaches splits/tracks to cardio_sessions, and cleans up timers, listeners, and overlay DOM in dispose().
 
 ### features/cardio/cardio-live.js
-Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
-Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events, emits cardio:live-state lifecycle signals, and persists finished workouts (including interval splits) to SQLite cardio_sessions.
-Operates as an independently deletable, zero-import cartridge that clears intervals and event listeners on dispose().
+Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edwards TRIMP calculation, 1-tap post-workout CR-10 RPE capture, Screen Wake Lock management, and a quick-start app action.
+Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events; emits cardio:live-state lifecycle signals, native:live-activity lock-screen updates, and canonical training:load events on save; persists finished workouts (including interval splits) idempotently to SQLite cardio_sessions.
+Operates as an independently deletable, zero-import cartridge that clears intervals, event listeners, Live Activity state, and Wake Lock handles on dispose().
 
 ### features/cardio/cardio-load.js
 Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes &amp; stacked modality effort, Week-2 7d/28d EWMA trends &amp; Foster Monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in Pro Analytics 60-day rolling z-score SVG.
