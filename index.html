@@ -14,9 +14,24 @@
   } }
   </script>
   <script id="app" type="application/json">
-  { "name": "Zero-Cloud Pocket Hub", "appId": "zero-cloud-pocket", "room": "vault-room-1", "secret": "master-derived-secret", "moduleDirs": ["./kernel/", "./features/"] }
+  {
+    "name": "Zero-Cloud Pocket Hub",
+    "appId": "zero-cloud-pocket",
+    "room": "vault-room-1",
+    "secret": "master-derived-secret",
+    "modules": [
+      { "path": "./features/vault.js",      "tier": "core" },
+      { "path": "./features/ingress.js",    "tier": "core" },
+      { "path": "./features/physiology.js", "tier": "core" },
+      { "path": "./features/endurance.js",  "tier": "core" },
+      { "path": "./features/training.js",   "tier": "core" },
+      { "path": "./opt/hrv-lab.js",         "tier": "opt-in:pro-lab", "defaultBundle": false, "triggers": ["hrv:inspect", "hrv:ppg"] },
+      { "path": "./opt/cv-studio.js",       "tier": "opt-in:studio",  "defaultBundle": false, "triggers": ["cv:open"] },
+      { "path": "./opt/cohort.js",          "tier": "opt-in:social",  "defaultBundle": false, "triggers": ["cohort:join", "challenge:proof"] }
+    ]
+  }
   </script>
-  <script type="module" src="./web/boot.js"></script>
+  <script type="module" src="./web/kernel.js"></script>
 </head>
 <body></body>
 </html>
