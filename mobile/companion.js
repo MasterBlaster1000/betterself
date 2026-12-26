@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQLite and native device plugins over Trystero WebRTC.
+ *
+ * - Operates as the physical mobile runtime boundary (`pocket-companion`), opening an encrypted local SQLite database (`pocket.db`) via `FastSQL`, bootstrapping the 6-table spine, and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (`db`, `haptics`, `geo`, `health`, `notify`, `auth`, `scan`/`barcode`/`qr`).
+ * - Executes parameterized SQL queries, `BEGIN IMMEDIATE` transactional batches, FK-safe table restores, and 64 KB chunked raw `snap.sqlite` binary exports for web OPFS mirroring and vault backups.
+ * - Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (`BackgroundGeolocation` with standard `Geolocation` fallback) streaming `geo` frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, local notifications and Live Activity updates forwarding `native:action` taps, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
+ * - Side effects: Holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside `dispose()`.
+ */
 export default async function init(cfg = {}) {
   const P = Capacitor.Plugins, N = P.LocalNotifications, B = P.BackgroundGeolocation;
   const c = { ...JSON.parse(localStorage.pk_pair || '{}'), ...cfg };
