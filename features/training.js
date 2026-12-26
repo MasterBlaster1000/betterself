@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, mesocycles, and 1RM analytics.
+ *
+ * - Synthesizes 1,020+ resistance exercises from a biomechanical grammar (`12 Implements x 7 Angles x 16 Roots`) alongside 19 core Kine movements and custom user lifts (`catalog` `kind='custom'` with canonical 12-muscle keys and opt-in mesh publishing), applying live `state.athleteConstraints` (`kv_cfg('kine_cfg')`) equipment/injury swap flags and inline 5–10RM calibration onboarding.
+ * - Runs active strength sessions (`state.strWid`, `state.strUnit`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, `cv:open` camera triggers, and `ctx.clock` Worker rest countdowns synchronized with audio ducking, haptics, `liveActivity`, and `native:action` skips.
+ * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates, driving interval playback (`state.kineActive`), visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
+ * - Supports workout template snapshotting (`catalog` `kind='tpl'`), multi-week deload mesocycle scheduling (`schedule`), readiness-aware double-progression overload advising (`state.strDeload`), and clamped 1–12 rep Epley/Brzycki/Lombardi 1RM + Horner-polynomial DOTS/Wilks scoring with PR sparklines and opt-in `challenge:proof` drafts.
+ * - Side effects: Writes to `sessions`, `catalog`, `schedule`, and `kv_cfg`, emits `training:load`, `cv:open`, and `challenge:proof`, attaches document visibility/blur listeners, and releases timers, `rAF` loops, wake locks, audio nodes, and cast streams in `dispose()`.
+ */
 export default function init(ctx) {
   const { van, state, db, mesh, audio, ui, clock, events, signal, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
