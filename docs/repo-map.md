@@ -53,8 +53,8 @@ Publishes backward-compatible harmonized load metrics via null-safe state.cardio
 Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.
 
 ### features/cardio/cardio-log.js
-Provides a low-friction 2-tap quick workout logger (modality, duration, optional sRPE) with granular telemetry (distance, elevation, HR, watts, cadence, splits) tucked inside an expandable drawer.
-Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, derives TRIMP, and inserts records into SQLite cardio_sessions with tag cardio:log.
+Provides a low-friction 2-tap quick workout logger (modality, duration, optional sRPE and muscle-group fatigue tag) with granular telemetry (distance, elevation, HR, watts, cadence, splits) tucked inside an expandable drawer.
+Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, derives TRIMP/sRPE load, inserts idempotent records into SQLite cardio_sessions with tag cardio:log, and emits canonical training:load events for load-ingest.js, recovery-report.js, and recovery-decay.js.
 Operates as an isolated, zero-import cartridge that unsubscribes all listeners on dispose().
 
 ### features/cardio/cardio-map.js
