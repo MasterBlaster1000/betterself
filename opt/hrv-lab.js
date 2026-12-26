@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Lazy-loaded (`defaultBundle: false`, `opt-in:pro-lab`) HRV research cartridge for optical camera PPG, interactive beat-override inspection, and 5-minute nonlinear/spectral DSP.
+ *
+ * - Implements Tier 4 rear-camera torch optical PPG using a `1x1` `OffscreenCanvas` GPU downsampler over `requestVideoFrameCallback`, enforcing a pre-timer finger-coverage/SQI gate, 280ms refractory peak extraction, automatic disablement if sustained frame rate drops below 24 fps, and raw R-R persistence to `daily_bio` (`rmssd:ppg`) for downstream scoring by `features/ingress.js`.
+ * - Mounts an on-demand `hrv:inspect` modal sheet plotting raw R-R intervals as clickable SVG vertices to toggle artifact flags, previewing live recalculated SQI/RMSSD and persisting overrides to `daily_bio` while invalidating stale nonlinear/spectral caches.
+ * - Analyzes qualifying stationary captures (`durS >= 300` and `sqi >= 95`) for the active baseline, computing SDNN, pNN50, algebraic Poincaré SD1/SD2 with a scatter ellipse SVG, DFA alpha-1 (linearly detrended boxes `n = 4..16`), and 4 Hz Hann-windowed bounded-DFT LF (`0.04–0.15 Hz`) and HF (`0.15–0.40 Hz`) spectral power with PSD plotting and ECG/respiratory-confounding disclaimers.
+ * - Side effects: Requests rear camera/torch `MediaStream`, writes to `daily_bio`, emits `biometrics:daily` on passing overrides, and stops all camera tracks, frame callbacks, and active sheets in `dispose()`.
+ */
 export const meta = { defaultBundle: false, tier: 'opt-in:pro-lab' };
 
 export default function init(ctx) {
