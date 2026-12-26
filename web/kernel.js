@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell, UI layer, P2P mesh transport, and offline SQLite outbox sync.
+ *
+ * - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title` and `localStorage.ui_theme` (`colorScheme`), ingests `?view=` and `#share=` URL payloads, and initializes the canonical 6-table SQLite spine (`sessions`, `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
+ * - Exposes a frozen `ctx` ABI across all sibling cartridges featuring an auto-vivifying VanJS `state` Proxy, reactive `capabilities` pack registry, microtask-coalesced `db:changed` EventTarget bus, and per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `defer`) plus lazy trigger-stub mounting via `window.pocketPlug`.
+ * - Renders the 5-pillar navigation dock (`Home`, `Train`, `Sleep`, `Recovery`, `Body/More`), enforces the max-6 Home widget budget persisted in `localStorage.home_widgets`, and provides focus-restoring `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and `DOMParser`/`TreeWalker` SVG sanitization.
+ * - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker 250ms `clock`, Screen Wake Lock, and a shared Web Audio master `GainNode` (`duck`, `beep`, `say`).
+ * - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache` and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (`state.deadLetters`).
+ */
 const { tags: h, state: vState, derive, add } = globalThis.van;
 
 const SCHEMA = [
