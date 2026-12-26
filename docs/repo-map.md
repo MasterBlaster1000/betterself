@@ -195,7 +195,13 @@ Optional, opt-in CV form coaching cartridge (excluded from the default bundle to
 Records temporary and kept webcam form-review videos into the Origin Private File System (OPFS) with an explicit quota/size indicator, a 150 MB hard cap (plus origin headroom reservation so SQLite snapshot mirroring in OPFS is never starved), in-app playback, download, and purge controls. Supports quick form-review triggers from kine-player.js and opt-in quick triggers from strength-log.js via event bus, shared state facade, and embeddable button helper. Listens to kine:session to auto-purge unkept temporary clips when a workout ends, and stops active recorders, purges temporary files, revokes all blob URLs, and unsubscribes listeners in dispose().
 
 ### features/kine/kine-cv-vision.js
-Captures webcam video and performs on-device pose landmark tracking and 3-second framing calibration inside an OffscreenCanvas Web Worker with skeleton overlay rendering. Requests camera permissions via getUserMedia, spawns an inline Blob Worker, tracks the active movement plane from kine:tick or state.kineActive, and emits kine:pose telemetry. Acts as a standalone vision cartridge air-gapped from coaching logic, terminating workers, stopping media tracks, and canceling animation frames in dispose().
+Optional lazy-loaded vision cartridge (excluded from the default bundle).
+Lazily requests webcam permissions and spawns the OffscreenCanvas pose-tracking Web Worker
+ONLY when the user explicitly taps &quot;Start Camera Coach&quot;. Performs a 3-second lighting and
+framing check, tracks the active movement plane from kine:tick or state.kineActive, and emits
+kine:pose telemetry. On camera permission denial, unsupported APIs, or sustained lighting/framing
+failures, releases hardware resources and switches cleanly to timer-only playback without
+blocking the workout. Full cleanup runs in dispose().
 
 ### features/kine/kine-demo.js
 Renders a live 2D canvas stick-figure movement animation and triggers remote display casting via Chromecast, AirPlay, native cast plugins, or PresentationRequest. Runs a continuous requestAnimationFrame draw loop, displays casting status toasts, and subscribes to kine:tick and kine:cast-req events. Operates as a stateless, independently deletable visual sibling reading null-safe state.kineActive and canceling animation frames and listeners on dispose().
