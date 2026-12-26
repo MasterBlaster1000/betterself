@@ -282,9 +282,9 @@ Automatically cross-tags late workouts finished within 3 hours of bedtime from
 training_load_events using idempotent SQLite upserts and cleans up on dispose().
 
 ### features/sleep/sleep-history.js
-Standalone sleep history browser that displays recent sleep entries alongside optional wearable duration and efficiency metrics.
-Reads and updates the SQLite sleep_logs table for nap toggling and wearable syncs while null-safely overlaying live data from state.wearableSleep.
-Coordinates with siblings via db:changed and wearable:sync listeners, emits sleep:saved, sleep:edit, and sleep:audit, and cleans up all subscriptions on dispose().
+Standalone sleep history browser displaying manual and wearable sleep entries with source provenance.
+Consumes unified wearable:sync payloads from cardio-sync.js, idempotently upserting wearable sleep into SQLite sleep_logs while null-safely overlaying state.wearableSleep.
+Coordinates with siblings via db:changed and wearable:sync listeners, emits sleep:saved, sleep:edit, and biometrics:daily on wearable upserts, and cleans up all subscriptions on dispose().
 
 ### features/sleep/sleep-hygiene.js
 Standalone sleep hygiene module offering an interactive bedroom environment checklist alongside collapsible, educational CBT-I-inspired guides.
