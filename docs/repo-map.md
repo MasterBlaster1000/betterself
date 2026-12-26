@@ -315,8 +315,8 @@ Reads state.athleteConstraints to flag contraindicated exercises, suggest safe s
 
 ### features/strength/strength-custom-ex.js
 Custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
-It initializes and writes custom records to SQLite str_ex and optionally broadcasts community submissions over mesh.publish using state.phoneId.
-Running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strUnit fallbacks.
+Requires canonical primary muscle group selection so custom lifts feed recovery-decay.js and strength-overload.js accurately.
+Writes idempotent custom records to SQLite str_ex and gates mesh.publish community broadcasts behind explicit cohort/community opt-in.
 
 ### features/strength/strength-log.js
 Core workout set logger managing active sessions, unit toggles, set completion

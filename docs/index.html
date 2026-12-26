@@ -909,15 +909,15 @@ Reads state.athleteConstraints to flag contraindicated exercises, suggest safe s
       </article>
 
       <article class="card" data-search="features/strength/strength-custom-ex.js  custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
-it initializes and writes custom records to sqlite str_ex and optionally broadcasts community submissions over mesh.publish using state.phoneid.
-running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strunit fallbacks.  ">
+requires canonical primary muscle group selection so custom lifts feed recovery-decay.js and strength-overload.js accurately.
+writes idempotent custom records to sqlite str_ex and gates mesh.publish community broadcasts behind explicit cohort/community opt-in.  ">
         <div class="card-header">
           <span class="file-path">features/strength/strength-custom-ex.js</span>
           
         </div>
         <p class="desc">Custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
-It initializes and writes custom records to SQLite str_ex and optionally broadcasts community submissions over mesh.publish using state.phoneId.
-Running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strUnit fallbacks.</p>
+Requires canonical primary muscle group selection so custom lifts feed recovery-decay.js and strength-overload.js accurately.
+Writes idempotent custom records to SQLite str_ex and gates mesh.publish community broadcasts behind explicit cohort/community opt-in.</p>
         
         
       </article>
@@ -1514,8 +1514,8 @@ Reads state.athleteConstraints to flag contraindicated exercises, suggest safe s
 
 ### features/strength/strength-custom-ex.js
 Custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
-It initializes and writes custom records to SQLite str_ex and optionally broadcasts community submissions over mesh.publish using state.phoneId.
-Running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strUnit fallbacks.
+Requires canonical primary muscle group selection so custom lifts feed recovery-decay.js and strength-overload.js accurately.
+Writes idempotent custom records to SQLite str_ex and gates mesh.publish community broadcasts behind explicit cohort/community opt-in.
 
 ### features/strength/strength-log.js
 Core workout set logger managing active sessions, unit toggles, set completion
