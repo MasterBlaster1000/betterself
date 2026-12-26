@@ -204,7 +204,7 @@ failures, releases hardware resources and switches cleanly to timer-only playbac
 blocking the workout. Full cleanup runs in dispose().
 
 ### features/kine/kine-demo.js
-Renders a live 2D canvas stick-figure movement animation and triggers remote display casting via Chromecast, AirPlay, native cast plugins, or PresentationRequest. Runs a continuous requestAnimationFrame draw loop, displays casting status toasts, and subscribes to kine:tick and kine:cast-req events. Operates as a stateless, independently deletable visual sibling reading null-safe state.kineActive and canceling animation frames and listeners on dispose().
+Renders a live 2D canvas stick-figure movement animation and triggers remote display casting via Chromecast, AirPlay, native cast plugins, or PresentationRequest. Runs a requestAnimationFrame draw loop that automatically pauses whenever the view is backgrounded, hidden (document.hidden or offscreen/detached), or no active session is running (!state.kineActive), displays casting status toasts, and subscribes to kine:tick and kine:cast-req events. Operates as a stateless, independently deletable visual sibling reading null-safe state.kineActive and canceling animation frames, observers, and listeners on dispose().
 
 ### features/kine/kine-photos.js
 Manages a PIN-protected progress photo gallery with client-side WebP conversion (stripping EXIF/GPS metadata) and a split-screen comparison slider. Saves compressed assets via assets.put, persists SHA-256 PIN hashes and photo records in SQLite kineCfg and kinePhotos, creates object URLs, and listens to db:changed. Functions as a standalone privacy cartridge decoupled from body-metric siblings, revoking all blob URLs and cleaning up listeners via dispose().
