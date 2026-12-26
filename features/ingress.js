@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, and single-pass wearable backfill.
+ *
+ * - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`) across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating hardware lock contention by feeding both live workout `ble:hr` telemetry and the 60–120s Morning HRV Capture sheet (`state.hrvMeta`) from one stream.
+ * - Runs an inline 5-beat sliding-median artifact filter (`>20%` deviation threshold) on live BLE captures and any unscored raw R-R rows in `daily_bio` (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard gates, flagging 80–85% SQI as low confidence, and emitting `hrv:inspect` when SQI falls below 80%.
+ * - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch` (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`) on web and resetting the anchor point across pauses to prevent distance spikes.
+ * - Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, applying SQLite priority resolution on steps, strict `sdnn:hk` vs `rmssd:*` key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
+ * - Side effects: Writes to `daily_bio`, `sessions`, and `kv_cfg`, emits `ble:hr`, `gps:delta`, `cardio:track`, `hrv:inspect`, `wearable:sync`, `biometrics:daily`, and `training:load`, and tears down GATT subscriptions, GPS watchers, timers, and wake locks in `dispose()`.
+ */
 export default function init(ctx) {
   const { van, state, db, mesh, events, ui, clock, wake, defer } = ctx;
   const { tags: h, state: vState, derive } = van;
