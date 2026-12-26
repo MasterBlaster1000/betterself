@@ -93,8 +93,8 @@ Operates as an air-gapped, zero-import cartridge that cleans up all subscription
 
 ### features/chat.js
 Defines the chat cartridge, providing a VanJS-powered &quot;Cohort Chat&quot; tab for sending and viewing cohort-scoped messages.
-It queries the local database for the 50 most recent msg events, renders parsed message payloads reactively, and publishes new signed message events through the mesh transport using current cohort and author state.
-On initialization, it triggers an immediate query and subscribes to &quot;mesh:event&quot; notifications for live refreshes, exposing the teardown handler via dispose.
+Hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or the Social pack is enabled.
+Supports cursor-based pagination (&quot;Load older messages&quot;) beyond the initial 50-message page and tracks an unread badge count on the dock entry when active.
 
 ### features/daily-readiness.js
 Unified 5-signal daily readiness engine combining:
