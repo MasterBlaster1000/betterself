@@ -51,6 +51,31 @@ Executes parameterized SQL queries, BEGIN IMMEDIATE transactional batches, FK-sa
 Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, local notifications and Live Activity updates forwarding native:action taps, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
 Side effects: Holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
 
+### opt/cohort.js
+Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, and a cooperative proof-verified leaderboard.
+
+Remains hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or opt-in:social is enabled in Vault capabilities.
+Implements keyset-paginated Cohort Chat (vault_items kind='chat', 50 messages per page via &quot;Load older messages&quot;), real-time Trystero mesh.publish('chat') sync, and a localStorage-backed unread dock badge cleared automatically when viewing chat.
+Exposes the &quot;Share Cohort QR&quot; modal packing { cohortId, key } via ctx.share.packLink, sanitizing the QR SVG through DOMParser('image/svg+xml') and ctx.ui.slotSvg, showing a truncated URL preview, and copying the full link to the clipboard.
+Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in challenge:proof drafts, signs digests via HMAC-SHA256 (crypto.subtle), publishes to mesh, and verifies/witnesses incoming peer proofs idempotently in vault_items (kind='proof').
+Side effects: Writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor keys, and closes any open invite modal in dispose().
+
+### opt/cv-studio.js
+Lazy-loaded (defaultBundle: false, opt-in:studio) camera studio uniting an OffscreenCanvas pose Worker, joint-angle voice coach, and headroom-safe OPFS form-review recorder.
+
+Requests webcam permissions strictly on explicit user tap or cv:open, sharing one MediaStream across live pose estimation and video recording; spawns an inline OffscreenCanvas Web Worker transferring zero-copy ImageBitmap frames and runs a 3-second luma (16x16 mean 35..235) and landmark margin (0.05..0.95) gate that degrades cleanly to timer-only workout playback on failure.
+Evaluates 3-point atan2 joint angles (wired identically to a manual 40–180° test slider) through an eccentric (&lt;95°) / concentric (&gt;160°) Schmitt trigger to count reps and tempo (state.cvReps, kine:cv-rep), delivering tone- and voiceURI-configured coaching cues (kv_cfg('kine_cfg')) via ctx.audio.duck + ctx.audio.say with a silent toggle.
+Streams MediaRecorder WebM form clips into OPFS cv_clips/ (tmp_&lt;ts&gt;.webm promotable to keep_&lt;ts&gt;.webm), blocking recordings at the 150 MB cap or below 64 MB free origin headroom to protect snap.sqlite OPFS mirroring, with live quota bars, playback, download, and purge controls.
+Side effects: Acquires camera hardware, spawns a Web Worker, writes/deletes OPFS cv_clips/ files, persists voiceURI to kv_cfg, and auto-purges unkept tmp_* clips whenever workouts end and inside dispose() alongside full track, recorder, speech, Worker, and URL teardown.
+
+### opt/hrv-lab.js
+Lazy-loaded (defaultBundle: false, opt-in:pro-lab) HRV research cartridge for optical camera PPG, interactive beat-override inspection, and 5-minute nonlinear/spectral DSP.
+
+Implements Tier 4 rear-camera torch optical PPG using a 1x1 OffscreenCanvas GPU downsampler over requestVideoFrameCallback, enforcing a pre-timer finger-coverage/SQI gate, 280ms refractory peak extraction, automatic disablement if sustained frame rate drops below 24 fps, and raw R-R persistence to daily_bio (rmssd:ppg) for downstream scoring by features/ingress.js.
+Mounts an on-demand hrv:inspect modal sheet plotting raw R-R intervals as clickable SVG vertices to toggle artifact flags, previewing live recalculated SQI/RMSSD and persisting overrides to daily_bio while invalidating stale nonlinear/spectral caches.
+Analyzes qualifying stationary captures (durS &gt;= 300 and sqi &gt;= 95) for the active baseline, computing SDNN, pNN50, algebraic Poincaré SD1/SD2 with a scatter ellipse SVG, DFA alpha-1 (linearly detrended boxes n = 4..16), and 4 Hz Hann-windowed bounded-DFT LF (0.04–0.15 Hz) and HF (0.15–0.40 Hz) spectral power with PSD plotting and ECG/respiratory-confounding disclaimers.
+Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits biometrics:daily on passing overrides, and stops all camera tracks, frame callbacks, and active sheets in dispose().
+
 ### web/kernel.js
 Microkernel substrate, multi-facet cartridge loader, dock shell, UI layer, P2P mesh transport, and offline SQLite outbox sync.
 
