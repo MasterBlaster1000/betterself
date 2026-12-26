@@ -98,14 +98,18 @@ Operates as an air-gapped, zero-import cartridge that flushes pending deletions,
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-ble.js    exports() @fileoverview connects web bluetooth or native capacitor ble heart-rate straps (service 0x180d, characteristic 0x2a37; optional battery service 0x180f / 0x2a19) and parses live bpm, r-r intervals (rrms[]), sensor contact status, and battery level. arbitrates shared gatt ownership via state.blehrowner with ble:connect-req / ble:disconnect-req events so cardio and hrv cartridges never contend for hardware locks, and performs exponential-backoff gatt reconnection on mid-workout strap drops. operates as a self-contained, zero-import cartridge that detaches gatt listeners, stops notifications, clears timers and state.blehrowner, and disconnects on dispose().">
+      <article class="card" data-search="features/cardio/cardio-ble.js  connects web bluetooth or native capacitor ble heart-rate straps (service 0x180d, characteristic 0x2a37; optional battery service 0x180f / 0x2a19) and parses live bpm, r-r intervals (rrms[]), sensor contact status, and battery level.
+arbitrates shared gatt ownership via state.blehrowner with ble:connect-req / ble:disconnect-req events so cardio and hrv cartridges never contend for hardware locks, and performs exponential-backoff gatt reconnection on mid-workout strap drops.
+operates as a self-contained, zero-import cartridge that detaches gatt listeners, stops notifications, clears timers and state.blehrowner, and disconnects on dispose().  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-ble.js</span>
           
         </div>
-        <p class="desc"><em>No module description provided.</em></p>
+        <p class="desc">Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level.
+Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops.
+Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().</p>
         
-        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level. Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops. Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().</span></li></ul>
+        
       </article>
 
       <article class="card" data-search="features/cardio/cardio-gps.js  captures gps tracks via a native capacitor background-location plugin routed through companion.js (android foreground service notification, ios background location updates), retaining the browser geolocation api strictly as a degraded web fallback with screen wake lock and a &amp;quot;keep screen awake&amp;quot; banner.
@@ -1242,8 +1246,9 @@ Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, modality 
 Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
 
 ### features/cardio/cardio-ble.js
-- **Symbols:**
-  - `exports()`: @fileoverview Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level. Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops. Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().
+Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level.
+Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops.
+Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().
 
 ### features/cardio/cardio-gps.js
 Captures GPS tracks via a native Capacitor background-location plugin routed through companion.js (Android foreground service notification, iOS background location updates), retaining the browser Geolocation API strictly as a degraded web fallback with Screen Wake Lock and a &amp;quot;Keep screen awake&amp;quot; banner.
