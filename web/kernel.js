@@ -7,7 +7,10 @@
  * - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker 250ms `clock`, Screen Wake Lock, and a shared Web Audio master `GainNode` (`duck`, `beep`, `say`).
  * - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache` and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (`state.deadLetters`).
  */
-const { tags: h, state: vState, derive, add } = globalThis.van;
+import van from 'van';
+import { joinRoom } from 'trystero';
+globalThis.van = van;
+const { tags: h, state: vState, derive, add } = van;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,day TEXT,ts INT,dur_s INT,kind TEXT,sport TEXT,srpe REAL,trimp REAL,metrics TEXT,details TEXT,track TEXT,src TEXT)`,
@@ -297,8 +300,8 @@ const flushOutbox = async (resetDead = false) => {
 
 const connectMesh = () => {
   roomInst?.leave?.(); roomInst = sendRpc = sendPub = null;
-  if (!state.roomId || !globalThis.joinRoom) return;
-  roomInst = globalThis.joinRoom({ appId: 'pocket-v1', password: state.roomPass || '' }, state.roomId);
+  if (!state.roomId || !joinRoom) return;
+  roomInst = joinRoom({ appId: 'pocket-v1', password: state.roomPass || '' }, state.roomId);
   const [txRpc, rxRpc] = roomInst.makeAction('rpc');
   const [txPub, rxPub] = roomInst.makeAction('pub');
   const [, rxSnap] = roomInst.makeAction('snap');
@@ -391,7 +394,7 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   stubs.get(path)?.forEach(off => off()); stubs.delete(path);
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
   const scopedCtx = Object.freeze({
-    van: globalThis.van, state, capabilities, signal, defer, db, assets, mesh, share, audio, ui,
+    van, state, capabilities, signal, defer, db, assets, mesh, share, audio, ui,
     clock: bindClock(signal),
     events: { emit: events.emit, on: (t, fn, o) => events.on(t, fn, { ...o, signal }) },
     timer: (fn, ms) => { const id = setInterval(fn, ms), stop = () => clearInterval(id); defer(stop); return stop; },
