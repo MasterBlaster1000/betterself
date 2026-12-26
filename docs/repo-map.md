@@ -219,9 +219,13 @@ Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen con
 Manages core workout configuration including program split, session format, coaching tone, duration, body weight, tempo BPM, equipment, and injury limitations. Writes updates directly to the SQLite kineCfg table (id='main'), stays synchronized with sibling modules via db:changed, and exposes equipment inventory and active injury limitations globally via state.athleteConstraints and the athlete:constraints event. Designed as an independently deletable settings cartridge that cleans up its subscriptions and shared state in dispose().
 
 ### features/leaderboard.js
-Defines the leaderboard cartridge, rendering a VanJS-backed &quot;Leaderboard&quot; tab that ranks cohort members by witness-verified challenge scores.
-It queries the local SQL database to sum delta values from signed proof events joined with distinct witness attestations, displaying only authors with at least one witness sorted by descending score.
-On initialization, it performs an immediate data load and subscribes to &quot;mesh:event&quot; updates for proof and witness events, returning the unsubscribe callback through dispose.
+Defines the opt-in leaderboard cartridge (defaultBundle: false), rendering a VanJS-backed
+&quot;Leaderboard&quot; tab focused on cooperative cohort goals (shared team distance/minutes targets) and
+self-comparison / consistency leagues alongside opt-in raw rank sorting.
+Removed from the default bundle based on empirical JMIR 2026 findings that global leaderboards
+demotivate lower-ranked users. Subscribes to opt-in &quot;challenge:proof&quot; events from fitness cartridges
+to automatically sign and publish verified proofs without manual cryptographic plumbing, and listens
+to &quot;mesh:event&quot; updates for proof and witness events with full cleanup in dispose().
 
 ### features/load/bio-ledger.js
 Ingests daily sleep and HRV biometric bus events and renders a reactive 7-day Load Ledger tab.
