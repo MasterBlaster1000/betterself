@@ -274,9 +274,12 @@ Persists and updates records idempotently in the SQLite sleep_logs table while r
 Pre-fills bedtime and wake time from the latest synced wearable record when available, listens for sleep:edit and wearable sync events, emits sleep:saved and biometrics:daily payloads for downstream modules, and unregisters all listeners on dispose().
 
 ### features/sleep/sleep-factors.js
-Standalone pre-sleep factor tracker that logs preset or custom lifestyle triggers with timing offsets and intensity levels alongside correlated sleep quality averages.
-Owns the SQLite sleep_factors table and performs fault-tolerant read queries against sleep_logs without importing sibling code.
-Stays synchronized with external writes via db:changed listeners and cleans up its subscription on dispose().
+Standalone pre-sleep factor tracker with structured presets (caffeine cutoff,
+alcohol servings, late heavy meal, high-intensity evening training, screen exposure) and
+clean negative timing offsets (off_h) plus event_ts/day/key/qty/unit metadata
+so sibling cartridges (hrv-chart.js, sleep-scs.js) can annotate HRV/sleep dips.
+Automatically cross-tags late workouts finished within 3 hours of bedtime from
+training_load_events using idempotent SQLite upserts and cleans up on dispose().
 
 ### features/sleep/sleep-history.js
 Standalone sleep history browser that displays recent sleep entries alongside optional wearable duration and efficiency metrics.
