@@ -266,20 +266,6 @@ Functions as an independently deletable, zero-import cartridge with loop-safe sy
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-readiness.js  evidence-based 3-signal readiness engine combining passive overnight lnrmssd/rhr trends, week-over-week volume progression with a 110% 30-day single-session spike check, and a 1-tap subjective + life-context check-in (illness, injury, travel, taper, and race-day mute).
-persists daily check-ins and weekly goals in sqlite cardio_readiness, consumes cardio:load monotony flags, and broadcasts non-alarmist readiness snapshots via cardio:readiness.
-operates as an air-gapped, zero-import cartridge with a glanceable 3-line dashboard widget and full listener cleanup in dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/cardio/cardio-readiness.js</span>
-          
-        </div>
-        <p class="desc">Evidence-based 3-signal readiness engine combining passive overnight lnRMSSD/RHR trends, week-over-week volume progression with a 110% 30-day single-session spike check, and a 1-tap subjective + life-context check-in (illness, injury, travel, taper, and race-day mute).
-Persists daily check-ins and weekly goals in SQLite cardio_readiness, consumes cardio:load monotony flags, and broadcasts non-alarmist readiness snapshots via cardio:readiness.
-Operates as an air-gapped, zero-import cartridge with a glanceable 3-line dashboard widget and full listener cleanup in dispose().</p>
-        
-        
-      </article>
-
       <article class="card" data-search="features/cardio/cardio-routes.js  displays saved and active gps tracks as paired svg route map and elevation profile plots with one-click share link generation and confirmed route deletion.
 manages sqlite cardio_routes storage, reacts to cardio:track and cardio:route updates, and persists incoming share:join community routes.
 runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().  ">
@@ -332,6 +318,30 @@ on initialization, it triggers an immediate query and subscribes to &amp;quot;me
         <p class="desc">Defines the chat cartridge, providing a VanJS-powered &amp;quot;Cohort Chat&amp;quot; tab for sending and viewing cohort-scoped messages.
 It queries the local database for the 50 most recent msg events, renders parsed message payloads reactively, and publishes new signed message events through the mesh transport using current cohort and author state.
 On initialization, it triggers an immediate query and subscribes to &amp;quot;mesh:event&amp;quot; notifications for live refreshes, exposing the teardown handler via dispose.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/daily-readiness.js  unified 5-signal daily readiness engine combining:
+(1) passive overnight lnrmssd/rhr trends from hrv_logs and biometrics:daily,
+(2) sleep consistency score and duration from sleep_logs,
+(3) cross-modality weekly volume progression from daily_load_ledger (with cardio_sessions fallback),
+(4) 1-tap subjective + life-context check-in (illness, injury, travel, taper, race-day mute), and
+(5) optional menstrual cycle phase adjustment (state.cyclephase) to prevent false fatigue alerts.
+publishes plain-language actionable guidance via state.dailyreadiness, readiness:updated, and cardio:readiness,
+persists check-ins idempotently in sqlite cardio_readiness, and cleans up all listeners in dispose().  ">
+        <div class="card-header">
+          <span class="file-path">features/daily-readiness.js</span>
+          
+        </div>
+        <p class="desc">Unified 5-signal daily readiness engine combining:
+(1) passive overnight lnRMSSD/RHR trends from hrv_logs and biometrics:daily,
+(2) Sleep Consistency Score and duration from sleep_logs,
+(3) cross-modality weekly volume progression from daily_load_ledger (with cardio_sessions fallback),
+(4) 1-tap subjective + life-context check-in (illness, injury, travel, taper, race-day mute), and
+(5) optional menstrual cycle phase adjustment (state.cyclePhase) to prevent false fatigue alerts.
+Publishes plain-language actionable guidance via state.dailyReadiness, readiness:updated, and cardio:readiness,
+persists check-ins idempotently in SQLite cardio_readiness, and cleans up all listeners in dispose().</p>
         
         
       </article>
@@ -1321,11 +1331,6 @@ Persists athlete heart-rate zone thresholds, calibration provenance, rolling res
 Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection across workout logs, synced readiness records, and biometrics:daily events.
 Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
 
-### features/cardio/cardio-readiness.js
-Evidence-based 3-signal readiness engine combining passive overnight lnRMSSD/RHR trends, week-over-week volume progression with a 110% 30-day single-session spike check, and a 1-tap subjective + life-context check-in (illness, injury, travel, taper, and race-day mute).
-Persists daily check-ins and weekly goals in SQLite cardio_readiness, consumes cardio:load monotony flags, and broadcasts non-alarmist readiness snapshots via cardio:readiness.
-Operates as an air-gapped, zero-import cartridge with a glanceable 3-line dashboard widget and full listener cleanup in dispose().
-
 ### features/cardio/cardio-routes.js
 Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation and confirmed route deletion.
 Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, and persists incoming share:join community routes.
@@ -1345,6 +1350,16 @@ Runs as an independently deletable, zero-import cartridge with toast fallbacks w
 Defines the chat cartridge, providing a VanJS-powered &amp;quot;Cohort Chat&amp;quot; tab for sending and viewing cohort-scoped messages.
 It queries the local database for the 50 most recent msg events, renders parsed message payloads reactively, and publishes new signed message events through the mesh transport using current cohort and author state.
 On initialization, it triggers an immediate query and subscribes to &amp;quot;mesh:event&amp;quot; notifications for live refreshes, exposing the teardown handler via dispose.
+
+### features/daily-readiness.js
+Unified 5-signal daily readiness engine combining:
+(1) passive overnight lnRMSSD/RHR trends from hrv_logs and biometrics:daily,
+(2) Sleep Consistency Score and duration from sleep_logs,
+(3) cross-modality weekly volume progression from daily_load_ledger (with cardio_sessions fallback),
+(4) 1-tap subjective + life-context check-in (illness, injury, travel, taper, race-day mute), and
+(5) optional menstrual cycle phase adjustment (state.cyclePhase) to prevent false fatigue alerts.
+Publishes plain-language actionable guidance via state.dailyReadiness, readiness:updated, and cardio:readiness,
+persists check-ins idempotently in SQLite cardio_readiness, and cleans up all listeners in dispose().
 
 ### features/hrv/hrv-ble.js
 Captures Tier 1 heart rate R-R intervals from BLE chest straps via native BLE APIs or the Web Bluetooth GATT Heart Rate service.
