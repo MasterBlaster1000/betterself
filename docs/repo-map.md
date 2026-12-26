@@ -122,8 +122,10 @@ Writes imported or entered measurements to hrv_logs idempotently, updates reacti
 Operates as a standalone, zero-import cartridge that provisions hrv_logs independently and guards asynchronous writes with dispose().
 
 ### features/hrv/hrv-nonlinear.js
+Optional research cartridge (excluded from default bundle: requires ≥300s captures at ≥95% SQI with minimal consumer actionability).
 Calculates 5-minute time-domain and nonlinear biometrics—SDNN, pNN50, Poincaré SD1/SD2, and detrended fluctuation analysis (DFA α1)—alongside a Poincaré scatter SVG.
 Loads qualifying hrv_logs captures (&gt;=300s duration and &gt;=95% SQI) in response to db:changed and follows active baseline switches via hrv:pair.
+Methodological disclaimer: DFA α1 and Poincaré metrics require stationary ECG-grade chest-strap recordings and are informational research metrics, not diagnostic tools.
 Operates as a zero-import, air-gapped analytics cartridge that ensures hrv_logs schema readiness and unregisters all listeners on dispose().
 
 ### features/hrv/hrv-ppg.js
