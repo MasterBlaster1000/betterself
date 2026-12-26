@@ -1,7 +1,7 @@
 /**
-- @fileoverview Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level.
-- Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops.
-- Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().
+* @fileoverview Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level.
+* Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops.
+* Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().
  */
 export default ({ van, tags, toast, native, state, emit, on }) => {
   const { article, div, button, small, b } = tags, unsubs = [], st = state || {};
