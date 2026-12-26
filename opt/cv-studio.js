@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Lazy-loaded (`defaultBundle: false`, `opt-in:studio`) camera studio uniting an OffscreenCanvas pose Worker, joint-angle voice coach, and headroom-safe OPFS form-review recorder.
+ *
+ * - Requests webcam permissions strictly on explicit user tap or `cv:open`, sharing one `MediaStream` across live pose estimation and video recording; spawns an inline `OffscreenCanvas` Web Worker transferring zero-copy `ImageBitmap` frames and runs a 3-second luma (`16x16` mean `35..235`) and landmark margin (`0.05..0.95`) gate that degrades cleanly to timer-only workout playback on failure.
+ * - Evaluates 3-point `atan2` joint angles (wired identically to a manual `40–180°` test slider) through an eccentric (`<95°`) / concentric (`>160°`) Schmitt trigger to count reps and tempo (`state.cvReps`, `kine:cv-rep`), delivering tone- and voiceURI-configured coaching cues (`kv_cfg('kine_cfg')`) via `ctx.audio.duck` + `ctx.audio.say` with a silent toggle.
+ * - Streams `MediaRecorder` WebM form clips into OPFS `cv_clips/` (`tmp_<ts>.webm` promotable to `keep_<ts>.webm`), blocking recordings at the 150 MB cap or below 64 MB free origin headroom to protect `snap.sqlite` OPFS mirroring, with live quota bars, playback, download, and purge controls.
+ * - Side effects: Acquires camera hardware, spawns a Web Worker, writes/deletes OPFS `cv_clips/` files, persists `voiceURI` to `kv_cfg`, and auto-purges unkept `tmp_*` clips whenever workouts end and inside `dispose()` alongside full track, recorder, speech, Worker, and URL teardown.
+ */
 export const meta = { defaultBundle: false, tier: 'opt-in:studio' };
 
 export default function init(ctx) {
