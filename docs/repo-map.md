@@ -1,7 +1,7 @@
 ### features/cardio/adv/cardio-export.js
-Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
-Synchronizes its route list from SQLite cardio_routes on cardio:route changes and tracks live selections via cardio:track events.
-Functions as a standalone, zero-import cartridge with safe empty-table fallbacks and listener cleanup in dispose().
+Serializes selected, active, or batch GPS tracks and cardio sessions into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
+Synchronizes routes from SQLite cardio_routes and sessions/laps from cardio_sessions on cardio:route / cardio:session changes, and tracks live selections via cardio:track events.
+Registers opt-in pro-lab tier metadata (tier: 'opt-in:pro-lab'), supports date-filtered batch exports, emits TCX  splits, and writes GPX gpxtpx:TrackPointExtension tags for HR, cadence, and power.
 
 ### features/cardio/adv/cardio-import.js
 Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
