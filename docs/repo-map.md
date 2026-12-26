@@ -254,11 +254,6 @@ Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, soreness, an
 Reads manual sessions from SQLite recovery_logs and auto-ingested training:load sessions from recovery_decay_loads, consumes null-safe unified state.dailyReadiness, publishes per-muscle readiness percentages to state.muscleReadiness, emits recovery:log, and refreshes on db:changed, recovery:logged, and training:load.
 Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener/row teardown in dispose().
 
-### features/recovery/recovery-log.js
-Captures post-workout recovery metrics—including modality, duration, CR-10/Borg RPE, fatigue, and notes—via a modal, global action, and command palette entry.
-Persists entries to the SQLite recovery_logs table, listens for recovery:log and workout completion events, emits recovery:logged, and triggers load summary toasts.
-Operates as an isolated, zero-import vertical cartridge that remains functional if sibling modules are deleted and cleans up all subscriptions via dispose().
-
 ### features/recovery/recovery-protocols.js
 Displays actionable post-session recovery checklists tailored to strength or cardio modalities, covering active recovery, mobility, foam rolling, sleep/hydration, and thermal therapy.
 Queries the latest logged modality from the SQLite recovery_logs table, updates automatically on db:changed and recovery:logged, and emits recovery:log to trigger session entry.

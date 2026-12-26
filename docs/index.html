@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 83 of 83 modules</div>
+    <div class="stats" id="stats">Showing 82 of 82 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-export.js  serializes selected, active, or batch gps tracks and cardio sessions into downloadable .gpx 1.1 or .tcx xml files and archives generated blobs through assets.put.
@@ -742,20 +742,6 @@ operates as an independently deletable, zero-import vertical cartridge with stri
         <p class="desc">Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, soreness, and high-impact cardio to render a 7-day readiness calendar, decay rationales, and a compact Muscle Readiness row for the unified Readiness widget.
 Reads manual sessions from SQLite recovery_logs and auto-ingested training:load sessions from recovery_decay_loads, consumes null-safe unified state.dailyReadiness, publishes per-muscle readiness percentages to state.muscleReadiness, emits recovery:log, and refreshes on db:changed, recovery:logged, and training:load.
 Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener/row teardown in dispose().</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="features/recovery/recovery-log.js  captures post-workout recovery metrics—including modality, duration, cr-10/borg rpe, fatigue, and notes—via a modal, global action, and command palette entry.
-persists entries to the sqlite recovery_logs table, listens for recovery:log and workout completion events, emits recovery:logged, and triggers load summary toasts.
-operates as an isolated, zero-import vertical cartridge that remains functional if sibling modules are deleted and cleans up all subscriptions via dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/recovery/recovery-log.js</span>
-          
-        </div>
-        <p class="desc">Captures post-workout recovery metrics—including modality, duration, CR-10/Borg RPE, fatigue, and notes—via a modal, global action, and command palette entry.
-Persists entries to the SQLite recovery_logs table, listens for recovery:log and workout completion events, emits recovery:logged, and triggers load summary toasts.
-Operates as an isolated, zero-import vertical cartridge that remains functional if sibling modules are deleted and cleans up all subscriptions via dispose().</p>
         
         
       </article>
@@ -1522,11 +1508,6 @@ It functions as an air-gapped presentation cartridge without a Home dashboard wi
 Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, soreness, and high-impact cardio to render a 7-day readiness calendar, decay rationales, and a compact Muscle Readiness row for the unified Readiness widget.
 Reads manual sessions from SQLite recovery_logs and auto-ingested training:load sessions from recovery_decay_loads, consumes null-safe unified state.dailyReadiness, publishes per-muscle readiness percentages to state.muscleReadiness, emits recovery:log, and refreshes on db:changed, recovery:logged, and training:load.
 Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener/row teardown in dispose().
-
-### features/recovery/recovery-log.js
-Captures post-workout recovery metrics—including modality, duration, CR-10/Borg RPE, fatigue, and notes—via a modal, global action, and command palette entry.
-Persists entries to the SQLite recovery_logs table, listens for recovery:log and workout completion events, emits recovery:logged, and triggers load summary toasts.
-Operates as an isolated, zero-import vertical cartridge that remains functional if sibling modules are deleted and cleans up all subscriptions via dispose().
 
 ### features/recovery/recovery-protocols.js
 Displays actionable post-session recovery checklists tailored to strength or cardio modalities, covering active recovery, mobility, foam rolling, sleep/hydration, and thermal therapy.
