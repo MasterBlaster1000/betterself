@@ -298,22 +298,33 @@ const flushOutbox = async (resetDead = false) => {
   } finally { flushing = false; }
 };
 
-const connectMesh = () => {
-  roomInst?.leave?.(); roomInst = sendRpc = sendPub = null;
+const connectMesh = async () => {
+  await roomInst?.leave?.();
+  roomInst = sendRpc = sendPub = null;
   if (!state.roomId || !joinRoom) return;
-  roomInst = joinRoom({ appId: 'pocket-v1', password: state.roomPass || '' }, state.roomId);
-  const [txRpc, rxRpc] = roomInst.makeAction('rpc');
-  const [txPub, rxPub] = roomInst.makeAction('pub');
-  const [, rxSnap] = roomInst.makeAction('snap');
-  sendRpc = txRpc; sendPub = txPub;
-  roomInst.onPeerJoin(id => { state.phoneId = id; ui.toast('Companion linked'); flushOutbox(); });
-  roomInst.onPeerLeave(id => { if (state.phoneId === id) state.phoneId = null; });
-  rxRpc(msg => {
+
+  roomInst = joinRoom({ appId: state.appId || 'pocket-v1', password: state.roomPass || '' }, state.roomId);
+  const rpcAct = roomInst.makeAction('rpc');
+  const pubAct = roomInst.makeAction('pub');
+  const snapAct = roomInst.makeAction('snap');
+
+  sendRpc = (payload, target) => rpcAct.send(payload, { target });
+  sendPub = payload => pubAct.send(payload);
+
+  roomInst.onPeerJoin(({ peerId }) => { state.phoneId = peerId; ui.toast('Companion linked'); flushOutbox(); });
+  roomInst.onPeerLeave(({ peerId }) => { if (state.phoneId === peerId) state.phoneId = null; });
+
+  rpcAct.onMessage(msg => {
     const p = rpcWait.get(msg?.id);
     if (p) { rpcWait.delete(msg.id); msg.err ? p.rej(new Error(msg.err)) : p.res(msg.res); }
   });
-  rxPub((msg, peer) => { events.emit('mesh:event', { ...msg, peer }); if (msg?.topic) events.emit(`mesh:${msg.topic}`, msg.payload); });
-  rxSnap(async (chunk, _peer, meta = {}) => {
+
+  pubAct.onMessage((msg, { peerId }) => {
+    events.emit('mesh:event', { ...msg, peer: peerId });
+    if (msg?.topic) events.emit(`mesh:${msg.topic}`, msg.payload);
+  });
+
+  snapAct.onMessage(async (chunk, { metadata: meta = {} }) => {
     if (!snapStream || meta.offset === 0) {
       navigator.storage?.persist?.();
       snapRecv = 0;
@@ -332,8 +343,9 @@ const mesh = {
       const id = crypto.randomUUID();
       return new Promise((res, rej) => {
         const t = setTimeout(() => { rpcWait.delete(id); rej(new Error('rpc-timeout')); }, 12000);
-        rpcWait.set(id, { res: v => (clearTimeout(t), res(v)), rej: e => (clearTimeout(t), rej(e)) });
-        sendRpc({ id, ns, fn, args }, state.phoneId);
+        const fail = e => { clearTimeout(t); rpcWait.delete(id); rej(e); };
+        rpcWait.set(id, { res: v => (clearTimeout(t), res(v)), rej: fail });
+        sendRpc({ id, ns, fn, args }, state.phoneId).catch(fail);
       });
     }
     if (ns !== 'db' && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
@@ -342,7 +354,7 @@ const mesh = {
     }
     return Promise.reject(new Error('offline'));
   },
-  publish(topic, payload) { sendPub?.({ topic, payload }); events.emit('mesh:event', { topic, payload, local: true }); },
+  publish(topic, payload) { sendPub?.({ topic, payload })?.catch?.(() => {}); events.emit('mesh:event', { topic, payload, local: true }); },
   flush: (resetDead = true) => flushOutbox(resetDead)
 };
 events.on('mesh:reconnect', connectMesh);
