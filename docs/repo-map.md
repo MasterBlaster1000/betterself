@@ -13,9 +13,8 @@ Embeds into the main Cardio settings drawer (no standalone top-level dock tab) a
 Functions as a standalone, zero-import cartridge that cleans up listeners and drawer registrations in dispose().
 
 ### features/cardio/cardio-activity.js
-Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
-Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, and cardio:track emission for GPS map views.
-Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
+- **Symbols:**
+  - `exports()`: @fileoverview Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget. Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, modality and date-range filter chips, inline source indicators (wearable-synced, imported, live-recorded), Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, cardio:track emission for GPS map views, and training:load-updated / training:load-deleted event emissions. Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
 
 ### features/cardio/cardio-ble.js
 - **Symbols:**
