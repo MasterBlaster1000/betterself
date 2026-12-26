@@ -373,14 +373,14 @@ Performs Day-1 30-to-60-day historical backfill on initial provider connection t
 
 ### kernel/kernel-dock.js
 Implements the kernel-dock shell cartridge that composes
-loaded feature cartridges into a main view container and persistent
-navigation dock. It aggregates nav, tab, widget, action, and drawer
-descriptors—synthesizing a grid-based Home view when widgets exist, rendering
-live/offline outbox and command-palette triggers, and executing actions or
-drawers via UI sheets with toast feedback. As side effects, it keeps
-state.activeView synchronized with URL query parameters and navigation
-events through global popstate and nav:change listeners that are removed
-when dispose() is called.
+loaded feature cartridges into a main view container and a 5-pillar
+persistent navigation dock (Home, Train, Sleep, Recovery,
+Body/More) with contextual secondary sub-tabs per pillar. Enforces a
+curated Home dashboard widget budget (5 default priority cards, max 6 active)
+with user reordering and hide/show toggles persisted in localStorage, and
+reactively respects cartridge tier and hiddenWhenEmpty metadata. Keeps
+state.activeView synchronized with URL query parameters and nav:change
+events, cleaning up all listeners inside dispose().
 
 ### kernel/kernel-sync.js
 Implements the kernel-sync cartridge to manage offline
