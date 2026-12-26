@@ -1,0 +1,342 @@
+export default function init(ctx) {
+  const { van, state, db, mesh, events, ui, clock, wake, defer } = ctx;
+  const { tags: h, state: vState, derive } = van;
+  const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
+  const toMs = t => (t < 1e12 ? t * 1e3 : t);
+
+  let bleDev, hrChar, battVal = null, bleRetry = 0, bleTimer, capBleId, capStopBle;
+  const bleOn = vState(false), capOn = vState(false), capSec = vState(0), capDur = vState(60), capRes = vState(null);
+  let capBuf = [], capT0 = 0, capClockOff, scoring = false, syncing = false;
+
+  const parseHr = dv => {
+    const f = dv.getUint8(0);
+    let o = 1;
+    const bpm = f & 1 ? (o += 2, dv.getUint16(1, true)) : dv.getUint8(o++);
+    const contact = (f & 4) ? !!(f & 2) : null;
+    if (f & 8) o += 2;
+    const rrMs = [];
+    if (f & 16) while (o + 1 < dv.byteLength) { rrMs.push(dv.getUint16(o, true) * 125 / 128); o += 2; }
+    return { bpm, rrMs, contact };
+  };
+
+  const onHrFrame = dv => {
+    const f = parseHr(dv);
+    const frame = { ...f, batt: battVal, ts: Date.now() };
+    state.bleHr = frame;
+    events.emit('ble:hr', frame);
+    if (capOn.val && f.rrMs.length) capBuf.push(...f.rrMs);
+  };
+
+  const scoreRr = rr => {
+    const n = rr.length;
+    if (!n) return { sqi: 0, durS: 0, rmssd: 0, ln: null, rhr: null, artifacts: [], rejected: true, lowConf: false };
+    const artifacts = [], clean = [];
+    let durMs = 0, sumClean = 0, sqDiff = 0, diffN = 0, prevClean = -2;
+    for (let i = 0; i < n; i++) {
+      durMs += rr[i];
+      const w = rr.slice(Math.max(0, i - 2), Math.min(n, i + 3)).sort((a, b) => a - b);
+      const med = w[w.length >> 1];
+      if (!med || Math.abs(rr[i] - med) / med > 0.2) artifacts.push(i);
+      else {
+        clean.push(rr[i]); sumClean += rr[i];
+        if (prevClean === i - 1) { const d = rr[i] - rr[i - 1]; sqDiff += d * d; diffN++; }
+        prevClean = i;
+      }
+    }
+    const sqi = +(100 * clean.length / n).toFixed(1), durS = +(durMs / 1000).toFixed(1);
+    const rmssd = diffN ? +Math.sqrt(sqDiff / diffN).toFixed(2) : 0;
+    const ln = rmssd > 0 ? +Math.log(rmssd).toFixed(4) : null;
+    const rhr = clean.length ? +(60000 / (sumClean / clean.length)).toFixed(1) : null;
+    const rejected = durS < 60 || sqi < 80;
+    return { sqi, durS, rmssd, ln, rhr, artifacts, rejected, lowConf: !rejected && sqi < 85 };
+  };
+
+  const persistHrv = async (day, key, rr, extraMeta = {}, prio = 1) => {
+    const s = scoreRr(rr);
+    const meta = { ...extraMeta, rr, ...s, ts: extraMeta.ts || Date.now() };
+    await db.exec(
+      `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv',?,?,?,?)`,
+      [day, key, s.rejected ? null : s.ln, JSON.stringify(meta), prio],
+      ['daily_bio']
+    );
+    if (s.sqi < 80) events.emit('hrv:inspect', { day, key, sqi: s.sqi });
+    else if (!s.rejected) events.emit('biometrics:daily', { day, kind: 'hrv', key, ...s });
+    return s;
+  };
+
+  const scorePending = async () => {
+    if (scoring) return;
+    scoring = true;
+    try {
+      const rows = await db.query(`SELECT day,key,meta,prio FROM daily_bio WHERE kind='hrv' AND json_extract(meta,'$.sqi') IS NULL`).catch(() => []);
+      for (const r of rows) {
+        const m = JSON.parse(r.meta || '{}');
+        if (m.rr?.length) await persistHrv(r.day, r.key, m.rr, m, r.prio ?? 2);
+      }
+    } finally { scoring = false; }
+  };
+
+  const detachBle = async () => {
+    clearTimeout(bleTimer); bleTimer = null;
+    try { await hrChar?.stopNotifications?.(); } catch {}
+    hrChar?.removeEventListener?.('characteristicvaluechanged', onCharEvt);
+    bleDev?.removeEventListener?.('gattserverdisconnected', onGattDrop);
+    try { bleDev?.gatt?.disconnect?.(); } catch {}
+    try { await capStopBle?.(); } catch {}
+    hrChar = capStopBle = capBleId = null; bleOn.val = false;
+  };
+
+  const onCharEvt = e => onHrFrame(e.target.value);
+  const attachGatt = async dev => {
+    const srv = await dev.gatt.connect();
+    const hrSvc = await srv.getPrimaryService(0x180d);
+    hrChar = await hrSvc.getCharacteristic(0x2a37);
+    hrChar.addEventListener('characteristicvaluechanged', onCharEvt);
+    await hrChar.startNotifications();
+    try {
+      const bChar = await (await srv.getPrimaryService(0x180f)).getCharacteristic(0x2a19);
+      battVal = (await bChar.readValue()).getUint8(0);
+    } catch { battVal = null; }
+    bleRetry = 0; bleOn.val = true;
+  };
+
+  const onGattDrop = () => {
+    bleOn.val = false;
+    if (!(state.cardioActive || state.kineActive || capOn.val) || !bleDev) return;
+    const wait = Math.min(32000, 1000 * 2 ** bleRetry++);
+    bleTimer = setTimeout(() => attachGatt(bleDev).catch(onGattDrop), wait);
+  };
+
+  const connectBle = async () => {
+    if (bleOn.val) return true;
+    const capBle = globalThis.Capacitor?.Plugins?.BluetoothLe;
+    if (capBle) {
+      await capBle.initialize();
+      const d = await capBle.requestDevice({ services: ['0000180d-0000-1000-8000-00805f9b34fb'], optionalServices: ['0000180f-0000-1000-8000-00805f9b34fb'] });
+      capBleId = d.deviceId;
+      await capBle.connect({ deviceId: capBleId }, onGattDrop);
+      try { battVal = (await capBle.read({ deviceId: capBleId, service: '0000180f-0000-1000-8000-00805f9b34fb', characteristic: '00002a19-0000-1000-8000-00805f9b34fb' })).getUint8(0); } catch {}
+      await capBle.startNotifications({ deviceId: capBleId, service: '0000180d-0000-1000-8000-00805f9b34fb', characteristic: '00002a37-0000-1000-8000-00805f9b34fb' }, onHrFrame);
+      capStopBle = () => capBle.disconnect({ deviceId: capBleId });
+      bleOn.val = true; return true;
+    }
+    if (state.phoneId) {
+      const ok = await mesh.rpc('ble', 'connect', [{ service: 0x180d, char: 0x2a37, batt: 0x180f }]).catch(() => false);
+      if (ok) { bleOn.val = true; capStopBle = () => mesh.rpc('ble', 'disconnect', []); return true; }
+    }
+    if (!navigator.bluetooth) { ui.toast('BLE unavailable'); return false; }
+    bleDev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }], optionalServices: [0x180f] });
+    bleDev.addEventListener('gattserverdisconnected', onGattDrop);
+    await attachGatt(bleDev);
+    return true;
+  };
+
+  const stopCapture = async (save = false) => {
+    capClockOff?.(); capClockOff = null;
+    if (!capOn.val) return;
+    capOn.val = false;
+    if (!save) return;
+    const meta = { posture: 'seated', ctx: [], ...(state.hrvMeta || {}), src: 'ble' };
+    const res = await persistHrv(isoDay(), 'rmssd:ble', capBuf, meta, 1);
+    capRes.val = res;
+    ui.toast(res.rejected ? `HRV rejected (SQI ${res.sqi}%)` : `HRV saved: ${res.rmssd}ms${res.lowConf ? ' (Low conf)' : ''}`);
+  };
+
+  const startCapture = async () => {
+    if (!(await connectBle())) return;
+    capBuf = []; capRes.val = null; capT0 = Date.now(); capSec.val = 0; capOn.val = true;
+    capClockOff = clock(now => {
+      const el = Math.floor((now - capT0) / 1000);
+      capSec.val = el;
+      if (el >= capDur.val) stopCapture(true);
+    });
+  };
+
+  // --- BACKGROUND GPS + WEB WAKE-LOCK FALLBACK ---
+  let gpsNativeId = null, gpsWebId = null, gpsWake = null, prevPt = null, lastEle = null;
+  let distM = 0, eleGainM = 0, eleLossM = 0, track = [];
+
+  const haversine = (a, b) => {
+    const R = 6371e3, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;
+    const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+  };
+
+  const onGpsPt = p => {
+    if (!p || p.lat == null || p.lon == null || state.cardioPaused) return;
+    const ele = p.ele ?? p.altitude ?? 0, acc = p.acc ?? p.accuracy ?? 99, ts = p.ts || Date.now();
+    const hr = state.bleHr?.bpm ?? null;
+    const pt = [p.lat, p.lon, ele, ts, hr, null, null, acc];
+    if (prevPt) distM += haversine(prevPt, pt);
+    if (lastEle != null && Math.abs(ele - lastEle) >= 2) {
+      if (ele > lastEle) eleGainM += ele - lastEle; else eleLossM += lastEle - ele;
+      lastEle = ele;
+    } else if (lastEle == null) lastEle = ele;
+    prevPt = pt; track.push(pt);
+    events.emit('gps:delta', { pt, distM: +distM.toFixed(1), eleGainM: +eleGainM.toFixed(1), eleLossM: +eleLossM.toFixed(1), accuracyM: acc });
+    events.emit('cardio:track', { track, distM, eleGainM, eleLossM, live: true });
+  };
+
+  const stopGps = async () => {
+    if (gpsNativeId != null) { await mesh.rpc('geo', 'stop', [gpsNativeId]).catch(() => {}); gpsNativeId = null; }
+    if (gpsWebId != null) { navigator.geolocation?.clearWatch(gpsWebId); gpsWebId = null; }
+    await gpsWake?.release?.().catch(() => {}); gpsWake = null;
+    state.gpsWebFallback = false; prevPt = null;
+  };
+
+  const startGps = async (opts = {}) => {
+    await stopGps();
+    if (opts.reset !== false) { distM = eleGainM = eleLossM = 0; track = []; prevPt = lastEle = null; }
+    try {
+      gpsNativeId = await mesh.rpc('geo', 'watch', [opts]);
+      if (gpsNativeId != null) return 'native';
+    } catch {}
+    if (!navigator.geolocation) { ui.toast('Geolocation unavailable'); return null; }
+    state.gpsWebFallback = true;
+    gpsWake = await wake();
+    gpsWebId = navigator.geolocation.watchPosition(
+      pos => onGpsPt({ lat: pos.coords.latitude, lon: pos.coords.longitude, ele: pos.coords.altitude, acc: pos.coords.accuracy, ts: pos.timestamp }),
+      () => {}, { enableHighAccuracy: true, maximumAge: 1000 }
+    );
+    return 'web';
+  };
+
+  state.gpsApi = { start: startGps, stop: stopGps, reset: () => { distM = eleGainM = eleLossM = 0; track = []; prevPt = lastEle = null; }, getTrack: () => [...track] };
+  derive(() => { if (state.cardioPaused) prevPt = null; });
+
+  // --- SINGLE-PASS WEARABLE HUB & 30-60d BACKFILL ---
+  const fetchOAuth = async (tokens, days) => {
+    const start = isoDay(Date.now() - days * 864e5), end = isoDay(), out = { steps: [], hrv: [], rhr: [], sleep: [], workouts: [], body: [], cycle: [] };
+    const get = (u, tok) => fetch(u, { headers: { Authorization: `Bearer ${tok}` } }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (tokens.oura) {
+      const [slp, act] = await Promise.all([
+        get(`https://api.ouraring.com/v2/usercollection/sleep?start_date=${start}&end_date=${end}`, tokens.oura),
+        get(`https://api.ouraring.com/v2/usercollection/daily_activity?start_date=${start}&end_date=${end}`, tokens.oura)
+      ]);
+      for (const s of slp?.data || []) {
+        if (s.average_hrv) out.hrv.push({ day: s.day, val: s.average_hrv, metric: 'rmssd', source: 'oura' });
+        if (s.lowest_heart_rate) out.rhr.push({ day: s.day, val: s.lowest_heart_rate, source: 'oura' });
+        if (s.total_sleep_duration) out.sleep.push({ day: s.day, netMin: Math.round(s.total_sleep_duration / 60), eff: s.efficiency, source: 'oura' });
+      }
+      for (const a of act?.data || []) if (a.steps) out.steps.push({ day: a.day, count: a.steps, prio: 3, source: 'oura' });
+    }
+    if (tokens.google) {
+      const g = await get(`https://www.googleapis.com/fitness/v1/users/me/sessions?startTime=${start}T00:00:00Z`, tokens.google);
+      for (const w of g?.session || []) out.workouts.push({ ts: +w.startTimeMillis, dur_s: Math.round((+w.endTimeMillis - +w.startTimeMillis) / 1000), sport: w.name || 'cardio', source: 'google' });
+    }
+    if (tokens.fitbit) {
+      const fb = await get(`https://api.fitbit.com/1/user/-/hrv/date/${start}/${end}.json`, tokens.fitbit);
+      for (const x of fb?.hrv || []) if (x.value?.dailyRmssd) out.hrv.push({ day: x.dateTime, val: x.value.dailyRmssd, metric: 'rmssd', source: 'fitbit' });
+    }
+    return out;
+  };
+
+  const syncWearables = async () => {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const cfgRows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('wearable_last_sync','oauth_tokens')`).catch(() => []);
+      const cfg = Object.fromEntries(cfgRows.map(r => [r.k, r.v]));
+      const days = cfg.wearable_last_sync ? 7 : 60, tokens = JSON.parse(cfg.oauth_tokens || '{}');
+      const [hub, oa] = await Promise.all([
+        mesh.rpc('health', 'sync', [{ days }]).catch(() => ({})),
+        Object.keys(tokens).length ? fetchOAuth(tokens, days) : Promise.resolve({})
+      ]);
+      const pick = k => [...(hub?.[k] || []), ...(oa?.[k] || [])];
+      const stmts = [], cutTs = Date.now() - (days + 1) * 864e5;
+      for (const s of pick('steps')) {
+        const day = s.day || isoDay(toMs(s.ts || Date.now()));
+        stmts.push([
+          `INSERT INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'steps','main',?,?,?) ON CONFLICT(day,kind,key) DO UPDATE SET val=excluded.val,meta=excluded.meta,prio=excluded.prio WHERE excluded.prio<=daily_bio.prio`,
+          [day, s.count ?? s.val ?? 0, JSON.stringify({ src: s.source || 'hub' }), s.prio ?? 2]
+        ]);
+      }
+      for (const x of pick('hrv')) {
+        const v = x.val ?? x.value; if (!(v > 0)) continue;
+        const src = (x.source || 'hub').toLowerCase(), isHk = /healthkit|apple|hk/.test(src) || x.metric === 'sdnn';
+        const key = isHk ? 'sdnn:hk' : `rmssd:${src}`, day = x.day || isoDay(toMs(x.ts || Date.now()));
+        stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv',?,?,?,2)`, [day, key, +Math.log(v).toFixed(4), JSON.stringify({ rawMs: v, metric: isHk ? 'sdnn' : 'rmssd', sqi: 100, src }), ]]);
+      }
+      for (const r of pick('rhr')) {
+        const v = r.val ?? r.bpm; if (!(v > 0)) continue;
+        stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'rhr',?,?,?,2)`, [r.day || isoDay(toMs(r.ts || Date.now())), r.source || 'hub', v, JSON.stringify({ src: r.source || 'hub' })]]);
+      }
+      for (const b of pick('body')) {
+        const kg = b.kg ?? b.val; if (!(kg > 0)) continue;
+        stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'body','weight',?,?,2)`, [b.day || isoDay(toMs(b.ts || Date.now())), kg, JSON.stringify({ bf: b.bf, src: b.source || 'hub' })]]);
+      }
+      let latestSleep = null;
+      for (const s of pick('sleep')) {
+        const day = s.day || isoDay(toMs(s.ts || Date.now())), src = s.source || 'hub', net = s.netMin ?? s.val ?? 0;
+        const meta = { bedMin: s.bedMin, wakeMin: s.wakeMin, eff: s.eff, stages: s.stages, src };
+        stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'sleep',?,?,?,2)`, [day, `wearable:${src}`, net, JSON.stringify(meta)]]);
+        if (!latestSleep || day >= latestSleep.day) latestSleep = { day, netMin: net, ...meta };
+      }
+      if (latestSleep) state.wearableSleep = latestSleep;
+      const cyc = pick('cycle'); if (cyc.length) state.cyclePhase = cyc[cyc.length - 1].phase || cyc[cyc.length - 1];
+
+      const wList = pick('workouts');
+      if (wList.length) {
+        const existing = await db.query(`SELECT id,ts,dur_s,metrics,track FROM sessions WHERE kind='cardio' AND ts>=?`, [cutTs]).catch(() => []);
+        for (const w of wList) {
+          const ts = toMs(w.ts || Date.now()), dur = w.dur_s || w.duration || 0;
+          const m = { distM: w.distM, eleGainM: w.eleGainM, hrAvg: w.hrAvg, hrMax: w.hrMax, wattsAvg: w.wattsAvg, kcal: w.kcal };
+          const dup = existing.find(e => Math.abs(e.ts - ts) <= 60000 && Math.abs(e.dur_s - dur) <= Math.max(1, e.dur_s) * 0.05);
+          if (dup) {
+            const curM = JSON.parse(dup.metrics || '{}'), merged = { ...m };
+            for (const k of Object.keys(curM)) if (curM[k] != null) merged[k] = curM[k];
+            stmts.push([`UPDATE sessions SET metrics=?,track=COALESCE(track,?) WHERE id=?`, [JSON.stringify(merged), w.track ? JSON.stringify(w.track) : null, dup.id]]);
+          } else {
+            const id = w.id || `w_${w.source || 'hub'}_${ts}`;
+            stmts.push([
+              `INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'cardio',?,?,?,?,?,?,?)`,
+              [id, w.day || isoDay(ts), ts, dur, w.sport || 'run', w.srpe ?? null, w.trimp ?? null, JSON.stringify(m), '{}', w.track ? JSON.stringify(w.track) : null, `wearable:${w.source || 'hub'}`]
+            ]);
+          }
+        }
+      }
+      stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('wearable_last_sync',?)`, [String(Date.now())]]);
+      if (stmts.length) await db.batch(stmts, ['daily_bio', 'sessions', 'kv_cfg']);
+      events.emit('wearable:sync', { days, sleep: latestSleep, workouts: wList.length });
+      events.emit('biometrics:daily', { day: isoDay(), backfillDays: days });
+      if (wList.length) events.emit('training:load', { source: 'wearable', count: wList.length });
+      ui.toast(`Synced ${days}d wearable history`);
+    } finally { syncing = false; }
+  };
+
+  const renderHrvSheet = () => {
+    const meta = () => ({ posture: 'seated', ctx: [], ...(state.hrvMeta || {}) });
+    const setMeta = patch => { state.hrvMeta = { ...meta(), ...patch }; };
+    return h.div({ style: 'display:grid;gap:10px' },
+      h.h3({ style: 'margin:0' }, 'Morning HRV Capture'),
+      h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+        h.button({ onclick: connectBle }, () => bleOn.val ? `BLE Connected (${state.bleHr?.bpm ?? '--'} bpm)` : 'Connect HR Strap'),
+        h.select({ onchange: e => { capDur.val = +e.target.value; } }, ...[60, 90, 120].map(s => h.option({ value: s, selected: capDur.val === s }, `${s}s`))),
+        h.select({ onchange: e => setMeta({ posture: e.target.value }) }, ...['seated', 'supine', 'standing'].map(p => h.option({ value: p, selected: meta().posture === p }, p)))
+      ),
+      () => capOn.val
+        ? h.div({ class: 'pk-card' }, h.b(`${capSec.val}s / ${capDur.val}s`), h.small(` · ${capBuf.length} R-R beats · ${state.bleHr?.bpm ?? '--'} bpm`), ' ', h.button({ onclick: () => stopCapture(false) }, 'Cancel'))
+        : h.button({ 'data-on': 'true', onclick: startCapture }, 'Start Capture'),
+      () => capRes.val ? h.div({ class: 'pk-card' }, `RMSSD ${capRes.val.rmssd}ms · RHR ${capRes.val.rhr} · SQI ${capRes.val.sqi}%${capRes.val.lowConf ? ' · Low confidence' : ''}`) : null,
+      () => state.gpsWebFallback ? h.div({ class: 'pk-card', style: 'border-color:#f59e0b' }, 'Web GPS Fallback active — Keep screen awake') : null
+    );
+  };
+
+  events.on('mesh:geo', onGpsPt);
+  events.on('mesh:ble', d => d && onHrFrame(new DataView(Uint8Array.from(d).buffer)));
+  events.on('cardio:pause', p => { if (p) prevPt = null; });
+  events.on('db:changed', tags => { if (tags.includes('*') || tags.includes('daily_bio')) scorePending(); });
+  events.on('wearable:sync-req', syncWearables);
+
+  const dispose = () => { stopCapture(false); detachBle(); stopGps(); };
+  defer(dispose);
+  scorePending();
+
+  return {
+    facets: [
+      { kind: 'action', id: 'hrv-capture', title: 'HRV Capture', render: renderHrvSheet },
+      { kind: 'action', id: 'wearable-sync', title: 'Sync', run: syncWearables }
+    ],
+    dispose
+  };
+}
