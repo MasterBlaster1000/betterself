@@ -91,11 +91,6 @@ Reads priority-ranked daily counts from SQLite cardio_steps and persists editabl
 (default 8,000) and optional streak visibility in cardio_profile.
 Operates as an air-gapped, zero-import cartridge that cleans up all subscriptions and listeners in dispose().
 
-### features/cardio/cardio-sync.js
-Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
-Upserts priority-resolved daily steps into cardio_steps, overnight HRV/RHR into cardio_readiness, and deduplicated/telemetry-merged workouts into cardio_sessions, notifying sibling cartridges via db:changed tags.
-Runs as an independently deletable, zero-import cartridge with toast fallbacks when native or OAuth bridges are unavailable.
-
 ### features/chat.js
 Defines the chat cartridge, providing a VanJS-powered &quot;Cohort Chat&quot; tab for sending and viewing cohort-scoped messages.
 It queries the local database for the 50 most recent msg events, renders parsed message payloads reactively, and publishes new signed message events through the mesh transport using current cohort and author state.
@@ -376,6 +371,11 @@ backup:restored event, and exports read-only 30-90 day clinician/coach HTML/PDF 
 Defines the vault cartridge, registering a &quot;Vault &amp; Display&quot; configuration drawer alongside a &quot;Toggle Light / Dark Theme&quot; system command.
 It displays device connection state, queued outbox counts, and OPFS mirror revision while providing controls to edit pairing credentials, trigger outbox flushes, and toggle the UI color scheme.
 User actions produce side effects by persisting credentials and theme preferences to localStorage, updating document.documentElement.style.colorScheme, emitting &quot;mesh:reconnect&quot; and &quot;outbox:flush&quot; events, and dispatching toast notifications.
+
+### features/wearable-sync.js
+Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage in a single unified pass.
+Upserts priority-resolved daily steps into cardio_steps, overnight HRV (RMSSD and isolated HealthKit SDNN) into hrv_logs, overnight RHR/RMSSD into cardio_readiness, sleep sessions/efficiency into sleep_logs + state.wearableSleep, and deduplicated/telemetry-merged workouts into cardio_sessions.
+Performs Day-1 30-to-60-day historical backfill on initial provider connection to eliminate cold-start lockouts in hrv-readiness, cardio-load, sleep-scs, and load-analytics, emitting wearable:sync, biometrics:daily, and training:load events.
 
 ### kernel/kernel-dock.js
 Implements the kernel-dock shell cartridge that composes
