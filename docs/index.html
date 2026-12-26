@@ -334,16 +334,16 @@ persists check-ins idempotently in SQLite cardio_readiness, and cleans up all li
         
       </article>
 
-      <article class="card" data-search="features/hrv/hrv-ble.js  captures tier 1 heart rate r-r intervals from ble chest straps via native ble apis or the web bluetooth gatt heart rate service.
-persists raw beat arrays with posture and rpe metadata from state.hrvmeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
-operates as a zero-import, independently deletable sibling cartridge that ensures hrv_logs exists and releases intervals, notifications, and gatt connections in dispose().  ">
+      <article class="card" data-search="features/hrv/hrv-ble.js  captures tier 1 heart rate r-r intervals (60–120s rmssd window) by consuming ble:hr frames from cardio-ble.js (via ble:connect-req / ble:disconnect-req with owner 'hrv') when present, falling back to native ble or direct web bluetooth gatt only when cardio-ble.js is absent.
+scores rmssd, lnrmssd, rhr, and sqi, idempotently persists captures with state.hrvmeta metadata into hrv_logs, emits hrv:pair and biometrics:daily, and registers the morning capture command.
+operates as a zero-import, independently deletable sibling cartridge with full listener, timer, bus, and gatt cleanup in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/hrv/hrv-ble.js</span>
           
         </div>
-        <p class="desc">Captures Tier 1 heart rate R-R intervals from BLE chest straps via native BLE APIs or the Web Bluetooth GATT Heart Rate service.
-Persists raw beat arrays with posture and RPE metadata from state.hrvMeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
-Operates as a zero-import, independently deletable sibling cartridge that ensures hrv_logs exists and releases intervals, notifications, and GATT connections in dispose().</p>
+        <p class="desc">Captures Tier 1 heart rate R-R intervals (60–120s RMSSD window) by consuming ble:hr frames from cardio-ble.js (via ble:connect-req / ble:disconnect-req with owner 'hrv') when present, falling back to native BLE or direct Web Bluetooth GATT only when cardio-ble.js is absent.
+Scores RMSSD, lnRMSSD, RHR, and SQI, idempotently persists captures with state.hrvMeta metadata into hrv_logs, emits hrv:pair and biometrics:daily, and registers the morning capture command.
+Operates as a zero-import, independently deletable sibling cartridge with full listener, timer, bus, and GATT cleanup in dispose().</p>
         
         
       </article>
@@ -1360,9 +1360,9 @@ Publishes plain-language actionable guidance via state.dailyReadiness, readiness
 persists check-ins idempotently in SQLite cardio_readiness, and cleans up all listeners in dispose().
 
 ### features/hrv/hrv-ble.js
-Captures Tier 1 heart rate R-R intervals from BLE chest straps via native BLE APIs or the Web Bluetooth GATT Heart Rate service.
-Persists raw beat arrays with posture and RPE metadata from state.hrvMeta into hrv_logs, emits hrv:pair, and registers the morning capture command.
-Operates as a zero-import, independently deletable sibling cartridge that ensures hrv_logs exists and releases intervals, notifications, and GATT connections in dispose().
+Captures Tier 1 heart rate R-R intervals (60–120s RMSSD window) by consuming ble:hr frames from cardio-ble.js (via ble:connect-req / ble:disconnect-req with owner 'hrv') when present, falling back to native BLE or direct Web Bluetooth GATT only when cardio-ble.js is absent.
+Scores RMSSD, lnRMSSD, RHR, and SQI, idempotently persists captures with state.hrvMeta metadata into hrv_logs, emits hrv:pair and biometrics:daily, and registers the morning capture command.
+Operates as a zero-import, independently deletable sibling cartridge with full listener, timer, bus, and GATT cleanup in dispose().
 
 ### features/hrv/hrv-chart.js
 Renders a 60-day isolated baseline SVG trend chart visualizing daily HRV points, the 7-day rolling mean, and the shaded 60-day smallest worthwhile change band.
