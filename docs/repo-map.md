@@ -351,7 +351,7 @@ It coordinates with siblings via str:set, db:changed, audio:duck, and native:act
 ### features/strength/strength-rpe.js
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
 It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
-Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
+Built for independent deletion, it safely tolerates missing str_log tables and syncs through db:changed, str:meta-updated, and str:session listeners disposed on teardown.
 
 ### features/vault-backup.js
 Zero-import Zero-Cloud Pocket Backup, Media Bundler, Native SQLite Snapshot &amp; Clinician Summary cartridge.
