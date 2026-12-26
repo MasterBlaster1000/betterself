@@ -868,16 +868,16 @@ Subscribes to db:changed and sleep:saved to refresh scores and fire Social Jetla
         
       </article>
 
-      <article class="card" data-search="features/strength/strength-1rm.js  one-rep max estimator and pr sparkline view using epley, brzycki, and lombardi formulas clamped to 1-12 reps.
-it performs fault-tolerant read queries on completed working sets in str_log, respects state.strunit, and registers a fitness command palette entry.
-staying decoupled from logger internals, it refreshes calculations through db:changed and str:set listeners cleaned up in dispose().  ">
+      <article class="card" data-search="features/strength/strength-1rm.js  one-rep max estimator, relative strength / dots / wilks scorer, and pr sparkline view using epley, brzycki, and lombardi formulas clamped to 1-12 reps.
+it reads completed working sets from str_log and 7-day median bodyweight from kinebody (with manual override fallback), respects state.strunit, and registers a fitness command palette entry.
+on verified new 1rm prs with opt-in cohort sharing enabled, it records idempotent sqlite proof rows and emits challenge:proof drafts, cleaning up all listeners in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/strength/strength-1rm.js</span>
           
         </div>
-        <p class="desc">One-rep max estimator and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
-It performs fault-tolerant read queries on completed working sets in str_log, respects state.strUnit, and registers a Fitness command palette entry.
-Staying decoupled from logger internals, it refreshes calculations through db:changed and str:set listeners cleaned up in dispose().</p>
+        <p class="desc">One-rep max estimator, relative strength / DOTS / Wilks scorer, and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
+It reads completed working sets from str_log and 7-day median bodyweight from kineBody (with manual override fallback), respects state.strUnit, and registers a Fitness command palette entry.
+On verified new 1RM PRs with opt-in cohort sharing enabled, it records idempotent SQLite proof rows and emits challenge:proof drafts, cleaning up all listeners in dispose().</p>
         
         
       </article>
@@ -1495,9 +1495,9 @@ Provides an optional consistent-wake and bedtime wind-down reminder toggle dispa
 Subscribes to db:changed and sleep:saved to refresh scores and fire Social Jetlag (&amp;gt;45m) toast nudges, detaching all listeners on dispose().
 
 ### features/strength/strength-1rm.js
-One-rep max estimator and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
-It performs fault-tolerant read queries on completed working sets in str_log, respects state.strUnit, and registers a Fitness command palette entry.
-Staying decoupled from logger internals, it refreshes calculations through db:changed and str:set listeners cleaned up in dispose().
+One-rep max estimator, relative strength / DOTS / Wilks scorer, and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
+It reads completed working sets from str_log and 7-day median bodyweight from kineBody (with manual override fallback), respects state.strUnit, and registers a Fitness command palette entry.
+On verified new 1RM PRs with opt-in cohort sharing enabled, it records idempotent SQLite proof rows and emits challenge:proof drafts, cleaning up all listeners in dispose().
 
 ### features/strength/strength-anatomy.js
 Interactive muscle-focus SVG widget that visually highlights primary and secondary muscle zones for active lifts.
