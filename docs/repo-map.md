@@ -268,26 +268,6 @@ Provides an interactive 12-muscle soreness and hard-sets tap grid with standalon
 Persists daily per-muscle check-ins to muscle_soreness (with nullable session_id for rest days), syncs with recovery_logs when a session exists, emits recovery:soreness-updated for recovery-decay.js and recovery:log on demand, and refreshes on db:changed and recovery:logged.
 Operates as an independently deletable, zero-import vertical cartridge that coordinates strictly through SQLite and events with full listener cleanup in dispose().
 
-### features/sleep/sleep-audit.js
-Standalone revision history and audit trail cartridge that captures field-level diffs whenever sleep logs are created or updated.
-Owns the SQLite sleep_log_audit table, renders a chronological revision feed, and opens per-entry audit sheets on demand via ui.openSheet.
-Operates independently through sleep:saved, sleep:audit, and db:changed listeners, releasing all subscriptions on dispose().
-
-### features/sleep/sleep-cycles.js
-Standalone 90-minute bedtime and wake-cycle calculator that computes 4-, 5-, and 6-cycle schedules adjusted for sleep onset latency.
-Reads and persists the user's sleep duration target in the SQLite sleep_prefs table with zero cross-module imports.
-Listens for external db:changed events to keep target settings synchronized across air-gapped siblings and unsubscribes on dispose().
-
-### features/sleep/sleep-dream-archive.js
-Standalone dream archive browser that lists saved dream entries and opens detail sheets with collapsible text chunks, transcripts, and audio playback.
-Reads sleep_dreams and sleep_dream_chunks from SQLite, resolves stored audio via assets.get, and revokes all generated object URLs on dispose().
-Applies incoming transcripts via sleep:transcript, reloads on external db:changed events, and detaches all listeners on dispose().
-
-### features/sleep/sleep-dream-write.js
-Standalone virtualized dream journal editor that paginates long entries into 2,000-character chunks up to a 50,000-character limit.
-Owns the SQLite sleep_dreams and sleep_dream_chunks tables while safely querying sleep_logs and sleep_prefs for log linkage and cloud transcription settings.
-Attaches recorded voice memos via sleep:audio-ready, optionally emits sleep:transcribe on save, and removes its listener on dispose().
-
 ### features/sleep/sleep-entry.js
 Standalone sleep logger and editor cartridge that calculates net sleep duration from bedtime, wake time, onset latency, and awakenings, automatically tagging entries under 240 minutes as naps.
 Persists and updates records directly in the SQLite sleep_logs table while remaining completely air-gapped from sibling cartridges.

@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 82 of 82 modules</div>
+    <div class="stats" id="stats">Showing 78 of 78 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/cardio/adv/cardio-export.js  serializes selected, active, or batch gps tracks and cardio sessions into downloadable .gpx 1.1 or .tcx xml files and archives generated blobs through assets.put.
@@ -786,62 +786,6 @@ Operates as an independently deletable, zero-import vertical cartridge that coor
         
       </article>
 
-      <article class="card" data-search="features/sleep/sleep-audit.js  standalone revision history and audit trail cartridge that captures field-level diffs whenever sleep logs are created or updated.
-owns the sqlite sleep_log_audit table, renders a chronological revision feed, and opens per-entry audit sheets on demand via ui.opensheet.
-operates independently through sleep:saved, sleep:audit, and db:changed listeners, releasing all subscriptions on dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/sleep/sleep-audit.js</span>
-          
-        </div>
-        <p class="desc">Standalone revision history and audit trail cartridge that captures field-level diffs whenever sleep logs are created or updated.
-Owns the SQLite sleep_log_audit table, renders a chronological revision feed, and opens per-entry audit sheets on demand via ui.openSheet.
-Operates independently through sleep:saved, sleep:audit, and db:changed listeners, releasing all subscriptions on dispose().</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="features/sleep/sleep-cycles.js  standalone 90-minute bedtime and wake-cycle calculator that computes 4-, 5-, and 6-cycle schedules adjusted for sleep onset latency.
-reads and persists the user's sleep duration target in the sqlite sleep_prefs table with zero cross-module imports.
-listens for external db:changed events to keep target settings synchronized across air-gapped siblings and unsubscribes on dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/sleep/sleep-cycles.js</span>
-          
-        </div>
-        <p class="desc">Standalone 90-minute bedtime and wake-cycle calculator that computes 4-, 5-, and 6-cycle schedules adjusted for sleep onset latency.
-Reads and persists the user's sleep duration target in the SQLite sleep_prefs table with zero cross-module imports.
-Listens for external db:changed events to keep target settings synchronized across air-gapped siblings and unsubscribes on dispose().</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="features/sleep/sleep-dream-archive.js  standalone dream archive browser that lists saved dream entries and opens detail sheets with collapsible text chunks, transcripts, and audio playback.
-reads sleep_dreams and sleep_dream_chunks from sqlite, resolves stored audio via assets.get, and revokes all generated object urls on dispose().
-applies incoming transcripts via sleep:transcript, reloads on external db:changed events, and detaches all listeners on dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/sleep/sleep-dream-archive.js</span>
-          
-        </div>
-        <p class="desc">Standalone dream archive browser that lists saved dream entries and opens detail sheets with collapsible text chunks, transcripts, and audio playback.
-Reads sleep_dreams and sleep_dream_chunks from SQLite, resolves stored audio via assets.get, and revokes all generated object URLs on dispose().
-Applies incoming transcripts via sleep:transcript, reloads on external db:changed events, and detaches all listeners on dispose().</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="features/sleep/sleep-dream-write.js  standalone virtualized dream journal editor that paginates long entries into 2,000-character chunks up to a 50,000-character limit.
-owns the sqlite sleep_dreams and sleep_dream_chunks tables while safely querying sleep_logs and sleep_prefs for log linkage and cloud transcription settings.
-attaches recorded voice memos via sleep:audio-ready, optionally emits sleep:transcribe on save, and removes its listener on dispose().  ">
-        <div class="card-header">
-          <span class="file-path">features/sleep/sleep-dream-write.js</span>
-          
-        </div>
-        <p class="desc">Standalone virtualized dream journal editor that paginates long entries into 2,000-character chunks up to a 50,000-character limit.
-Owns the SQLite sleep_dreams and sleep_dream_chunks tables while safely querying sleep_logs and sleep_prefs for log linkage and cloud transcription settings.
-Attaches recorded voice memos via sleep:audio-ready, optionally emits sleep:transcribe on save, and removes its listener on dispose().</p>
-        
-        
-      </article>
-
       <article class="card" data-search="features/sleep/sleep-entry.js  standalone sleep logger and editor cartridge that calculates net sleep duration from bedtime, wake time, onset latency, and awakenings, automatically tagging entries under 240 minutes as naps.
 persists and updates records directly in the sqlite sleep_logs table while remaining completely air-gapped from sibling cartridges.
 listens for sleep:edit events to populate the form, emits sleep:saved payloads for downstream modules, and unregisters its listener on dispose().  ">
@@ -1520,26 +1464,6 @@ Queries training_load_events joined with cardio_sessions, str_log, and kineLogs 
 Provides an interactive 12-muscle soreness and hard-sets tap grid with standalone daily rest-day check-ins and automatic pre-population of hard-set counts and session metrics (volume, avg HR, RIR, PRs) from str_log and training_load_events.
 Persists daily per-muscle check-ins to muscle_soreness (with nullable session_id for rest days), syncs with recovery_logs when a session exists, emits recovery:soreness-updated for recovery-decay.js and recovery:log on demand, and refreshes on db:changed and recovery:logged.
 Operates as an independently deletable, zero-import vertical cartridge that coordinates strictly through SQLite and events with full listener cleanup in dispose().
-
-### features/sleep/sleep-audit.js
-Standalone revision history and audit trail cartridge that captures field-level diffs whenever sleep logs are created or updated.
-Owns the SQLite sleep_log_audit table, renders a chronological revision feed, and opens per-entry audit sheets on demand via ui.openSheet.
-Operates independently through sleep:saved, sleep:audit, and db:changed listeners, releasing all subscriptions on dispose().
-
-### features/sleep/sleep-cycles.js
-Standalone 90-minute bedtime and wake-cycle calculator that computes 4-, 5-, and 6-cycle schedules adjusted for sleep onset latency.
-Reads and persists the user's sleep duration target in the SQLite sleep_prefs table with zero cross-module imports.
-Listens for external db:changed events to keep target settings synchronized across air-gapped siblings and unsubscribes on dispose().
-
-### features/sleep/sleep-dream-archive.js
-Standalone dream archive browser that lists saved dream entries and opens detail sheets with collapsible text chunks, transcripts, and audio playback.
-Reads sleep_dreams and sleep_dream_chunks from SQLite, resolves stored audio via assets.get, and revokes all generated object URLs on dispose().
-Applies incoming transcripts via sleep:transcript, reloads on external db:changed events, and detaches all listeners on dispose().
-
-### features/sleep/sleep-dream-write.js
-Standalone virtualized dream journal editor that paginates long entries into 2,000-character chunks up to a 50,000-character limit.
-Owns the SQLite sleep_dreams and sleep_dream_chunks tables while safely querying sleep_logs and sleep_prefs for log linkage and cloud transcription settings.
-Attaches recorded voice memos via sleep:audio-ready, optionally emits sleep:transcribe on save, and removes its listener on dispose().
 
 ### features/sleep/sleep-entry.js
 Standalone sleep logger and editor cartridge that calculates net sleep duration from bedtime, wake time, onset latency, and awakenings, automatically tagging entries under 240 minutes as naps.
