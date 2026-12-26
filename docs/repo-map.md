@@ -21,9 +21,9 @@ Functions as a standalone, zero-import cartridge that cleans up listeners and dr
   - `exports()`: @fileoverview Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level. Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops. Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().
 
 ### features/cardio/cardio-gps.js
-Captures foreground GPS tracks via Capacitor native geolocation or the browser Geolocation API, computing cumulative Haversine distance and elevation gain/loss.
-Streams point deltas through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval events without introducing pause-gap distance spikes.
-Functions as an air-gapped, zero-import cartridge that clears active geolocation watches and listeners in dispose().
+Captures GPS tracks via a native Capacitor background-location plugin routed through companion.js (Android foreground service notification, iOS background location updates), retaining the browser Geolocation API strictly as a degraded web fallback with Screen Wake Lock and a &quot;Keep screen awake&quot; banner.
+Computes cumulative Haversine distance and elevation gain/loss, streams point deltas with accuracyM metadata through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval without pause-gap distance spikes.
+Functions as an air-gapped, zero-import cartridge that clears active native/web geolocation watchers, wake locks, visibility listeners, and event listeners in dispose().
 
 ### features/cardio/cardio-intervals.js
 Lets athletes build, save, and execute custom work/rest interval templates with live heart-rate zone coaching cues, audio-ducking-friendly Web Audio tones, native haptics, and drift-resistant wall-clock timing.
