@@ -156,9 +156,9 @@ Runs as an independently installable/deletable, zero-import analytics cartridge 
 hrv_logs and removes all event subscriptions in dispose().
 
 ### features/hrv/hrv-trace.js
-Displays the 15 most recent HRV capture logs and provides an interactive beat-override sheet for manually toggling artifact flags on raw R-R traces.
-Subscribes to db:changed and hrv:inspect events, recalculates SQI and RMSSD live during inspection, and persists manual overrides to hrv_logs while clearing stale advanced metrics.
-Operates as an independently deletable UI cartridge that ensures hrv_logs exists and removes all event subscriptions on dispose().
+Optional diagnostic HRV signal-inspector cartridge (excluded from the default bundle).
+Surfaces only via an &quot;Inspect Signal&quot; button on rejected captures (and the hrv:inspect event) rather than occupying a persistent tab, opening an interactive beat-override sheet for manually toggling artifact flags on raw R-R traces.
+Subscribes to db:changed and hrv:inspect, recalculates SQI and RMSSD live during inspection, persists idempotent manual overrides to hrv_logs while clearing stale advanced metrics, and removes all listeners and UI state on dispose().
 
 ### features/hrv/hrv-wearables.js
 Synchronizes Tier 2 HRV summaries from Garmin, Fitbit, Oura, and Apple HealthKit through the native health bridge while keeping HealthKit SDNN isolated from RMSSD baselines.
