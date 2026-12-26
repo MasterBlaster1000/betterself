@@ -260,9 +260,8 @@ Queries the latest modality and worked muscle groups from SQLite training_load_e
 Functions as a standalone, zero-import vertical cartridge that degrades gracefully without sibling files and cleans up all listeners and timers via dispose().
 
 ### features/recovery/recovery-report.js
-Renders per-session performance breakdowns featuring prior-session deltas, estimated kilocalories, personal records, and a five-zone heart-rate distribution bar with a recent-session selector.
-Queries recovery_logs from SQLite, reads state.activeView, and opens a post-log summary sheet with navigation whenever recovery:logged fires outside the report tab.
-Functions as a standalone, zero-import vertical cartridge that stays error-free when siblings are absent and unregisters all listeners through dispose().
+Renders cohesive post-workout breakdowns across cardio, strength, guided, and recovery sessions with prior-session deltas, estimated/recorded kcal, PR detection, volume load, and a five-zone HR distribution bar.
+Queries training_load_events joined with cardio_sessions, str_log, and kineLogs (with safe fallback to recovery_logs and standalone tables when siblings are absent), persists a mute preference for auto-opening sheets, and cleans up all listeners via dispose().
 
 ### features/recovery/recovery-soreness.js
 Provides an interactive 12-muscle soreness and hard-sets tap grid alongside editors for volume, average heart rate, RIR, and personal records on the latest session.
