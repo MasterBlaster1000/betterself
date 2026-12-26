@@ -63,8 +63,9 @@ Operates as an isolated, zero-import cartridge that unsubscribes all listeners o
 
 ### features/cardio/cardio-multi-pbs.js
 Computes non-running performance personal bests across cycling, rowing, and swimming sessions (peak power, longest distance, and best swim pace).
-Automatically reconciles deleted or edited source sessions on cardio:log changes, removes legacy strain/TRIMP PB entries, supports per-PB exclusion with runner-up promotion, and emits cardio:multi-pb on actual changes.
-Functions as an independently deletable, zero-import cartridge that unsubscribes its db:changed handler in dispose().
+Embeds as a sub-panel inside cardio-pbs.js (unified &quot;Personal Bests&quot; view) instead of occupying a separate dock tab.
+Automatically reconciles deleted or edited source sessions on cardio:log changes, removes legacy strain/TRIMP PB entries, supports per-PB exclusion with runner-up promotion, emits cardio:multi-pb on actual changes, and optionally emits opt-in challenge:proof drafts for new verified multi-sport PBs when the user has joined a cohort and enabled sharing.
+Functions as an independently deletable, zero-import cartridge with full cleanup in dispose().
 
 ### features/cardio/cardio-pbs.js
 Evaluates running sessions using a sliding-window Haversine split algorithm to compute verified personal bests across 1K, 5K, 10K, HM, and Marathon distances.
