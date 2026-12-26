@@ -250,9 +250,9 @@ On startup, it hydrates from null-safe state.loadInsights and emits analytics:sy
 It functions as an air-gapped presentation cartridge without a Home dashboard widget, subscribes to analytics:load_insights, and removes its listener on dispose.
 
 ### features/recovery/recovery-decay.js
-Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, and soreness to render a 7-day readiness calendar, decay rationales, and a dashboard Readiness widget.
-Reads session history from the SQLite recovery_logs table, consumes null-safe state.readiness for spike status, emits recovery:log, and refreshes on db:changed and recovery:logged.
-Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener teardown in dispose().
+Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, soreness, and high-impact cardio to render a 7-day readiness calendar, decay rationales, and a compact Muscle Readiness row for the unified Readiness widget.
+Reads manual sessions from SQLite recovery_logs and auto-ingested training:load sessions from recovery_decay_loads, consumes null-safe unified state.dailyReadiness, publishes per-muscle readiness percentages to state.muscleReadiness, emits recovery:log, and refreshes on db:changed, recovery:logged, and training:load.
+Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener/row teardown in dispose().
 
 ### features/recovery/recovery-ewma.js
 Calculates 7-day acute and 28-day chronic EWMA training loads, renders a 28-day SVG trend chart, and flags HRV- or fatigue-confirmed load spikes past a 21-day, 150 AU calibration floor.
