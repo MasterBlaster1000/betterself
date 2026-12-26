@@ -344,8 +344,9 @@ Maintaining sibling isolation, it orchestrates multi-week schedules and live wor
 
 ### features/strength/strength-rest.js
 Live rest timer widget and quick-log action that tracks the next pending set and automates inter-set countdowns.
-Its side effects include Web Worker and fallback timers, Web Audio chimes, speech synthesis cues, haptics, native live-activity updates, and marking sets done in str_log.
-It coordinates with siblings via str:set, db:changed, and native:action events and releases all timers, workers, audio, and listeners inside dispose().
+Its side effects include Web Worker and fallback timers, generalized audio:duck events prior to Web Audio chimes and speech synthesis cues,
+haptics, allowlisted mobile/companion.js native live-activity and ongoing-notification updates, and idempotently marking sets done in str_log.
+It coordinates with siblings via str:set, db:changed, audio:duck, and native:action events and releases all timers, workers, audio, and listeners inside dispose().
 
 ### features/strength/strength-rpe.js
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
