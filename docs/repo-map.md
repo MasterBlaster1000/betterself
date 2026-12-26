@@ -249,11 +249,6 @@ Renders the Load Insights tab with plain-language behavioral takeaways prominent
 On startup, it hydrates from null-safe state.loadInsights and emits analytics:sync to request fresh analytical results.
 It functions as an air-gapped presentation cartridge without a Home dashboard widget, subscribes to analytics:load_insights, and removes its listener on dispose.
 
-### features/load/load-log.js
-Provides a manual entry sheet, quick action, and command palette trigger for logging training load and daily biometrics.
-Form submission broadcasts training:load and biometrics:daily events, closes the active sheet, and displays a confirmation toast.
-It runs as a stateless, air-gapped UI cartridge decoupled from SQLite that responds to load:open_log and releases its listener on dispose.
-
 ### features/recovery/recovery-decay.js
 Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, and soreness to render a 7-day readiness calendar, decay rationales, and a dashboard Readiness widget.
 Reads session history from the SQLite recovery_logs table, consumes null-safe state.readiness for spike status, emits recovery:log, and refreshes on db:changed and recovery:logged.
