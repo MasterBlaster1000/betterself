@@ -117,8 +117,8 @@ Queries hrv_logs and optional sibling context tables (sleep_factors, cycle logs)
 Operates as a standalone, air-gapped visualization cartridge that ensures table creation and unsubscribes all listeners upon dispose().
 
 ### features/hrv/hrv-manual.js
-Provides Tier 3 manual HRV logging, CSV file import for both raw R-R traces and summary values, and shared posture and RPE context controls.
-Writes imported or entered measurements to hrv_logs, updates reactive state.hrvMeta for sibling capture modules, and emits hrv:pair to synchronize downstream views.
+Provides Tier 3 manual HRV logging, shared posture and RPE context controls, and a collapsible Advanced Import disclosure for CSV raw R-R traces and summary values.
+Writes imported or entered measurements to hrv_logs idempotently, updates reactive state.hrvMeta for sibling capture modules, and emits hrv:pair and biometrics:daily to synchronize downstream views and readiness ledgers.
 Operates as a standalone, zero-import cartridge that provisions hrv_logs independently and guards asynchronous writes with dispose().
 
 ### features/hrv/hrv-nonlinear.js
