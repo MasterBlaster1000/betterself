@@ -76,9 +76,8 @@ Automatically reconciles deleted or edited source sessions on cardio:log updates
 Operates as an air-gapped, zero-import cartridge that cleans up its db:changed subscription on dispose().
 
 ### features/cardio/cardio-profile-db.js
-Persists athlete heart-rate zone thresholds, calibration provenance, and passive auto-calibration suggestions in SQLite cardio_profile.
-Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection on workout logs and synced readiness records.
-Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
+- **Symbols:**
+  - `exports()`: @fileoverview Persists athlete heart-rate zone thresholds, calibration provenance, rolling resting HR baselines, and passive auto-calibration suggestions in SQLite cardio_profile and cardio_rhr_samples. Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection across workout logs, synced readiness records, and biometrics:daily events. Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
 
 ### features/cardio/cardio-readiness.js
 Evidence-based 3-signal readiness engine combining passive overnight lnRMSSD/RHR trends, week-over-week volume progression with a 110% 30-day single-session spike check, and a 1-tap subjective + life-context check-in (illness, injury, travel, taper, and race-day mute).
