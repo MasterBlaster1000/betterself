@@ -395,31 +395,42 @@ table/domain tags into a single db:changed event array emission so
 unrelated cartridges avoid simultaneous SQLite re-queries on reconnect.
 
 ### mobile/companion.js
-Initializes a zero-cloud peer-to-peer companion that bridges an encrypted local SQLite database (FastSQL) and native Capacitor plugins over a password-protected Trystero room.
-Exposes an allowlisted RPC handler enabling remote peers to execute database queries, mutations, batches, and restores alongside native device haptics, geolocation, local notifications, and barcode scanning.
-Tracks database revisions in localStorage, broadcasts change events, and schedules debounced 30-second native snapshot exports (snap.sqlite) over P2P while returning a teardown callback to clear timers, leave the room, and close the database.
+Zero-Cloud Pocket Companion Cartridge (pocket-companion).
+Zero-dependency peer-to-peer bridge uniting an encrypted local SQLite database (FastSQL)
+and native Capacitor plugins over a password-protected Trystero room.
+Exposes allowlisted RPC handlers for:
+
+SQLite queries, mutations, batches, restores, and on-demand snap.sqlite blob exports (vault-backup.js)
+Device haptics (impact, vibrate)
+Foreground &amp; background geolocation watch/stop (BackgroundGeolocation + fallbacks)
+Unified HealthKit / Health Connect read &amp; 30-60 day historical backfill
+(workouts, steps, HRV RMSSD/SDNN, RHR, sleep stages/efficiency, weight, menstrual flow)
+Local notification scheduling &amp; cancellation (notify:schedule, notify:cancel)
+Native biometric authentication &amp; Keychain/Keystore unlock (kine-photos.js PIN unlock)
+Unified barcode scanning (barcodeScan / barcode.scan / qr.scan for nutrition &amp; QR flows)
 
 ### web/boot.js
-Is the microkernel entry point that parses the declarative JSON manifest from #app and composes the core, mesh, UI, and plugin subsystems.
-It constructs the frozen ctx dependency container shared across all cartridges and awaits sequential discovery and initialization of configured module directories.
+Is the microkernel entry point that parses the declarative JSON manifest from #app, gates opt-in cartridge packs via localStorage, and composes the core, mesh, UI, and plugin subsystems.
+It constructs the frozen ctx dependency container—exposing canonical ctx.events and reactive ctx.capabilities registries—and awaits sequential discovery and initialization of enabled module directories.
 As boot-time side effects, it updates document.title, initiates the P2P mesh connection via createMesh, registers runtime hot-plug hooks on window, and mounts the active shell cartridge to document.body.
 
 ### web/core.js
 Implements the Tier 0 browser-local substrate for reactive state, pub/sub messaging, URL routing, persistent storage, and compact share-link encoding.
-Its key responsibilities include exposing a lazy VanJS state proxy, an EventTarget bus, content-addressed OPFS asset storage, a cached IndexedDB outbox queue, and deflate-raw Base64URL/QR codecs.
+Its key responsibilities include exposing a lazy VanJS state proxy, an EventTarget bus with microtask-batched/debounced db:changed table-tag coalescing, content-addressed OPFS asset storage with footprint/quota telemetry, a cached IndexedDB outbox queue, and deflate-raw Base64URL/QR codecs.
 Upon initialization, it hydrates session defaults from localStorage and location.search, applies any saved ui_theme to document.documentElement.style.colorScheme, and mutates browser history via history.replaceState during navigation.
 
 ### web/mesh.js
 Provides the Tier 1 encrypted peer-to-peer transport layer, native companion RPC proxy, and offline-tolerant SQLite/event bridge built on Trystero.
-It routes native plugin calls over WebRTC requests to a connected companion phone (falling back to pocket:// deep links on mobile), caches query results in localStorage, and diverts offline writes into the IndexedDB outbox.
-Initializing this module immediately joins the configured Trystero room, subscribes to mesh:reconnect, requests persistent storage to mirror incoming SQLite snapshots to OPFS, and dispatches live connection events and toasts.
+It routes native plugin calls over WebRTC requests to a connected companion phone (falling back to pocket:// deep links on mobile), caches query results in IndexedDB alongside the outbox, and diverts offline writes into the IndexedDB outbox.
+Initializing this module immediately joins the configured Trystero room, subscribes to mesh:reconnect, requests persistent storage to mirror incoming SQLite snapshots to OPFS with explicit mesh:sync-progress states, and dispatches live connection events and toasts.
 
 ### web/plug.js
-Implements the recursive module discovery engine and runtime hot-plugging lifecycle for ./kernel/ and ./features/ cartridges.
-It resolves module URLs via the GitHub Git Trees API with localStorage ETag caching on GitHub Pages—falling back to recursive HTTP directory, HTML, and index.json scanning—before dynamically importing and invoking each cartridge's default export.
-Beyond updating the reactive registry state as module groups settle, it attaches window.plugCode and window.unplug globals to support live blob-URL cartridge injection, disposal, and removal.
+Recursive module discovery engine, manifest/tier pack manager
+(core, opt-in:pro-lab, opt-in:studio, opt-in:social), lazy sheet loader
+(e.g. cardio-map.js, strength-plates.js), and runtime hot-plugging lifecycle
+for ./kernel/ and ./features/ cartridges.
 
 ### web/ui.js
-Owns the microkernel presentation layer, providing base styling, top-layer modal and sheet dialogs, error-isolated mounting helpers, and shell rendering.
-It exposes a frozen ui API (mount, open, openModal, openSheet, closeSheet, openCommand, and confirm) alongside mountShell to render the first registered cartridge implementing a shell() function.
-As module-level and runtime side effects, importing it immediately appends a constructable CSSStyleSheet to document.adoptedStyleSheets, while dialog calls dynamically append, show, and remove &lt;dialog&gt; elements in document.body.
+Zero-import microkernel presentation cartridge owning base styling,
+top-layer modal and sheet dialogs with nested trigger focus restoration, sanitized
+SVG/HTML slots, a deduplicated max-2 toast queue, error-isolated mounting, and shell rendering.
