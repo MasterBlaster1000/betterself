@@ -1,3 +1,13 @@
+/**
+ * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, and FIT/GPX/TCX I/O.
+ *
+ * - Manages HR zone calibration inside the Cardio settings drawer (`kv_cfg('cardio_prof')` -> `state.cardioProf`) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges.
+ * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`).
+ * - Pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, and 8-second deferred Undo deletion flushed deterministically on `dispose()`.
+ * - Renders paired SVG route and elevation plots with `share.packLink` / `share:join` community sync and an on-demand zero-library Web Mercator OSM slippy-tile map editor (CSS offline-grid fallback, pan/zoom/fit, start/end trimming, `>12 m/s` spike removal).
+ * - Computes GPS-verified running PBs (`1K`–`FM`, rejecting `acc > 25m` or speed `>12 m/s` via O(N) sliding-window Haversine) alongside cycling/rowing/swim PBs with `kv_cfg('pb_excl')` runner-up promotion and opt-in `challenge:proof` emission; provides zero-dependency binary `.FIT` (`DataView` Msg 18/20) and `.GPX`/`.TCX` import (60s/5% dedup) plus `opt-in:pro-lab` batch `.GPX 1.1` / `.TCX` export archived to `ctx.assets`.
+ * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and OPFS `assets`, emits `training:load`, `cardio:track`, and `challenge:proof`, and flushes pending deletions, checkpoints, timers, and wake locks in `dispose()`.
+ */
 export default function init(ctx) {
   const { van, state, db, assets, mesh, share, audio, ui, clock, events, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
