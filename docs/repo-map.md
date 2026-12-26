@@ -161,9 +161,9 @@ Surfaces only via an &quot;Inspect Signal&quot; button on rejected captures (and
 Subscribes to db:changed and hrv:inspect, recalculates SQI and RMSSD live during inspection, persists idempotent manual overrides to hrv_logs while clearing stale advanced metrics, and removes all listeners and UI state on dispose().
 
 ### features/hrv/hrv-wearables.js
-Synchronizes Tier 2 HRV summaries from Garmin, Fitbit, Oura, and Apple HealthKit through the native health bridge while keeping HealthKit SDNN isolated from RMSSD baselines.
-Computes natural log and readiness scores for RMSSD entries, upserts records into hrv_logs using state.hrvMeta defaults, and emits hrv:pair upon completion.
-Functions as an independently deletable, zero-import cartridge that guarantees hrv_logs schema existence and halts pending writes safely via dispose().
+Ingests Tier 2 wearable HRV summaries (Garmin, Oura, Apple HealthKit) via the unified Health Sync hub to eliminate duplicate native bridge calls, retaining native fallback only for non-hub sources such as Fitbit.
+Preserves strict metric isolation by keeping HealthKit SDNN (hrv_sdnn_ms) separated from RMSSD (hrv_rmssd_ms) baselines, natural logs, and readiness scores.
+Performs idempotent SQLite upserts into hrv_logs using state.hrvMeta defaults, emits biometrics:daily on every upserted night and hrv:pair per metric/method batch, and tears down all listeners and pending writes inside dispose().
 
 ### features/invite-qr.js
 Defines the invite-qr cartridge, exposing a &quot;Share Cohort QR&quot; action for generating zero-server cohort invitations.
