@@ -1,0 +1,279 @@
+export const meta = { defaultBundle: false, tier: 'opt-in:social' };
+
+export default function init(ctx) {
+  const { van, state, capabilities, db, mesh, share, ui, events, signal, defer } = ctx;
+  const { tags: h, state: vState, derive } = van;
+
+  const enc = new TextEncoder();
+  const jParse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
+  const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  const actorId = () => (localStorage.pk_actor ||= `ath_${crypto.randomUUID().slice(0, 8)}`);
+  const isHidden = () => !state.cohortId && !capabilities.has('opt-in:social');
+  const seenKey = () => `seen_${state.cohortId || 'none'}`;
+
+  const msgs = vState([]), hasOlder = vState(false), unread = vState(0);
+  const proofs = vState([]), showRaw = vState(false), teamDistGoal = vState(100), teamMinGoal = vState(600);
+  let cursorTs = Number.MAX_SAFE_INTEGER, inviteModal = null;
+
+  const ensureCohort = () => {
+    if (!state.cohortId) {
+      state.cohortId = localStorage.pk_cohort = `coh_${crypto.randomUUID().slice(0, 8)}`;
+      state.cohortKey = localStorage.pk_ckey = crypto.randomUUID().replace(/-/g, '');
+    } else if (!state.cohortKey) {
+      state.cohortKey = localStorage.pk_ckey || (localStorage.pk_ckey = crypto.randomUUID().replace(/-/g, ''));
+    }
+    return { cohortId: state.cohortId, key: state.cohortKey };
+  };
+
+  const hmacHex = async (payload, secret) => {
+    const key = await crypto.subtle.importKey('raw', enc.encode(secret || 'pocket-cohort'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const body = JSON.stringify(payload, Object.keys(payload).sort());
+    return hex(await crypto.subtle.sign('HMAC', key, enc.encode(body)));
+  };
+
+  // --- 1. CURSOR-PAGINATED COHORT CHAT ---
+  const markSeen = () => {
+    if (!state.cohortId) return;
+    localStorage[seenKey()] = String(Date.now());
+    unread.val = 0;
+  };
+
+  const refreshUnread = async () => {
+    if (!state.cohortId || state.activeView === 'cohort-chat') { unread.val = 0; return; }
+    const lastSeen = +(localStorage[seenKey()] || 0);
+    const [r] = await db.query(
+      `SELECT COUNT(*) c FROM vault_items WHERE kind='chat' AND json_extract(meta,'$.cid')=? AND ts>?`,
+      [state.cohortId, lastSeen]
+    ).catch(() => []);
+    unread.val = r?.c || 0;
+  };
+
+  const loadChat = async (older = false) => {
+    if (!state.cohortId) { msgs.val = []; hasOlder.val = false; return; }
+    const before = older ? cursorTs : Number.MAX_SAFE_INTEGER;
+    const rows = await db.query(
+      `SELECT id,ts,meta FROM vault_items WHERE kind='chat' AND json_extract(meta,'$.cid')=? AND ts<? ORDER BY ts DESC LIMIT 50`,
+      [state.cohortId, before]
+    ).catch(() => []);
+    const parsed = rows.map(r => ({ id: r.id, ts: r.ts, ...jParse(r.meta, {}) }));
+    hasOlder.val = parsed.length === 50;
+    if (older) {
+      const seen = new Set(msgs.val.map(m => m.id));
+      msgs.val = [...msgs.val, ...parsed.filter(m => !seen.has(m.id))];
+    } else {
+      msgs.val = parsed;
+    }
+    cursorTs = msgs.val.length ? msgs.val[msgs.val.length - 1].ts : Number.MAX_SAFE_INTEGER;
+    if (state.activeView === 'cohort-chat') markSeen(); else refreshUnread();
+  };
+
+  const sendChat = async text => {
+    const body = text.trim();
+    if (!body) return;
+    const { cohortId } = ensureCohort(), ts = Date.now(), id = `msg_${ts}_${crypto.randomUUID().slice(0, 6)}`;
+    const payload = { id, cid: cohortId, author: state.athleteName || actorId(), text: body, ts };
+    await db.exec(
+      `INSERT OR IGNORE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,'chat',?,'',?)`,
+      [id, ts, JSON.stringify(payload)], ['vault_items']
+    );
+    mesh.publish('chat', payload);
+    markSeen();
+  };
+
+  const ingestChat = async p => {
+    if (!p?.id || !p.cid || !p.text) return;
+    await db.exec(
+      `INSERT OR IGNORE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,'chat',?,'',?)`,
+      [p.id, p.ts || Date.now(), JSON.stringify(p)], ['vault_items']
+    );
+  };
+
+  // --- 2. ZERO-SERVER QR INVITE MODAL ---
+  const openInviteQr = async () => {
+    const creds = ensureCohort();
+    const link = await share.packLink(creds);
+    const trunc = link.length > 44 ? `${link.slice(0, 24)}…${link.slice(-14)}` : link;
+    const svgRaw = share.qrSvg(link);
+    const parsedSvg = new DOMParser().parseFromString(svgRaw, 'image/svg+xml').querySelector('svg');
+    const qrHost = h.div({ style: 'width:200px;height:200px;margin:0 auto' });
+    ui.slotSvg(qrHost, parsedSvg ? parsedSvg.outerHTML : svgRaw);
+
+    inviteModal?.close();
+    inviteModal = ui.modal(h.div({ style: 'display:grid;gap:10px;text-align:center' },
+      h.h3({ style: 'margin:0' }, 'Share Cohort QR'),
+      qrHost,
+      h.code({ style: 'font-size:12px;word-break:break-all' }, trunc),
+      h.div({ style: 'display:flex;gap:6px;justify-content:center' },
+        h.button({
+          'data-on': 'true',
+          onclick: async () => {
+            await navigator.clipboard?.writeText(link).catch(() => {});
+            ui.toast('Invite link copied');
+            inviteModal?.close();
+          }
+        }, 'Copy Invite Link'),
+        h.button({ onclick: () => inviteModal?.close() }, 'Close')
+      )
+    ), { onClose: () => { inviteModal = null; } });
+  };
+
+  // --- 3. COOPERATIVE LEADERBOARD & AUTO-PROOF SIGNING ---
+  const loadProofs = async () => {
+    if (!state.cohortId) { proofs.val = []; return; }
+    const rows = await db.query(
+      `SELECT id,ts,hash,meta FROM vault_items WHERE kind='proof' AND json_extract(meta,'$.cid')=? ORDER BY ts DESC LIMIT 200`,
+      [state.cohortId]
+    ).catch(() => []);
+    proofs.val = rows.map(r => ({ id: r.id, ts: r.ts, sig: r.hash, ...jParse(r.meta, {}) }));
+  };
+
+  const signAndPublishProof = async draft => {
+    if (!state.cohortId || !state.cohortShare || !draft) return;
+    const { cohortId, key } = ensureCohort(), ts = draft.ts || Date.now();
+    const core = {
+      id: draft.id || `prf_${ts}_${crypto.randomUUID().slice(0, 6)}`,
+      cid: cohortId, actor: state.athleteName || actorId(),
+      sport: draft.sport || 'general', metric: draft.metric || 'pr', val: draft.val ?? 0,
+      distKm: +(draft.distKm ?? (draft.distM ? draft.distM / 1e3 : 0)).toFixed(2),
+      mins: +(draft.mins ?? (draft.dur_s ? draft.dur_s / 60 : 0)).toFixed(1),
+      day: draft.day || new Date(ts).toISOString().slice(0, 10), ts
+    };
+    const sig = await hmacHex(core, key);
+    const signed = { ...core, sig, witnesses: [core.actor] };
+    await db.exec(
+      `INSERT OR IGNORE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,'proof',?,?,?)`,
+      [signed.id, ts, sig, JSON.stringify(signed)], ['vault_items']
+    );
+    mesh.publish('proof', signed);
+  };
+
+  const ingestProof = async p => {
+    if (!p?.id || !p.sig || p.cid !== state.cohortId) return;
+    const { sig, witnesses, ...core } = p;
+    const expected = await hmacHex(core, state.cohortKey || state.cohortId);
+    if (sig !== expected) return;
+    const me = state.athleteName || actorId();
+    const wSet = [...new Set([...(witnesses || []), me])];
+    await db.exec(
+      `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,'proof',?,?,?)`,
+      [p.id, p.ts || Date.now(), sig, JSON.stringify({ ...core, sig, witnesses: wSet })], ['vault_items']
+    );
+    if (!witnesses?.includes(me)) mesh.publish('witness', { id: p.id, cid: p.cid, witness: me });
+  };
+
+  const ingestWitness = async w => {
+    if (!w?.id || !w.witness || w.cid !== state.cohortId) return;
+    const [row] = await db.query(`SELECT ts,hash,meta FROM vault_items WHERE id=? AND kind='proof'`, [w.id]).catch(() => []);
+    if (!row) return;
+    const m = jParse(row.meta, {}), wSet = [...new Set([...(m.witnesses || []), w.witness])];
+    await db.exec(`UPDATE vault_items SET meta=? WHERE id=?`, [JSON.stringify({ ...m, witnesses: wSet }), w.id], ['vault_items']);
+  };
+
+  // --- VIEWS ---
+  const renderChat = () => {
+    const inp = h.input({ placeholder: 'Message cohort...', style: 'flex:1' });
+    return h.div({ style: 'display:grid;gap:10px' },
+      h.div({ class: 'pk-card', style: 'display:flex;gap:6px;align-items:center' },
+        h.b({ style: 'margin-right:auto' }, () => `Cohort Chat${state.cohortId ? ` (${state.cohortId})` : ''}`),
+        h.button({ onclick: openInviteQr }, 'Share QR')
+      ),
+      h.form({
+        style: 'display:flex;gap:6px',
+        onsubmit: async e => { e.preventDefault(); await sendChat(inp.value); inp.value = ''; }
+      }, inp, h.button({ type: 'submit', 'data-on': 'true' }, 'Send')),
+      () => h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+        !msgs.val.length ? h.small('No messages yet.') : null,
+        ...msgs.val.map(m => h.div({ style: 'border-top:1px solid #8883;padding-top:6px' },
+          h.div({ style: 'display:flex;justify-content:space-between;font-size:12px' },
+            h.b(m.author || 'Peer'), h.small(new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+          ),
+          h.div(m.text)
+        )),
+        hasOlder.val ? h.button({ onclick: () => loadChat(true) }, 'Load older messages') : null
+      )
+    );
+  };
+
+  const renderLeaderboard = () => h.div({ style: 'display:grid;gap:12px' },
+    h.div({ class: 'pk-card', style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+      h.b({ style: 'margin-right:auto' }, 'Cooperative Cohort Goals'),
+      h.label(h.input({ type: 'checkbox', checked: () => !!state.cohortShare, onchange: e => { state.cohortShare = e.target.checked; } }), ' Auto-share PR proofs'),
+      h.button({ 'data-on': showRaw, onclick: () => { showRaw.val = !showRaw.val; } }, () => showRaw.val ? 'Hide Raw Ranks' : 'Show Raw Ranks')
+    ),
+    () => {
+      const list = proofs.val;
+      const totDist = list.reduce((a, p) => a + (+p.distKm || 0), 0);
+      const totMin = list.reduce((a, p) => a + (+p.mins || 0), 0);
+      const dPct = Math.min(100, Math.round(totDist / teamDistGoal.val * 100));
+      const mPct = Math.min(100, Math.round(totMin / teamMinGoal.val * 100));
+      const byActor = new Map();
+      for (const p of list) {
+        if (!byActor.has(p.actor)) byActor.set(p.actor, { days: new Set(), count: 0, best: 0, metric: p.metric });
+        const st = byActor.get(p.actor);
+        st.days.add(p.day); st.count++;
+        if ((+p.val || 0) > st.best) { st.best = +p.val; st.metric = p.metric; }
+      }
+      const consistency = [...byActor.entries()].map(([a, s]) => ({ actor: a, days: s.days.size, count: s.count, best: s.best, metric: s.metric })).sort((a, b) => b.days - a.days);
+      const me = state.athleteName || actorId();
+      const myDays = byActor.get(me)?.days.size || 0;
+      return h.div({ style: 'display:grid;gap:10px' },
+        h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+          h.small(`Shared Distance: ${totDist.toFixed(1)} / ${teamDistGoal.val} km (${dPct}%)`),
+          h.div({ style: 'height:8px;background:#8883;border-radius:4px;overflow:hidden' }, h.div({ style: `width:${dPct}%;height:100%;background:#10b981` })),
+          h.small(`Shared Active Minutes: ${Math.round(totMin)} / ${teamMinGoal.val} min (${mPct}%)`),
+          h.div({ style: 'height:8px;background:#8883;border-radius:4px;overflow:hidden' }, h.div({ style: `width:${mPct}%;height:100%;background:#2563eb` }))
+        ),
+        h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+          h.b(`Consistency League · Your active days: ${myDays}`),
+          !consistency.length ? h.small('Verified PR & activity proofs will appear here.') : null,
+          ...consistency.map(c => h.div({ style: 'display:flex;justify-content:space-between;font-size:13px' },
+            h.span(c.actor === me ? `${c.actor} (You)` : c.actor),
+            h.b(`${c.days} consistent day(s) · ${c.count} proofs`)
+          ))
+        ),
+        showRaw.val ? h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+          h.b('Raw Verified PR Ranks (Opt-In)'),
+          ...[...list].sort((a, b) => (b.val || 0) - (a.val || 0)).slice(0, 20).map((p, i) => h.div({ style: 'display:flex;justify-content:space-between;font-size:12px' },
+            h.span(`#${i + 1} ${p.actor} · ${p.sport} ${p.metric}`),
+            h.b(`${p.val} (${p.witnesses?.length || 1}✓)`)
+          ))
+        ) : h.span()
+      );
+    }
+  );
+
+  // --- EVENTS, LIFECYCLE & DISPOSE ---
+  derive(() => {
+    if (signal?.aborted) return;
+    if (state.activeView === 'cohort-chat') markSeen();
+  });
+  derive(() => {
+    if (signal?.aborted) return;
+    if (state.cohortId) { loadChat(false); loadProofs(); }
+  });
+
+  events.on('challenge:proof', signAndPublishProof);
+  events.on('mesh:chat', ingestChat);
+  events.on('mesh:proof', ingestProof);
+  events.on('mesh:witness', ingestWitness);
+  events.on('mesh:event', e => {
+    if (!e || e.local) return;
+    if (e.topic === 'proof') ingestProof(e.payload);
+    else if (e.topic === 'witness') ingestWitness(e.payload);
+  });
+  events.on('db:changed', tags => {
+    if (tags.includes('*') || tags.includes('vault_items')) { loadChat(false); loadProofs(); }
+  });
+
+  const dispose = () => { inviteModal?.close(); inviteModal = null; };
+  defer(dispose);
+
+  return {
+    facets: [
+      { kind: 'tab', id: 'cohort-chat', pillar: 'Body/More', title: 'Cohort Chat', badge: () => unread.val, hiddenWhenEmpty: isHidden, render: renderChat },
+      { kind: 'tab', id: 'cohort-board', pillar: 'Body/More', title: 'Leaderboard', hiddenWhenEmpty: isHidden, render: renderLeaderboard },
+      { kind: 'action', id: 'cohort-qr', title: 'Share Cohort QR', hiddenWhenEmpty: isHidden, run: openInviteQr }
+    ],
+    dispose
+  };
+}
