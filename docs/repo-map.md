@@ -292,8 +292,11 @@ Persists checklist toggles idempotently in the SQLite sleep_prefs table without 
 Observes ctx.state, SCS events, and db:changed notifications, and cleans up all event subscriptions on dispose().
 
 ### features/sleep/sleep-scs.js
-Standalone Sleep Consistency Score (0–100) calculator and dashboard readiness widget combining circular bedtime/midpoint variability with duration and quality metrics.
+Sleep Consistency Score (0–100) calculator and circadian reminder controller.
 Queries SQLite sleep_logs and sleep_prefs inside guarded blocks so it degrades gracefully if sibling tables are missing.
+Publishes scs, socialJetlagMin, and 7-day average sleep duration to biometrics:daily and state.sleepScs
+for unified Home readiness display in cardio-readiness.js (no duplicate standalone Home widget).
+Provides an optional consistent-wake and bedtime wind-down reminder toggle dispatching notify:schedule to mobile/companion.js.
 Subscribes to db:changed and sleep:saved to refresh scores and fire Social Jetlag (&gt;45m) toast nudges, detaching all listeners on dispose().
 
 ### features/sleep/sleep-voice.js
