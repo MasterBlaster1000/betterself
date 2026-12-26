@@ -147,9 +147,13 @@ Reacts to db:changed events by updating hrv_logs, enforces the 80% hard SQI and 
 Serves as a zero-import, air-gapped background cartridge that initializes hrv_logs and unsubscribes all event listeners during dispose().
 
 ### features/hrv/hrv-spectral.js
-Computes 5-minute frequency-domain HRV metrics (LF, HF, and LF/HF ratio) via 4Hz linear resampling and discrete Fourier transform, rendering the power spectral density curve as an SVG.
-Queries qualifying hrv_logs captures meeting the 300-second duration and 95% SQI thresholds on db:changed while tracking the active baseline via hrv:pair.
-Runs as an independently deletable, zero-import analytics cartridge that provisions hrv_logs and removes all event subscriptions in dispose().
+Optional (excluded from the default bundle) 5-minute frequency-domain HRV spectral band cartridge.
+Computes raw descriptive spectral power bands (LF: 0.04–0.15 Hz, HF: 0.15–0.40 Hz) via 4 Hz linear resampling
+and discrete Fourier transform, rendering the power spectral density curve as an SVG with a respiratory-confounding warning.
+Queries qualifying hrv_logs captures meeting the 300-second duration and 95% SQI thresholds on db:changed
+while tracking the active baseline via hrv:pair.
+Runs as an independently installable/deletable, zero-import analytics cartridge that idempotently provisions
+hrv_logs and removes all event subscriptions in dispose().
 
 ### features/hrv/hrv-trace.js
 Displays the 15 most recent HRV capture logs and provides an interactive beat-override sheet for manually toggling artifact flags on raw R-R traces.
