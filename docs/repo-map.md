@@ -112,8 +112,8 @@ Scores RMSSD, lnRMSSD, RHR, and SQI, idempotently persists captures with state.h
 Operates as a zero-import, independently deletable sibling cartridge with full listener, timer, bus, and GATT cleanup in dispose().
 
 ### features/hrv/hrv-chart.js
-Renders a 60-day isolated baseline SVG trend chart visualizing daily HRV points, the 7-day rolling mean, and the shaded 60-day smallest worthwhile change band.
-Queries hrv_logs on db:changed and stays synchronized with sibling modules by listening to and emitting hrv:pair baseline selection events.
+Renders a 60-day isolated baseline SVG trend chart visualizing daily HRV points, partial-to-full 7-day rolling trend lines from Day 3 onward (&quot;Building baseline&quot;), the smallest worthwhile change band, and life-context badges (illness, travel, alcohol, late caffeine, and cycle phase).
+Queries hrv_logs and optional sibling context tables (sleep_factors, cycle logs) on db:changed and stays synchronized with sibling modules via hrv:pair.
 Operates as a standalone, air-gapped visualization cartridge that ensures table creation and unsubscribes all listeners upon dispose().
 
 ### features/hrv/hrv-manual.js
