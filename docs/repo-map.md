@@ -26,9 +26,9 @@ Computes cumulative Haversine distance and elevation gain/loss, streams point de
 Functions as an air-gapped, zero-import cartridge that clears active native/web geolocation watchers, wake locks, visibility listeners, and event listeners in dispose().
 
 ### features/cardio/cardio-intervals.js
-Lets athletes build, save, and execute custom work/rest interval templates with live heart-rate zone coaching cues, audio-ducking-friendly Web Audio tones, native haptics, and drift-resistant wall-clock timing.
-Persists plans in SQLite cardio_intervals, consumes ble:hr and wearos:hr, and emits structured cardio:interval lifecycle &amp; split boundary events for sibling lap/live cartridges.
-Runs as an air-gapped, zero-import cartridge that stops timers, suspends/closes its AudioContext, and removes listeners in dispose().
+Lets athletes build, pre-load from quick-start templates, save, schedule into a shared training calendar, and execute custom work/rest interval workouts with live heart-rate zone coaching cues, kine:duck / audio:duck signaling for kine-audio.js, native haptics, and drift-resistant wall-clock timing.
+Persists plans in SQLite cardio_intervals and scheduled sessions in shared training_schedule, consumes ble:hr and wearos:hr, emits kine:duck &amp; audio:duck before audio cues, and emits structured cardio:interval lifecycle &amp; split boundary events for sibling lap/live cartridges.
+Runs as an air-gapped, zero-import cartridge that stops timers, releases audio ducking, suspends/closes its AudioContext, and removes listeners in dispose().
 
 ### features/cardio/cardio-laps.js
 Adds pause/resume controls, manual lap splitting, and interrupted-session crash recovery alongside live cardio workouts.
