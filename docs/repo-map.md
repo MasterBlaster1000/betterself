@@ -360,12 +360,6 @@ downloads native snap.sqlite binary snapshots via companion.js, restores tables 
 SQLite writes (INSERT OR IGNORE / ON CONFLICT + crypto.randomUUID()), emits per-table db:changed tags plus a single
 backup:restored event, and exports read-only 30-90 day clinician/coach HTML/PDF summaries.
 
-### features/vault.js
-Defines the vault cartridge, registering the &quot;Vault &amp; Display&quot; configuration drawer and system commands.
-Surfaces mesh pairing controls, outbox flush triggers, live OPFS storage quota breakdowns (comparing SQLite mirror usage against media assets),
-a one-tap backup trigger for vault-backup.js, a &quot;Modules &amp; Packs&quot; manager for opt-in packs (pro-lab, studio, social) and onboarding personas
-(Runner, Strength Lifter, Holistic Health, Power User), and theme switching with full listener/timer cleanup on dispose().
-
 ### features/wearable-sync.js
 Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage in a single unified pass.
 Upserts priority-resolved daily steps into cardio_steps, overnight HRV (RMSSD and isolated HealthKit SDNN) into hrv_logs, overnight RHR/RMSSD into cardio_readiness, sleep sessions/efficiency into sleep_logs + state.wearableSleep, and deduplicated/telemetry-merged workouts into cardio_sessions.
@@ -408,29 +402,3 @@ Unified HealthKit / Health Connect read &amp; 30-60 day historical backfill
 Local notification scheduling &amp; cancellation (notify:schedule, notify:cancel)
 Native biometric authentication &amp; Keychain/Keystore unlock (kine-photos.js PIN unlock)
 Unified barcode scanning (barcodeScan / barcode.scan / qr.scan for nutrition &amp; QR flows)
-
-### web/boot.js
-Is the microkernel entry point that parses the declarative JSON manifest from #app, gates opt-in cartridge packs via localStorage, and composes the core, mesh, UI, and plugin subsystems.
-It constructs the frozen ctx dependency container—exposing canonical ctx.events and reactive ctx.capabilities registries—and awaits sequential discovery and initialization of enabled module directories.
-As boot-time side effects, it updates document.title, initiates the P2P mesh connection via createMesh, registers runtime hot-plug hooks on window, and mounts the active shell cartridge to document.body.
-
-### web/core.js
-Implements the Tier 0 browser-local substrate for reactive state, pub/sub messaging, URL routing, persistent storage, and compact share-link encoding.
-Its key responsibilities include exposing a lazy VanJS state proxy, an EventTarget bus with microtask-batched/debounced db:changed table-tag coalescing, content-addressed OPFS asset storage with footprint/quota telemetry, a cached IndexedDB outbox queue, and deflate-raw Base64URL/QR codecs.
-Upon initialization, it hydrates session defaults from localStorage and location.search, applies any saved ui_theme to document.documentElement.style.colorScheme, and mutates browser history via history.replaceState during navigation.
-
-### web/mesh.js
-Provides the Tier 1 encrypted peer-to-peer transport layer, native companion RPC proxy, and offline-tolerant SQLite/event bridge built on Trystero.
-It routes native plugin calls over WebRTC requests to a connected companion phone (falling back to pocket:// deep links on mobile), caches query results in IndexedDB alongside the outbox, and diverts offline writes into the IndexedDB outbox.
-Initializing this module immediately joins the configured Trystero room, subscribes to mesh:reconnect, requests persistent storage to mirror incoming SQLite snapshots to OPFS with explicit mesh:sync-progress states, and dispatches live connection events and toasts.
-
-### web/plug.js
-Recursive module discovery engine, manifest/tier pack manager
-(core, opt-in:pro-lab, opt-in:studio, opt-in:social), lazy sheet loader
-(e.g. cardio-map.js, strength-plates.js), and runtime hot-plugging lifecycle
-for ./kernel/ and ./features/ cartridges.
-
-### web/ui.js
-Zero-import microkernel presentation cartridge owning base styling,
-top-layer modal and sheet dialogs with nested trigger focus restoration, sanitized
-SVG/HTML slots, a deduplicated max-2 toast queue, error-isolated mounting, and shell rendering.
