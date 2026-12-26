@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Vault configuration drawer, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+ *
+ * - Surfaces Trystero room pairing, manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `localStorage.home_widgets`.
+ * - Secures progress photos (`vault_items` `kind='photo'`) behind a SHA-256 PIN (`kv_cfg('pin_hash')`) or native companion biometric Keychain unlock, providing an explicit destructive PIN-reset purge, client-side `createImageBitmap`/`OffscreenCanvas` WebP transcoding (stripping EXIF/GPS metadata), a CSS `clip-path` split-screen comparison slider, and an opt-in backup manifest toggle.
+ * - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with tableless bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently (`INSERT OR IGNORE`, `db:changed` + `backup:restored`), and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+ * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, and OPFS `assets`; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside `dispose()`.
+ */
 export default function init(ctx) {
   const { van, state, capabilities, db, assets, mesh, events, ui, url, defer } = ctx;
   const { tags: h, state: vState } = van;
