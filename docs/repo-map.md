@@ -254,11 +254,6 @@ Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, soreness, an
 Reads manual sessions from SQLite recovery_logs and auto-ingested training:load sessions from recovery_decay_loads, consumes null-safe unified state.dailyReadiness, publishes per-muscle readiness percentages to state.muscleReadiness, emits recovery:log, and refreshes on db:changed, recovery:logged, and training:load.
 Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener/row teardown in dispose().
 
-### features/recovery/recovery-ewma.js
-Calculates 7-day acute and 28-day chronic EWMA training loads, renders a 28-day SVG trend chart, and flags HRV- or fatigue-confirmed load spikes past a 21-day, 150 AU calibration floor.
-Queries recovery_logs from SQLite, reads null-safe state.hrv, writes computed metrics to state.readiness, emits recovery:log, and syncs on db:changed and recovery:logged.
-Runs as an air-gapped, zero-import vertical cartridge designed to survive sibling removal while releasing all event listeners via dispose().
-
 ### features/recovery/recovery-log.js
 Captures post-workout recovery metrics—including modality, duration, CR-10/Borg RPE, fatigue, and notes—via a modal, global action, and command palette entry.
 Persists entries to the SQLite recovery_logs table, listens for recovery:log and workout completion events, emits recovery:logged, and triggers load summary toasts.
