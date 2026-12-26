@@ -1,0 +1,812 @@
+export default function init(ctx) {
+  const { van, state, db, assets, mesh, share, audio, ui, clock, events, url, wake, defer } = ctx;
+  const { tags: h, state: vState } = van;
+
+  const SPORTS = ['run', 'cycle', 'swim', 'row', 'walk'];
+  const FIT_SPORT = { 1: 'run', 2: 'cycle', 5: 'swim', 11: 'walk', 15: 'row' };
+  const TALK = ['Easy nose breathing', 'Full sentences', 'Short phrases', 'Few words', 'All-out'];
+  const RUN_DISTS = [['1K', 1e3], ['5K', 5e3], ['10K', 1e4], ['HM', 21097.5], ['FM', 42195]];
+  const TPLS = [
+    ['tpl_thresh', 'Threshold 4x4m', '4x(240@4:Threshold,120@2:Easy)'],
+    ['tpl_vo2', 'VO2 8x1m', '8x(60@5:VO2,60@1:Jog)'],
+    ['tpl_base', 'Aerobic 30m', '1x(1800@2:Base)']
+  ];
+
+  const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
+  const fmtT = s => { const a = Math.max(0, Math.round(s)), m = (a / 60) | 0; return m >= 60 ? `${(m / 60) | 0}:${String(m % 60).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}` : `${m}:${String(a % 60).padStart(2, '0')}`; };
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const jParse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
+  const hav = (a, b) => {
+    const R = 6371e3, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  };
+
+  // --- 1. ZONES & PROFILE ---
+  const prof = vState({ age: 30, model: 'tanaka', hrMax: 187, rhr: 58, lthr: 168, manual: null });
+  const calNudge = vState(null);
+  let lastProfJson = '';
+
+  const zoneBounds = (p = prof.val) => {
+    if (p.manual?.length === 5) return p.manual;
+    const pcts = p.model === 'lthr' ? [0.81, 0.89, 0.93, 0.99, 1.15] : [0.6, 0.7, 0.8, 0.9, 1];
+    const base = p.model === 'hrr' ? (p.rhr || 58) : 0;
+    const span = p.model === 'lthr' ? (p.lthr || Math.round(p.hrMax * 0.89)) : (p.hrMax - base);
+    return pcts.map(k => Math.round(base + k * span));
+  };
+  const hrZone = (hr, p = prof.val) => {
+    const b = zoneBounds(p);
+    for (let i = 0; i < 4; i++) if (hr <= b[i]) return i;
+    return 4;
+  };
+  const saveProf = async next => {
+    const merged = { ...prof.val, ...next };
+    if (!next.hrMax && next.age) merged.hrMax = Math.round(208 - 0.7 * merged.age);
+    const raw = JSON.stringify(merged);
+    if (raw === lastProfJson) return;
+    lastProfJson = raw;
+    prof.val = merged;
+    state.cardioProf = { ...merged, zones: zoneBounds(merged) };
+    await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('cardio_prof',?)`, [raw], ['kv_cfg']);
+  };
+  const loadProf = async () => {
+    const [cfg] = await db.query(`SELECT v FROM kv_cfg WHERE k='cardio_prof'`).catch(() => []);
+    const p = { age: 30, model: 'tanaka', hrMax: 187, rhr: 58, lthr: 168, manual: null, ...jParse(cfg?.v, {}) };
+    const rhrRows = await db.query(`SELECT val FROM daily_bio WHERE kind='rhr' AND val>0 ORDER BY day DESC LIMIT 14`).catch(() => []);
+    if (rhrRows.length) {
+      const s = rhrRows.map(r => r.val).sort((a, b) => a - b);
+      p.rhr = Math.round(s[s.length >> 1]);
+    }
+    lastProfJson = JSON.stringify(p);
+    prof.val = p;
+    state.cardioProf = { ...p, zones: zoneBounds(p) };
+    const [peak] = await db.query(`SELECT MAX(CAST(json_extract(metrics,'$.hrMax') AS REAL)) m, MAX(CASE WHEN dur_s>=1200 THEN CAST(json_extract(metrics,'$.hrAvg') AS REAL) END) l FROM sessions WHERE kind='cardio'`).catch(() => []);
+    if (peak?.m > p.hrMax + 2) calNudge.val = { field: 'hrMax', val: Math.round(peak.m), msg: `Peak HR ${Math.round(peak.m)} exceeds profile max (${p.hrMax})` };
+    else if (peak?.l > p.lthr + 2) calNudge.val = { field: 'lthr', val: Math.round(peak.l), msg: `20m+ HR avg ${Math.round(peak.l)} exceeds LTHR (${p.lthr})` };
+  };
+
+  // --- 2. INTERVALS, LIVE RECORDER & CRASH RECOVERY ---
+  const parseSpec = str => {
+    const out = [], seg = s => s.split(',').forEach(t => {
+      const m = t.trim().match(/^(\d+)@([1-5]):?(.*)$/);
+      if (m) out.push({ dur: +m[1], z: +m[2], label: m[3] || `Z${m[2]}` });
+    });
+    for (const part of String(str || '').split(';')) {
+      const r = part.trim().match(/^(\d+)x\((.+)\)$/i);
+      if (r) for (let i = 0; i < +r[1]; i++) seg(r[2]);
+      else seg(part);
+    }
+    return out;
+  };
+
+  const liveOn = vState(false), livePaused = vState(false), liveSec = vState(0), liveSport = vState('run');
+  const liveDist = vState(0), liveEle = vState(0), liveHr = vState(0), liveSplits = vState([]), rpePrompt = vState(null);
+  const ckptAvail = vState(null), ivSpec = vState(TPLS[0][2]), ivName = vState(TPLS[0][1]), ivIdx = vState(-1);
+  const ivPlans = vState([]), ivStepLabel = vState('');
+
+  let liveT0 = 0, pausedAt = 0, pausedMs = 0, lastTickMs = 0, lastLiveNotif = 0, ckptCount = 0;
+  let liveZones = new Uint32Array(5), liveTrack = [], liveHrSum = 0, liveHrN = 0, liveSteps = [], wakeHandle = null, clockOff = null;
+
+  const trimpFromZones = z => +[0, 1, 2, 3, 4].reduce((a, i) => a + (z[i] / 60) * (i + 1), 0).toFixed(1);
+
+  const saveCkpt = () => db.exec(
+    `INSERT OR REPLACE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES('ckpt_active',?,?,?,'ckpt',?,NULL,?,?,?,?,'live')`,
+    [isoDay(liveT0), liveT0, liveSec.val, liveSport.val, trimpFromZones(liveZones),
+      JSON.stringify({ distM: liveDist.val, eleGainM: liveEle.val, zones: [...liveZones], pausedMs, hrSum: liveHrSum, hrN: liveHrN }),
+      JSON.stringify({ splits: liveSplits.val, spec: ivStepsSpec() }), JSON.stringify(liveTrack)],
+    ['sessions']
+  ).catch(() => {});
+  const ivStepsSpec = () => liveSteps.length ? ivSpec.val : '';
+
+  const startLive = async (useIv = false, restore = null) => {
+    if (liveOn.val) return;
+    liveSteps = useIv ? parseSpec(restore?.details?.spec || ivSpec.val) : [];
+    if (restore) {
+      const m = restore.metrics || {}, d = restore.details || {};
+      liveT0 = restore.ts || Date.now() - (restore.dur_s || 0) * 1e3;
+      pausedMs = m.pausedMs || 0; liveSport.val = restore.sport || 'run';
+      liveDist.val = m.distM || 0; liveEle.val = m.eleGainM || 0;
+      liveZones = Uint32Array.from(m.zones || [0, 0, 0, 0, 0]);
+      liveHrSum = m.hrSum || 0; liveHrN = m.hrN || 0;
+      liveSplits.val = d.splits || []; liveTrack = restore.track || [];
+      if (d.spec) liveSteps = parseSpec(d.spec);
+      ckptAvail.val = null;
+    } else {
+      liveT0 = Date.now(); pausedMs = 0; liveDist.val = 0; liveEle.val = 0;
+      liveZones = new Uint32Array(5); liveHrSum = liveHrN = 0;
+      liveSplits.val = []; liveTrack = [];
+    }
+    pausedAt = 0; lastTickMs = Date.now(); ivIdx.val = -1; ivStepLabel.val = '';
+    livePaused.val = state.cardioPaused = false; liveOn.val = state.cardioActive = true;
+    wakeHandle = await wake();
+    await state.gpsApi?.start?.({ reset: !restore, title: `Live ${liveSport.val}` });
+
+    clockOff = clock(now => {
+      if (!liveOn.val || livePaused.val) return;
+      const dt = Math.min(2, (now - lastTickMs) / 1000); lastTickMs = now;
+      const el = Math.max(0, (now - liveT0 - pausedMs) / 1000);
+      liveSec.val = Math.floor(el);
+      const bpm = state.bleHr?.bpm || liveHr.val;
+      if (bpm > 30) { liveZones[hrZone(bpm)] += dt; liveHrSum += bpm * dt; liveHrN += dt; }
+      if (liveSteps.length) {
+        let acc = 0, idx = liveSteps.length - 1;
+        for (let i = 0; i < liveSteps.length; i++) { acc += liveSteps[i].dur; if (el < acc) { idx = i; break; } }
+        const st = liveSteps[idx];
+        ivStepLabel.val = `${st.label} (Z${st.z}) · ${fmtT(acc - el)}`;
+        if (idx !== ivIdx.val) {
+          if (ivIdx.val >= 0) addLap(liveSteps[ivIdx.val].label);
+          ivIdx.val = idx;
+          audio.duck(1100); audio.beep(880, 120); audio.say(`${st.label}, Zone ${st.z}`);
+          mesh.rpc('haptics', 'impact', ['MEDIUM']).catch(() => {});
+        }
+      }
+      if (now - lastLiveNotif >= 5000) {
+        lastLiveNotif = now;
+        mesh.rpc('notify', 'liveActivity', [{ title: `${liveSport.val.toUpperCase()} ${fmtT(el)}`, body: `${(liveDist.val / 1e3).toFixed(2)}km · HR ${bpm || '--'}` }]).catch(() => {});
+        if (++ckptCount % 3 === 0) saveCkpt();
+      }
+    });
+  };
+
+  const togglePause = () => {
+    if (!liveOn.val) return;
+    if (!livePaused.val) { pausedAt = Date.now(); livePaused.val = state.cardioPaused = true; saveCkpt(); }
+    else { pausedMs += Date.now() - pausedAt; lastTickMs = Date.now(); livePaused.val = state.cardioPaused = false; }
+  };
+
+  const addLap = (label = `Lap ${liveSplits.val.length + 1}`) => {
+    const prev = liveSplits.val[liveSplits.val.length - 1];
+    liveSplits.val = [...liveSplits.val, {
+      label, ts: Date.now(), elapsed: liveSec.val, dur: liveSec.val - (prev?.elapsed || 0),
+      distM: +(liveDist.val - (prev?.distM || 0)).toFixed(1), hrAvg: liveHrN ? Math.round(liveHrSum / liveHrN) : null
+    }];
+    saveCkpt();
+  };
+
+  const finishLive = async () => {
+    if (!liveOn.val) return;
+    clockOff?.(); clockOff = null;
+    await state.gpsApi?.stop?.();
+    await wakeHandle?.release?.().catch(() => {}); wakeHandle = null;
+    liveOn.val = state.cardioActive = false; livePaused.val = state.cardioPaused = false;
+    rpePrompt.val = {
+      id: `live_${liveT0}`, day: isoDay(liveT0), ts: liveT0, dur_s: Math.max(1, liveSec.val), sport: liveSport.val,
+      trimp: trimpFromZones(liveZones),
+      metrics: { distM: liveDist.val, eleGainM: liveEle.val, hrAvg: liveHrN ? Math.round(liveHrSum / liveHrN) : null, hrMax: Math.max(0, ...liveTrack.map(p => p[4] || 0)) || null, zones: [...liveZones] },
+      details: { splits: liveSplits.val }, track: liveTrack
+    };
+  };
+
+  const commitLiveRpe = async rpe => {
+    const p = rpePrompt.val; if (!p) return;
+    const srpe = +(rpe * (p.dur_s / 60)).toFixed(1);
+    p.metrics.rpe = rpe;
+    await db.batch([
+      [`INSERT OR REPLACE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'cardio',?,?,?,?,?,?,'live')`,
+        [p.id, p.day, p.ts, p.dur_s, p.sport, srpe, p.trimp, JSON.stringify(p.metrics), JSON.stringify(p.details), p.track.length ? JSON.stringify(p.track) : null]],
+      [`DELETE FROM sessions WHERE id='ckpt_active'`, []]
+    ], ['sessions']);
+    rpePrompt.val = null;
+    events.emit('training:load', { id: p.id, kind: 'cardio', sport: p.sport, srpe, trimp: p.trimp });
+    ui.toast(`Saved ${p.sport} (RPE ${rpe})`);
+  };
+
+  // --- 3. QUICK LOGGER & PAGINATED ACTIVITY CRUD ---
+  const actRows = vState([]), actPage = vState(0), actSport = vState('all'), actRange = vState(30), recentRows = vState([]);
+  const pendingDel = new Map();
+
+  const flushDeletions = async () => {
+    if (!pendingDel.size) return;
+    const ids = [...pendingDel.keys()];
+    for (const t of pendingDel.values()) clearTimeout(t);
+    pendingDel.clear();
+    await db.batch(ids.map(id => [`DELETE FROM sessions WHERE id=?`, [id]]), ['sessions']);
+    ids.forEach(id => events.emit('training:load', { id, deleted: true }));
+  };
+
+  const loadActivity = async () => {
+    const cond = [`kind='cardio'`], p = [];
+    if (actSport.val !== 'all') { cond.push(`sport=?`); p.push(actSport.val); }
+    if (actRange.val > 0) { cond.push(`ts>=?`); p.push(Date.now() - actRange.val * 864e5); }
+    const rows = await db.query(
+      `SELECT id,day,ts,dur_s,sport,srpe,trimp,metrics,details,track IS NOT NULL hasTrack,src FROM sessions WHERE ${cond.join(' AND ')} ORDER BY ts DESC LIMIT 25 OFFSET ?`,
+      [...p, actPage.val * 25]
+    ).catch(() => []);
+    actRows.val = rows.filter(r => !pendingDel.has(r.id));
+    recentRows.val = (await db.query(`SELECT id,day,ts,dur_s,sport,srpe,trimp,metrics,src FROM sessions WHERE kind='cardio' ORDER BY ts DESC LIMIT 3`).catch(() => [])).filter(r => !pendingDel.has(r.id));
+  };
+
+  const deleteDeferred = id => {
+    actRows.val = actRows.val.filter(r => r.id !== id);
+    recentRows.val = recentRows.val.filter(r => r.id !== id);
+    const tid = setTimeout(async () => {
+      pendingDel.delete(id);
+      await db.exec(`DELETE FROM sessions WHERE id=?`, [id], ['sessions']);
+      events.emit('training:load', { id, deleted: true });
+    }, 8000);
+    pendingDel.set(id, tid);
+    ui.toast('Session deleted', () => { clearTimeout(pendingDel.get(id)); pendingDel.delete(id); loadActivity(); }, 8000);
+  };
+
+  const openEditSheet = row => {
+    const m = jParse(row.metrics, {}), d = jParse(row.details, {});
+    const f = h.form({
+      style: 'display:grid;gap:8px',
+      onsubmit: async e => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(f)), dur = Math.max(60, (+fd.min || 0) * 60), rpe = fd.rpe ? +fd.rpe : null;
+        const nm = { ...m, distM: fd.km ? +fd.km * 1e3 : m.distM, hrAvg: fd.hr ? +fd.hr : m.hrAvg, rpe };
+        const srpe = rpe != null ? +(rpe * dur / 60).toFixed(1) : row.srpe;
+        await db.exec(`UPDATE sessions SET sport=?,dur_s=?,srpe=?,metrics=?,details=? WHERE id=?`,
+          [fd.sport, dur, srpe, JSON.stringify(nm), JSON.stringify({ ...d, note: fd.note || '' }), row.id], ['sessions']);
+        events.emit('training:load', { id: row.id, updated: true });
+        sh.close();
+      }
+    },
+      h.h3({ style: 'margin:0' }, `Edit ${row.day}`),
+      h.select({ name: 'sport' }, ...SPORTS.map(s => h.option({ value: s, selected: row.sport === s }, s))),
+      h.input({ name: 'min', type: 'number', value: Math.round(row.dur_s / 60), placeholder: 'Minutes' }),
+      h.input({ name: 'km', type: 'number', step: '0.01', value: m.distM ? (m.distM / 1e3).toFixed(2) : '', placeholder: 'Distance (km)' }),
+      h.input({ name: 'hr', type: 'number', value: m.hrAvg || '', placeholder: 'Avg HR' }),
+      h.input({ name: 'rpe', type: 'number', min: 0, max: 10, value: m.rpe ?? '', placeholder: 'RPE (0-10)' }),
+      h.input({ name: 'note', value: d.note || '', placeholder: 'Notes' }),
+      h.button({ type: 'submit', 'data-on': 'true' }, 'Save Changes')
+    );
+    const sh = ui.sheet(f);
+  };
+
+  // --- 4. PAIRED SVG ROUTES & ZERO-LIB OSM SLIPPY-TILE MAP SHEET ---
+  const routeRows = vState([]);
+  const loadRoutes = async () => {
+    routeRows.val = await db.query(`SELECT id,day,sport,dur_s,metrics,track FROM sessions WHERE kind='cardio' AND track IS NOT NULL ORDER BY ts DESC LIMIT 30`).catch(() => []);
+  };
+
+  const routeSvgs = trk => {
+    if (!trk?.length) return h.small('No GPS points');
+    const lats = trk.map(p => p[0]), lons = trk.map(p => p[1]), eles = trk.map(p => p[2] || 0);
+    const minLa = Math.min(...lats), maxLa = Math.max(...lats), minLo = Math.min(...lons), maxLo = Math.max(...lons);
+    const minE = Math.min(...eles), maxE = Math.max(...eles);
+    const rPts = trk.map(p => `${((p[1] - minLo) / (maxLo - minLo || 1e-5) * 92 + 4).toFixed(1)},${(96 - (p[0] - minLa) / (maxLa - minLa || 1e-5) * 92).toFixed(1)}`).join(' ');
+    const ePts = trk.map((p, i) => `${(i / Math.max(1, trk.length - 1) * 100).toFixed(1)},${(38 - ((p[2] || 0) - minE) / (maxE - minE || 1) * 34).toFixed(1)}`).join(' ');
+    const box = h.div({ style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px' }, h.div(), h.div());
+    ui.slotSvg(box.children[0], `<svg viewBox="0 0 100 100" style="width:100%;height:96px;border:1px solid #8883;border-radius:8px"><polyline fill="none" stroke="#2563eb" stroke-width="2" vector-effect="non-scaling-stroke" points="${rPts}"/></svg>`);
+    ui.slotSvg(box.children[1], `<svg viewBox="0 0 100 40" style="width:100%;height:96px;border:1px solid #8883;border-radius:8px"><polygon fill="#10b98133" stroke="#10b981" stroke-width="1.5" vector-effect="non-scaling-stroke" points="0,40 ${ePts} 100,40"/></svg>`);
+    return box;
+  };
+
+  const openMapSheet = async (id, initialTrack) => {
+    let row = id ? (await db.query(`SELECT id,sport,dur_s,metrics,track FROM sessions WHERE id=?`, [id]))[0] : null;
+    const rawPts = initialTrack || jParse(row?.track, []);
+    if (!rawPts?.length) return ui.toast('No GPS track points');
+    const pts = vState(rawPts), trimA = vState(0), trimB = vState(rawPts.length - 1);
+    const W = 340, H = 260, proj = (la, lo, z) => {
+      const n = 2 ** z * 256, r = la * Math.PI / 180;
+      return [(lo + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n];
+    };
+    const fitView = arr => {
+      const la = arr.map(p => p[0]), lo = arr.map(p => p[1]);
+      const cLa = (Math.min(...la) + Math.max(...la)) / 2, cLo = (Math.min(...lo) + Math.max(...lo)) / 2;
+      let z = 15;
+      while (z > 2) {
+        const [x1, y1] = proj(Math.max(...la), Math.min(...lo), z), [x2, y2] = proj(Math.min(...la), Math.max(...lo), z);
+        if (Math.abs(x2 - x1) < W * 0.8 && Math.abs(y2 - y1) < H * 0.8) break;
+        z--;
+      }
+      const [cx, cy] = proj(cLa, cLo, z);
+      return { z, cx, cy };
+    };
+    const cam = vState(fitView(rawPts));
+    let drag = null;
+
+    const filterSpikes = () => {
+      const cur = pts.val, out = [cur[0]];
+      for (let i = 1; i < cur.length; i++) {
+        const prev = out[out.length - 1], dt = Math.max(0.5, ((cur[i][3] || 0) - (prev[3] || 0)) / 1e3);
+        if (hav(prev, cur[i]) / dt <= 12) out.push(cur[i]);
+      }
+      pts.val = out; trimA.val = 0; trimB.val = out.length - 1;
+      ui.toast(`Removed ${cur.length - out.length} speed spikes`);
+    };
+
+    const saveTrack = async () => {
+      const sub = pts.val.slice(trimA.val, trimB.val + 1);
+      if (sub.length < 2 || !row) return sh.close();
+      let dist = 0, eg = 0;
+      for (let i = 1; i < sub.length; i++) {
+        dist += hav(sub[i - 1], sub[i]);
+        const de = (sub[i][2] || 0) - (sub[i - 1][2] || 0);
+        if (de > 0) eg += de;
+      }
+      const m = { ...jParse(row.metrics, {}), distM: +dist.toFixed(1), eleGainM: +eg.toFixed(1) };
+      const dur = sub[sub.length - 1][3] > sub[0][3] ? Math.round((sub[sub.length - 1][3] - sub[0][3]) / 1e3) : row.dur_s;
+      await db.exec(`UPDATE sessions SET dur_s=?,metrics=?,track=? WHERE id=?`, [dur, JSON.stringify(m), JSON.stringify(sub), row.id], ['sessions']);
+      events.emit('training:load', { id: row.id, updated: true });
+      sh.close();
+      ui.toast('Track saved & PBs recalculated');
+    };
+
+    const view = h.div({ style: 'display:grid;gap:8px' },
+      h.div({ style: 'display:flex;gap:6px;align-items:center' },
+        h.b({ style: 'margin-right:auto' }, 'Inspect / Edit Track'),
+        h.button({ onclick: () => { cam.val = { ...cam.val, z: Math.min(18, cam.val.z + 1), cx: cam.val.cx * 2, cy: cam.val.cy * 2 }; } }, '+'),
+        h.button({ onclick: () => { cam.val = { ...cam.val, z: Math.max(2, cam.val.z - 1), cx: cam.val.cx / 2, cy: cam.val.cy / 2 }; } }, '−'),
+        h.button({ onclick: () => { cam.val = fitView(pts.val.slice(trimA.val, trimB.val + 1)); } }, 'Fit')
+      ),
+      () => {
+        const { z, cx, cy } = cam.val, x0 = cx - W / 2, y0 = cy - H / 2, sub = pts.val.slice(trimA.val, trimB.val + 1);
+        const tx0 = Math.floor(x0 / 256), tx1 = Math.floor((x0 + W) / 256), ty0 = Math.floor(y0 / 256), ty1 = Math.floor((y0 + H) / 256), maxT = 2 ** z;
+        const tiles = [];
+        for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+          if (ty < 0 || ty >= maxT) continue;
+          const wx = ((tx % maxT) + maxT) % maxT;
+          tiles.push(h.img({
+            src: `https://tile.openstreetmap.org/${z}/${wx}/${ty}.png`, draggable: false,
+            onerror: e => { e.target.style.display = 'none'; },
+            style: `position:absolute;left:${tx * 256 - x0}px;top:${ty * 256 - y0}px;width:256px;height:256px;pointer-events:none`
+          }));
+        }
+        const poly = sub.map(p => { const [px, py] = proj(p[0], p[1], z); return `${(px - x0).toFixed(1)},${(py - y0).toFixed(1)}`; }).join(' ');
+        const svgHost = h.div({ style: 'position:absolute;inset:0;pointer-events:none' });
+        ui.slotSvg(svgHost, `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline fill="none" stroke="#ef4444" stroke-width="3" points="${poly}"/></svg>`);
+        return h.div({
+          style: `position:relative;width:${W}px;height:${H}px;overflow:hidden;border-radius:10px;border:1px solid #8884;touch-action:none;background-image:linear-gradient(#8882 1px,transparent 1px),linear-gradient(90deg,#8882 1px,transparent 1px);background-size:24px 24px`,
+          onpointerdown: e => { drag = [e.clientX, e.clientY, cam.val.cx, cam.val.cy]; e.target.setPointerCapture?.(e.pointerId); },
+          onpointermove: e => { if (drag) cam.val = { ...cam.val, cx: drag[2] - (e.clientX - drag[0]), cy: drag[3] - (e.clientY - drag[1]) }; },
+          onpointerup: () => { drag = null; },
+          onwheel: e => { e.preventDefault(); const dz = e.deltaY < 0 ? 1 : -1, nz = Math.max(2, Math.min(18, z + dz)), s = 2 ** (nz - z); cam.val = { z: nz, cx: cx * s, cy: cy * s }; }
+        }, ...tiles, svgHost);
+      },
+      h.label('Start trim ', h.input({ type: 'range', min: 0, max: () => Math.max(0, pts.val.length - 2), value: trimA, oninput: e => { trimA.val = Math.min(+e.target.value, trimB.val - 1); } })),
+      h.label('End trim ', h.input({ type: 'range', min: 1, max: () => Math.max(1, pts.val.length - 1), value: trimB, oninput: e => { trimB.val = Math.max(+e.target.value, trimA.val + 1); } })),
+      h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+        h.button({ onclick: filterSpikes }, 'Filter >12m/s Spikes'),
+        row ? h.button({ 'data-on': 'true', onclick: saveTrack }, 'Save Track') : null
+      )
+    );
+    const sh = ui.sheet(view);
+  };
+
+  // --- 5. UNIFIED RUNNING & MULTI-SPORT PBs ---
+  const runPbs = vState({}), multiPbs = vState({});
+  let prevPbSnap = {};
+
+  const computePbs = async () => {
+    const [exCfg] = await db.query(`SELECT v FROM kv_cfg WHERE k='pb_excl'`).catch(() => []);
+    const excl = new Set(jParse(exCfg?.v, []));
+    const rows = await db.query(`SELECT id,day,sport,dur_s,metrics,track FROM sessions WHERE kind='cardio' ORDER BY ts DESC`).catch(() => []);
+    const rBest = {}, mBest = {};
+
+    for (const r of rows) {
+      const m = jParse(r.metrics, {});
+      if (r.sport === 'run' && r.track) {
+        const raw = jParse(r.track, []), pts = [];
+        for (const p of raw) {
+          if ((p[7] ?? 5) > 25) continue;
+          if (pts.length) {
+            const pr = pts[pts.length - 1], dt = ((p[3] || 0) - (pr[3] || 0)) / 1e3;
+            if (dt <= 0 || hav(pr, p) / dt > 12) continue;
+          }
+          pts.push(p);
+        }
+        if (pts.length >= 2) {
+          const n = pts.length, D = new Float64Array(n), T = new Float64Array(n);
+          for (let i = 1; i < n; i++) { D[i] = D[i - 1] + hav(pts[i - 1], pts[i]); T[i] = (pts[i][3] - pts[0][3]) / 1e3; }
+          for (const [lbl, target] of RUN_DISTS) {
+            if (excl.has(`${r.id}:${lbl}`) || D[n - 1] < target) continue;
+            let best = Infinity;
+            for (let i = 0, j = 1; j < n; j++) {
+              while (i + 1 < j && D[j] - D[i + 1] >= target) i++;
+              if (D[j] - D[i] >= target) {
+                const segD = D[j] - D[j - 1], over = D[j] - D[i] - target;
+                const tEnd = segD > 0 ? T[j] - (over / segD) * (T[j] - T[j - 1]) : T[j];
+                const dt = tEnd - T[i];
+                if (dt > target / 12 && dt < best) best = dt;
+              }
+            }
+            if (best < Infinity && (!rBest[lbl] || best < rBest[lbl].val)) rBest[lbl] = { id: r.id, day: r.day, val: +best.toFixed(1), disp: fmtT(best), lower: true };
+          }
+        }
+      }
+      const upd = (k, val, disp, lower = false) => {
+        if (!(val > 0) || excl.has(`${r.id}:${k}`)) return;
+        if (!mBest[k] || (lower ? val < mBest[k].val : val > mBest[k].val)) mBest[k] = { id: r.id, day: r.day, val, disp, lower, sport: r.sport };
+      };
+      if (r.sport === 'cycle') {
+        upd('cycle_watts', m.wattsMax || m.wattsAvg, `${Math.round(m.wattsMax || m.wattsAvg)} W`);
+        upd('cycle_dist', m.distM, `${(m.distM / 1e3).toFixed(1)} km`);
+      } else if (r.sport === 'row') {
+        upd('row_watts', m.wattsMax || m.wattsAvg, `${Math.round(m.wattsMax || m.wattsAvg)} W`);
+        upd('row_dist', m.distM, `${(m.distM / 1e3).toFixed(1)} km`);
+      } else if (r.sport === 'swim') {
+        upd('swim_dist', m.distM, `${Math.round(m.distM)} m`);
+        if (m.distM >= 100 && r.dur_s > 0) {
+          const p100 = r.dur_s / (m.distM / 100);
+          upd('swim_pace', +p100.toFixed(1), `${fmtT(p100)} /100m`, true);
+        }
+      }
+    }
+
+    if (state.cohortShare && Object.keys(prevPbSnap).length) {
+      for (const [k, rec] of [...Object.entries(rBest), ...Object.entries(mBest)]) {
+        const old = prevPbSnap[k];
+        if (!old || (rec.lower ? rec.val < old.val : rec.val > old.val))
+          events.emit('challenge:proof', { sport: rec.sport || 'run', metric: k, val: rec.val, sessionId: rec.id, ts: Date.now() });
+      }
+    }
+    prevPbSnap = { ...rBest, ...mBest };
+    runPbs.val = rBest; multiPbs.val = mBest;
+  };
+
+  const excludePb = async (id, metric) => {
+    const [exCfg] = await db.query(`SELECT v FROM kv_cfg WHERE k='pb_excl'`).catch(() => []);
+    const arr = [...new Set([...jParse(exCfg?.v, []), `${id}:${metric}`])];
+    await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('pb_excl',?)`, [JSON.stringify(arr)], ['kv_cfg']);
+    await computePbs();
+    ui.toast(`Excluded ${metric} PB — runner-up promoted`);
+  };
+
+  // --- 6. FIT/GPX/TCX IMPORT & PRO-LAB EXPORT ---
+  const parseFit = buf => {
+    const dv = new DataView(buf), hdrLen = dv.getUint8(0), dataSz = dv.getUint32(4, true), end = Math.min(dv.byteLength, hdrLen + dataSz);
+    const defs = {}, pts = []; let sport = 'run', o = hdrLen, lastTs = 0;
+    const readV = (bt, off, le) => bt === 0 || bt === 2 ? dv.getUint8(off) : bt === 1 ? dv.getInt8(off) : bt === 3 ? dv.getInt16(off, le) : bt === 4 ? dv.getUint16(off, le) : bt === 5 ? dv.getInt32(off, le) : bt === 6 ? dv.getUint32(off, le) : null;
+    while (o < end) {
+      const rh = dv.getUint8(o++);
+      if (rh & 0x80) {
+        const d = defs[(rh >> 5) & 3]; if (!d) break;
+        const off5 = rh & 31; lastTs = (lastTs & ~31) + off5 + (off5 < (lastTs & 31) ? 32 : 0);
+        o += d.size; continue;
+      }
+      const lmt = rh & 15;
+      if (rh & 0x40) {
+        o++; const arch = dv.getUint8(o++), le = arch === 0, gmn = dv.getUint16(o, le); o += 2;
+        const nf = dv.getUint8(o++), fields = []; let size = 0;
+        for (let i = 0; i < nf; i++) { const fn = dv.getUint8(o++), sz = dv.getUint8(o++), bt = dv.getUint8(o++) & 31; fields.push([fn, sz, bt]); size += sz; }
+        if (rh & 0x20) { const nd = dv.getUint8(o++); for (let i = 0; i < nd; i++) { o++; size += dv.getUint8(o++); o++; } }
+        defs[lmt] = { gmn, le, fields, size };
+      } else {
+        const d = defs[lmt]; if (!d) break;
+        let rec = {}, p = o;
+        for (const [fn, sz, bt] of d.fields) { if (d.gmn === 18 || d.gmn === 20) rec[fn] = readV(bt, p, d.le); p += sz; }
+        o += d.size;
+        if (d.gmn === 18 && FIT_SPORT[rec[5]]) sport = FIT_SPORT[rec[5]];
+        if (d.gmn === 20) {
+          if (rec[253] && rec[253] !== 0xffffffff) lastTs = rec[253];
+          const la = rec[0] != null && rec[0] !== 0x7fffffff ? rec[0] * 180 / 2 ** 31 : null;
+          const lo = rec[1] != null && rec[1] !== 0x7fffffff ? rec[1] * 180 / 2 ** 31 : null;
+          const ele = rec[2] != null && rec[2] !== 0xffff ? rec[2] / 5 - 500 : 0;
+          const hr = rec[3] > 0 && rec[3] < 255 ? rec[3] : null;
+          const cad = rec[4] != null && rec[4] < 255 ? rec[4] : null;
+          const w = rec[7] != null && rec[7] < 65535 ? rec[7] : null;
+          if (la != null && lo != null) pts.push([la, lo, ele, (lastTs + 631065600) * 1e3, hr, cad, w, 5]);
+        }
+      }
+    }
+    return { sport, pts };
+  };
+
+  const parseXmlTrack = txt => {
+    const doc = new DOMParser().parseFromString(txt, 'application/xml');
+    const spRaw = (doc.querySelector('Activity')?.getAttribute('Sport') || doc.querySelector('type')?.textContent || 'run').toLowerCase();
+    const sport = SPORTS.find(s => spRaw.includes(s)) || (/bik|cyc/.test(spRaw) ? 'cycle' : 'run');
+    const qN = (el, sel) => { const v = el.querySelector(sel)?.textContent; return v != null && v !== '' ? +v : null; };
+    const pts = [];
+    for (const el of doc.querySelectorAll('trkpt,Trackpoint')) {
+      const la = +(el.getAttribute('lat') ?? qN(el, 'LatitudeDegrees')), lo = +(el.getAttribute('lon') ?? qN(el, 'LongitudeDegrees'));
+      if (!Number.isFinite(la) || !Number.isFinite(lo)) continue;
+      const ts = Date.parse(el.querySelector('time,Time')?.textContent || '') || Date.now();
+      const ele = qN(el, 'ele,AltitudeMeters') ?? 0;
+      const hr = qN(el, 'hr,HeartRateBpm Value');
+      const cad = qN(el, 'cad,Cadence,RunCadence');
+      const w = qN(el, 'power,Watts');
+      pts.push([la, lo, ele, ts, hr, cad, w, 5]);
+    }
+    return { sport, pts };
+  };
+
+  const importFile = async file => {
+    if (!file) return;
+    const { sport, pts } = /\.fit$/i.test(file.name) ? parseFit(await file.arrayBuffer()) : parseXmlTrack(await file.text());
+    if (pts.length < 2) return ui.toast('No valid trackpoints found');
+    let dist = 0, eg = 0, hrS = 0, hrN = 0, hrM = 0, wS = 0, wN = 0, wM = 0, cS = 0, cN = 0;
+    const z = new Uint32Array(5);
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], dt = i ? Math.max(0, (p[3] - pts[i - 1][3]) / 1e3) : 1;
+      if (i) { dist += hav(pts[i - 1], p); const de = (p[2] || 0) - (pts[i - 1][2] || 0); if (de > 0) eg += de; }
+      if (p[4] > 0) { hrS += p[4]; hrN++; if (p[4] > hrM) hrM = p[4]; z[hrZone(p[4])] += Math.min(dt, 10); }
+      if (p[5] > 0) { cS += p[5]; cN++; }
+      if (p[6] > 0) { wS += p[6]; wN++; if (p[6] > wM) wM = p[6]; }
+    }
+    const ts = pts[0][3], dur = Math.max(1, Math.round((pts[pts.length - 1][3] - ts) / 1e3));
+    const dup = await db.query(`SELECT id FROM sessions WHERE kind='cardio' AND ABS(ts-?)<=60000 AND ABS(dur_s-?)<=MAX(1,dur_s)*0.05 LIMIT 1`, [ts, dur]).catch(() => []);
+    if (dup.length) return ui.toast('Duplicate workout skipped');
+    const id = `imp_${ts}`, trimp = trimpFromZones(z);
+    const metrics = {
+      distM: +dist.toFixed(1), eleGainM: +eg.toFixed(1), hrAvg: hrN ? Math.round(hrS / hrN) : null, hrMax: hrM || null,
+      wattsAvg: wN ? Math.round(wS / wN) : null, wattsMax: wM || null, cadAvg: cN ? Math.round(cS / cN) : null, zones: [...z]
+    };
+    await db.exec(
+      `INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'cardio',?,NULL,?,?,'{}',?,'import')`,
+      [id, isoDay(ts), ts, dur, sport, trimp, JSON.stringify(metrics), JSON.stringify(pts)], ['sessions']
+    );
+    events.emit('cardio:track', { id, track: pts, distM: dist });
+    events.emit('training:load', { id, kind: 'cardio', sport, trimp });
+    ui.toast(`Imported ${sport} (${(dist / 1e3).toFixed(2)}km)`);
+  };
+
+  const toGpx = sessList => {
+    const trks = sessList.map(s => {
+      const pts = jParse(s.track, []).map(p => {
+        const ext = [p[4] ? `<gpxtpx:hr>${Math.round(p[4])}</gpxtpx:hr>` : '', p[5] ? `<gpxtpx:cad>${Math.round(p[5])}</gpxtpx:cad>` : '', p[6] ? `<gpxtpx:power>${Math.round(p[6])}</gpxtpx:power>` : ''].filter(Boolean).join('');
+        return `<trkpt lat="${p[0]}" lon="${p[1]}"><ele>${p[2] || 0}</ele><time>${new Date(p[3]).toISOString()}</time>${ext ? `<extensions><gpxtpx:TrackPointExtension>${ext}</gpxtpx:TrackPointExtension></extensions>` : ''}</trkpt>`;
+      }).join('');
+      return `<trk><name>${esc(`${s.sport} ${s.day}`)}</name><type>${esc(s.sport)}</type><trkseg>${pts}</trkseg></trk>`;
+    }).join('');
+    return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Pocket" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">${trks}</gpx>`;
+  };
+
+  const toTcx = sessList => {
+    const acts = sessList.map(s => {
+      const pts = jParse(s.track, []), d = jParse(s.details, {}), m = jParse(s.metrics, {});
+      const splits = d.splits?.length ? d.splits : [{ ts: s.ts, dur: s.dur_s, distM: m.distM || 0 }];
+      const laps = splits.map((sp, i) => {
+        const t0 = i ? splits[i - 1].ts : s.ts, t1 = i === splits.length - 1 ? Infinity : sp.ts;
+        const lPts = pts.filter(p => p[3] >= t0 && p[3] <= t1).map(p =>
+          `<Trackpoint><Time>${new Date(p[3]).toISOString()}</Time><Position><LatitudeDegrees>${p[0]}</LatitudeDegrees><LongitudeDegrees>${p[1]}</LongitudeDegrees></Position><AltitudeMeters>${p[2] || 0}</AltitudeMeters>${p[4] ? `<HeartRateBpm><Value>${Math.round(p[4])}</Value></HeartRateBpm>` : ''}${p[5] ? `<Cadence>${Math.round(p[5])}</Cadence>` : ''}</Trackpoint>`
+        ).join('');
+        return `<Lap StartTime="${new Date(t0).toISOString()}"><TotalTimeSeconds>${sp.dur || s.dur_s}</TotalTimeSeconds><DistanceMeters>${sp.distM || 0}</DistanceMeters><Track>${lPts}</Track></Lap>`;
+      }).join('');
+      return `<Activity Sport="${esc(s.sport)}"><Id>${new Date(s.ts).toISOString()}</Id>${laps}</Activity>`;
+    }).join('');
+    return `<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities>${acts}</Activities></TrainingCenterDatabase>`;
+  };
+
+  const runExport = async (fmt, fromDay, toDay) => {
+    const rows = await db.query(`SELECT id,day,ts,dur_s,sport,metrics,details,track FROM sessions WHERE kind='cardio' AND day>=? AND day<=? ORDER BY ts DESC`, [fromDay, toDay]);
+    if (!rows.length) return ui.toast('No sessions in date range');
+    const xml = fmt === 'tcx' ? toTcx(rows) : toGpx(rows);
+    const blob = new Blob([xml], { type: 'application/xml' });
+    await assets.put(blob).catch(() => {});
+    h.a({ href: url(blob), download: `cardio-${fromDay}-${toDay}.${fmt}` }).click();
+    ui.toast(`Exported ${rows.length} session(s) as .${fmt.toUpperCase()}`);
+  };
+
+  // --- VIEWS & FACETS ---
+  const renderMain = () => {
+    const qSport = vState('run'), qMin = vState(30), qRpe = vState(5);
+    const qForm = h.form({
+      class: 'pk-card', style: 'display:grid;gap:8px',
+      onsubmit: async e => {
+        e.preventDefault();
+        const fd = Object.fromEntries(new FormData(qForm)), dur = Math.max(60, qMin.val * 60), ts = Date.now(), id = `qk_${ts}`;
+        const rpe = qRpe.val, srpe = +(rpe * qMin.val).toFixed(1), hr = fd.hr ? +fd.hr : null;
+        const trimp = hr ? +((qMin.val) * (hrZone(hr) + 1)).toFixed(1) : +(srpe * 0.5).toFixed(1);
+        const m = { distM: fd.km ? +fd.km * 1e3 : null, eleGainM: fd.ele ? +fd.ele : null, hrAvg: hr, wattsAvg: fd.w ? +fd.w : null, cadAvg: fd.cad ? +fd.cad : null, rpe };
+        await db.exec(
+          `INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'cardio',?,?,?,?,?,NULL,'quick')`,
+          [id, isoDay(ts), ts, dur, qSport.val, srpe, trimp, JSON.stringify(m), JSON.stringify({ muscles: fd.mus ? [fd.mus] : [], splits: fd.spl ? fd.spl.split(',') : [] })],
+          ['sessions']
+        );
+        events.emit('training:load', { id, kind: 'cardio', sport: qSport.val, srpe, trimp });
+        qForm.reset(); ui.toast(`Logged ${qMin.val}m ${qSport.val}`);
+      }
+    },
+      h.b('Quick Log'),
+      h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...SPORTS.map(s => h.button({ type: 'button', 'data-on': () => qSport.val === s, onclick: () => { qSport.val = s; } }, s))),
+      h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+        ...[20, 30, 45, 60].map(m => h.button({ type: 'button', 'data-on': () => qMin.val === m, onclick: () => { qMin.val = m; } }, `${m}m`)),
+        h.input({ type: 'number', value: qMin, style: 'width:68px', oninput: e => { qMin.val = +e.target.value || 1; } }),
+        h.label('RPE ', h.input({ type: 'number', min: 0, max: 10, value: qRpe, style: 'width:54px', oninput: e => { qRpe.val = +e.target.value; } }))
+      ),
+      h.details(h.summary('Granular telemetry & fatigue'),
+        h.div({ style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px' },
+          h.input({ name: 'km', type: 'number', step: '0.1', placeholder: 'Dist km' }),
+          h.input({ name: 'ele', type: 'number', placeholder: 'Ele m' }),
+          h.input({ name: 'hr', type: 'number', placeholder: 'Avg HR' }),
+          h.input({ name: 'w', type: 'number', placeholder: 'Watts' }),
+          h.input({ name: 'cad', type: 'number', placeholder: 'Cadence' }),
+          h.input({ name: 'mus', placeholder: 'Muscle tag' })
+        ),
+        h.input({ name: 'spl', style: 'width:100%;margin-top:6px', placeholder: 'Splits (comma separated)' })
+      ),
+      h.button({ type: 'submit', 'data-on': 'true' }, 'Save Quick Workout')
+    );
+
+    const impIn = h.input({ type: 'file', accept: '.fit,.gpx,.tcx', style: 'display:none', onchange: e => importFile(e.target.files[0]) });
+    const schDay = h.input({ type: 'date', value: isoDay() });
+
+    return h.div({ style: 'display:grid;gap:12px' },
+      () => ckptAvail.val && !liveOn.val ? h.div({ class: 'pk-card', style: 'border-color:#f59e0b;display:flex;gap:8px;align-items:center' },
+        h.span(`Recover crashed ${ckptAvail.val.sport} (${fmtT(ckptAvail.val.dur_s)})`),
+        h.button({ 'data-on': 'true', onclick: () => startLive(false, ckptAvail.val) }, 'Resume'),
+        h.button({ onclick: async () => { await db.exec(`DELETE FROM sessions WHERE id='ckpt_active'`, [], ['sessions']); ckptAvail.val = null; } }, 'Discard')
+      ) : h.span(),
+      h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+        h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+          h.b('Live & Intervals'),
+          h.select({ onchange: e => { liveSport.val = e.target.value; } }, ...SPORTS.map(s => h.option({ value: s, selected: liveSport.val === s }, s))),
+          h.button({ style: 'margin-left:auto', onclick: () => impIn.click() }, 'Import .FIT/.GPX/.TCX'), impIn
+        ),
+        () => liveOn.val
+          ? h.div({ style: 'display:grid;gap:6px' },
+            h.div({ style: 'font-size:22px;font-weight:700' }, `${fmtT(liveSec.val)} · ${(liveDist.val / 1e3).toFixed(2)}km · ${state.bleHr?.bpm || liveHr.val || '--'} bpm`),
+            ivStepLabel.val ? h.div(h.b(ivStepLabel.val)) : null,
+            h.small(`Ele +${liveEle.val.toFixed(0)}m · TRIMP ${trimpFromZones(liveZones)} · Laps ${liveSplits.val.length}`),
+            h.div({ style: 'display:flex;gap:6px' },
+              h.button({ onclick: togglePause }, livePaused.val ? 'Resume' : 'Pause'),
+              h.button({ onclick: () => addLap() }, 'Lap'),
+              h.button({ 'data-on': 'true', onclick: finishLive }, 'Finish')
+            )
+          )
+          : h.div({ style: 'display:grid;gap:6px' },
+            h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+              h.button({ 'data-on': 'true', onclick: () => startLive(false) }, 'Start Free Session'),
+              h.button({ onclick: () => startLive(true) }, 'Run Interval Plan')
+            ),
+            h.details(h.summary('Interval Builder & Scheduler'),
+              h.div({ style: 'display:grid;gap:6px;margin-top:6px' },
+                h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...[...TPLS, ...ivPlans.val.map(p => [p.id, p.name, jParse(p.spec, {}).steps])].map(([, n, sp]) =>
+                  h.button({ onclick: () => { ivName.val = n; ivSpec.val = sp; } }, n)
+                )),
+                h.input({ value: ivName, oninput: e => { ivName.val = e.target.value; }, placeholder: 'Plan name' }),
+                h.input({ value: ivSpec, oninput: e => { ivSpec.val = e.target.value; }, placeholder: '6x(180@4:Work,90@2:Rest)' }),
+                h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+                  h.button({ onclick: async () => { const id = `iv_${Date.now()}`; await db.exec(`INSERT OR REPLACE INTO catalog(id,kind,name,spec) VALUES(?,'interval',?,?)`, [id, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['catalog']); ui.toast('Interval saved'); } }, 'Save Plan'),
+                  schDay,
+                  h.button({ onclick: async () => { await db.exec(`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,'cardio',?,?)`, [`sch_${schDay.value}_${Date.now()}`, schDay.value, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['schedule']); ui.toast(`Scheduled ${schDay.value}`); } }, 'Schedule')
+                )
+              )
+            )
+          ),
+        () => rpePrompt.val ? h.div({ class: 'pk-card' },
+          h.b('Session RPE (CR-10): '),
+          h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px' }, ...Array.from({ length: 11 }, (_, i) => h.button({ onclick: () => commitLiveRpe(i) }, String(i))))
+        ) : null
+      ),
+      qForm,
+      h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
+          h.b('Activity Log'),
+          ...['all', ...SPORTS].map(s => h.button({ 'data-on': () => actSport.val === s, onclick: () => { actSport.val = s; actPage.val = 0; loadActivity(); } }, s)),
+          ...[7, 30, 90, 0].map(d => h.button({ 'data-on': () => actRange.val === d, onclick: () => { actRange.val = d; actPage.val = 0; loadActivity(); } }, d ? `${d}d` : 'All'))
+        ),
+        () => h.div({ style: 'display:grid;gap:6px' }, ...actRows.val.map(r => {
+          const m = jParse(r.metrics, {});
+          return h.div({ style: 'display:flex;gap:6px;align-items:center;border-top:1px solid #8883;padding-top:6px;flex-wrap:wrap' },
+            h.span({ style: 'margin-right:auto' }, h.b(`${r.day} ${r.sport}`), ` · ${fmtT(r.dur_s)}${m.distM ? ` · ${(m.distM / 1e3).toFixed(2)}km` : ''} `, h.small(`[${r.src || 'live'}]`)),
+            r.hasTrack ? h.button({ onclick: () => openMapSheet(r.id) }, 'Map') : null,
+            h.button({ onclick: () => openEditSheet(r) }, 'Edit'),
+            h.button({ onclick: () => deleteDeferred(r.id) }, 'Del')
+          );
+        })),
+        h.div({ style: 'display:flex;gap:6px' },
+          h.button({ onclick: () => { if (actPage.val > 0) { actPage.val--; loadActivity(); } } }, 'Prev'),
+          h.button({ onclick: () => { if (actRows.val.length === 25) { actPage.val++; loadActivity(); } } }, 'Next')
+        )
+      )
+    );
+  };
+
+  const renderRoutesPbs = () => h.div({ style: 'display:grid;gap:12px' },
+    h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+      h.b('Personal Bests (Running & Multi-Sport)'),
+      () => h.div({ style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px' },
+        ...[...Object.entries(runPbs.val), ...Object.entries(multiPbs.val)].map(([k, v]) => h.div({ class: 'pk-card', style: 'padding:8px' },
+          h.small(k.replace('_', ' ').toUpperCase()), h.div(h.b(v.disp)), h.small(v.day), ' ',
+          h.button({ style: 'padding:2px 6px;font-size:11px', onclick: () => excludePb(v.id, k) }, '×')
+        ))
+      )
+    ),
+    h.div({ class: 'pk-card', style: 'display:grid;gap:10px' },
+      h.b('Saved GPS Routes'),
+      () => h.div({ style: 'display:grid;gap:10px' }, ...routeRows.val.map(r => {
+        const trk = jParse(r.track, []), m = jParse(r.metrics, {});
+        return h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+          h.div({ style: 'display:flex;gap:6px;align-items:center' },
+            h.b({ style: 'margin-right:auto' }, `${r.day} ${r.sport} · ${((m.distM || 0) / 1e3).toFixed(2)}km`),
+            h.button({ onclick: () => openMapSheet(r.id) }, 'Inspect / Edit Track'),
+            h.button({
+              onclick: async () => {
+                const step = Math.max(1, Math.ceil(trk.length / 120));
+                const link = await share.packLink({ type: 'route', sport: r.sport, day: r.day, track: trk.filter((_, i) => i % step === 0).map(p => [p[0], p[1], p[2] || 0]) });
+                await navigator.clipboard?.writeText(link).catch(() => {});
+                ui.toast('Route share link copied');
+              }
+            }, 'Share'),
+            h.button({ onclick: () => { if (confirm('Delete route?')) deleteDeferred(r.id); } }, 'Delete')
+          ),
+          routeSvgs(trk)
+        );
+      }))
+    )
+  );
+
+  const renderZoneDrawer = () => {
+    const p = prof.val, bounds = zoneBounds(p);
+    return h.div({ style: 'display:grid;gap:10px' },
+      h.h3({ style: 'margin:0' }, 'Heart-Rate Zones'),
+      () => calNudge.val ? h.div({ class: 'pk-card', style: 'border-color:#10b981' },
+        calNudge.val.msg, ' ',
+        h.button({ 'data-on': 'true', onclick: () => { saveProf({ [calNudge.val.field]: calNudge.val.val }); calNudge.val = null; } }, 'Apply')
+      ) : h.span(),
+      h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+        h.label('Age ', h.input({ type: 'number', value: p.age, style: 'width:60px', onchange: e => saveProf({ age: +e.target.value }) })),
+        h.select({ onchange: e => saveProf({ model: e.target.value }) }, ...[['tanaka', 'Tanaka'], ['hrr', 'Karvonen HRR'], ['lthr', 'LTHR']].map(([v, l]) => h.option({ value: v, selected: p.model === v }, l))),
+        h.small(`Max ${p.hrMax} · RHR ${p.rhr} · LTHR ${p.lthr}`)
+      ),
+      () => h.div({ style: 'display:grid;gap:4px' }, ...zoneBounds().map((hi, i, arr) => h.div({ style: 'display:flex;justify-content:space-between' }, h.b(`Z${i + 1}: ${i ? arr[i - 1] + 1 : 0}–${hi} bpm`), h.small(TALK[i])))),
+      h.details(h.summary('Manual Zone Overrides'),
+        h.div({ style: 'display:flex;gap:4px;margin-top:6px' }, ...bounds.map((v, i) => h.input({
+          type: 'number', value: v, style: 'width:58px',
+          onchange: e => { const m = [...zoneBounds()]; m[i] = +e.target.value; saveProf({ manual: m }); }
+        }))),
+        h.button({ style: 'margin-top:6px', onclick: () => saveProf({ manual: null }) }, 'Reset Auto')
+      )
+    );
+  };
+
+  const renderExportDrawer = () => {
+    const fDay = h.input({ type: 'date', value: isoDay(Date.now() - 30 * 864e5) }), tDay = h.input({ type: 'date', value: isoDay() });
+    return h.div({ style: 'display:grid;gap:10px' },
+      h.h3({ style: 'margin:0' }, 'Pro-Lab GPX / TCX Export'),
+      h.div({ style: 'display:flex;gap:6px;align-items:center' }, fDay, '→', tDay),
+      h.div({ style: 'display:flex;gap:6px' },
+        h.button({ 'data-on': 'true', onclick: () => runExport('gpx', fDay.value, tDay.value) }, 'Export .GPX 1.1'),
+        h.button({ onclick: () => runExport('tcx', fDay.value, tDay.value) }, 'Export .TCX (Splits)')
+      )
+    );
+  };
+
+  const renderWidget = () => h.div({ style: 'display:grid;gap:6px' },
+    h.div({ style: 'display:flex;justify-content:space-between' }, h.b('Recent Cardio'), h.button({ onclick: () => { state.activeView = 'cardio-live'; } }, 'Open')),
+    () => recentRows.val.length
+      ? h.div({ style: 'display:grid;gap:4px' }, ...recentRows.val.map(r => {
+        const m = jParse(r.metrics, {});
+        return h.div({ style: 'display:flex;justify-content:space-between' }, h.span(`${r.day} ${r.sport}`), h.small(`${fmtT(r.dur_s)}${m.distM ? ` · ${(m.distM / 1e3).toFixed(1)}km` : ''}`));
+      }))
+      : h.small('No recent cardio sessions')
+  );
+
+  // --- EVENTS & BOOTSTRAP ---
+  events.on('ble:hr', f => { if (f?.bpm) liveHr.val = f.bpm; });
+  events.on('gps:delta', d => { if (liveOn.val && !livePaused.val && d?.pt) { liveDist.val = d.distM; liveEle.val = d.eleGainM; liveTrack.push(d.pt); } });
+  events.on('cardio:track', d => { if (d && !d.live && (d.inspect || d.id)) openMapSheet(d.id, d.track); });
+  events.on('share:join', async p => {
+    if (p?.type !== 'route' || !p.track?.length) return;
+    const ts = Date.now(), id = `shr_${ts}`;
+    await db.exec(`INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,metrics,details,track,src) VALUES(?,?,?,0,'cardio',?,'{}','{}',?,'share')`,
+      [id, p.day || isoDay(ts), ts, p.sport || 'run', JSON.stringify(p.track)], ['sessions']);
+    ui.toast('Community route saved');
+  });
+  events.on('db:changed', tags => {
+    if (tags.includes('*') || tags.includes('sessions')) { loadActivity(); loadRoutes(); computePbs(); }
+    if (tags.includes('*') || tags.includes('kv_cfg') || tags.includes('daily_bio')) loadProf();
+    if (tags.includes('*') || tags.includes('catalog')) db.query(`SELECT id,name,spec FROM catalog WHERE kind='interval'`).then(r => { ivPlans.val = r; }).catch(() => {});
+  });
+
+  const dispose = () => {
+    clockOff?.(); wakeHandle?.release?.().catch(() => {});
+    if (liveOn.val) saveCkpt();
+    flushDeletions();
+  };
+  defer(dispose);
+
+  (async () => {
+    await Promise.all([loadProf(), loadActivity(), loadRoutes(), computePbs()]);
+    ivPlans.val = await db.query(`SELECT id,name,spec FROM catalog WHERE kind='interval'`).catch(() => []);
+    const [ck] = await db.query(`SELECT ts,dur_s,sport,metrics,details,track FROM sessions WHERE id='ckpt_active'`).catch(() => []);
+    if (ck) ckptAvail.val = { ...ck, metrics: jParse(ck.metrics, {}), details: jParse(ck.details, {}), track: jParse(ck.track, []) };
+  })();
+
+  return {
+    facets: [
+      { kind: 'tab', id: 'cardio-live', pillar: 'Train', title: 'Cardio', render: renderMain },
+      { kind: 'tab', id: 'cardio-routes', pillar: 'Train', title: 'Routes & PBs', render: renderRoutesPbs },
+      { kind: 'widget', id: 'cardio-recent', title: 'Recent Cardio', prio: 20, render: renderWidget },
+      { kind: 'drawer', id: 'cardio-zones', title: 'HR Zones', render: renderZoneDrawer },
+      { kind: 'action', id: 'cardio-quick', title: 'Start Cardio', run: () => { state.activeView = 'cardio-live'; if (!liveOn.val) startLive(); } },
+      { kind: 'drawer', id: 'cardio-export', title: 'Export GPX/TCX', tier: 'opt-in:pro-lab', render: renderExportDrawer }
+    ],
+    dispose
+  };
+}
