@@ -1,7 +1,7 @@
 /**
-- @fileoverview Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
-- Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, modality and date-range filter chips, inline source indicators (wearable-synced, imported, live-recorded), Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, cardio:track emission for GPS map views, and training:load-updated / training:load-deleted event emissions.
-- Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
+* @fileoverview Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
+* Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, modality and date-range filter chips, inline source indicators (wearable-synced, imported, live-recorded), Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, cardio:track emission for GPS map views, and training:load-updated / training:load-deleted event emissions.
+* Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
  */
 export default ({ van, tags, toast, navigate, ui, db, emit, on }) => {
   const { section, article, div, input, select, option, button, label, hr, b, small, span } = tags, unsubs = [];
