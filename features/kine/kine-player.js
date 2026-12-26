@@ -1,5 +1,5 @@
 /**
- * @fileoverview Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen controls, exercise skipping/swapping, and post-workout RPE/soreness logging. Writes completed sessions to SQLite kineLogs, acquires Screen Wake Lock, auto-pauses on document blur/visibility loss, and coordinates via kine:tick, kine:duck, kine:cast-req, kine:session, kine:start, and kine:cv-rep events. Serves as an isolated playback cartridge updating optional state.kineActive and releasing timers, wake locks, audio contexts, speech synthesis, and DOM/event listeners in dispose().
+ * @fileoverview Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen controls, exercise skipping/swapping, and post-workout RPE/soreness logging. Writes completed sessions to SQLite kineLogs, acquires Screen Wake Lock, auto-pauses on document blur/visibility loss, and coordinates via kine:tick, kine:duck, audio:duck, kine:cast-req, kine:session, training:load, kine:start, and kine:cv-rep events. Serves as an isolated playback cartridge updating optional state.kineActive and releasing timers, wake locks, audio contexts, speech synthesis, and DOM/event listeners in dispose().
  */
 export default (ctx) => {
   const { van, tags, toast, navigate, ui, db, state, emit, on } = ctx;
@@ -20,7 +20,7 @@ export default (ctx) => {
   };
   const cue = (txt, hz) => {
     try { if (hz) { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = hz; g.gain.value = 0.08; o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.09); } } catch {}
-    if (txt && window.speechSynthesis) { emit("kine:duck", { ms: 1600 }); speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(txt)); }
+    if (txt && window.speechSynthesis) { emit("kine:duck", { ms: 1600 }); emit("audio:duck", { ms: 1600, source: "kine-player" }); speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(txt)); }
   };
   const pause = () => { clearInterval(tickT); tickT = null; wake?.release?.().catch(() => {}); wake = null; play.val = { ...play.val, pause: 1 }; pub(); };
   const start = async () => {
@@ -46,9 +46,20 @@ export default (ctx) => {
     play.val = { ...play.val, idx: ni, phase: "Work", sec: plan.val[ni].work }; pub();
   };
   const finish = async () => {
-    pause(); const p = play.val;
-    await db.run("INSERT OR IGNORE INTO kineLogs VALUES(?,?,?,?,?,?,?,?,?)", [crypto.randomUUID(), Date.now(), cfg.val.prog, cfg.val.fmt, cfg.val.min, kcal.val, p.rpe, p.sore, p.reps], "kine");
+    pause(); const p = play.val, id = crypto.randomUUID(), ts = Date.now();
+    const min = Math.max(0, +cfg.val.min || 0), rpe = Math.max(0, +p.rpe || 0), sore = Math.max(0, +p.sore || 0);
+    const vigorousMin = rpe >= 7 ? min : 0, moderateMin = rpe >= 4 && rpe < 7 ? min : 0;
+    await db.run("INSERT OR IGNORE INTO kineLogs VALUES(?,?,?,?,?,?,?,?,?)", [id, ts, cfg.val.prog, cfg.val.fmt, cfg.val.min, kcal.val, p.rpe, p.sore, p.reps], "kine");
     emit("kine:session", { author: state?.phoneId?.val || "local", kcal: kcal.val, rpe: p.rpe, reps: p.reps });
+    emit("training:load", {
+      id, ts, source: "kine-player", kind: "guided", prog: cfg.val.prog, fmt: cfg.val.fmt,
+      min, durationMin: min, kcal: kcal.val, rpe, sore, reps: p.reps,
+      load: Math.round(min * rpe),
+      intensity: rpe >= 7 ? "vigorous" : rpe >= 4 ? "moderate" : "light",
+      moderateMin, vigorousMin, intensityMin: vigorousMin * 2 + moderateMin,
+      patterns: [...new Set(plan.val.map((e) => e.pat).filter(Boolean))],
+      joints: [...new Set(plan.val.map((e) => e.joint).filter(Boolean))]
+    });
     play.val = { ...p, on: 0, pause: 0, idx: 0 }; toast("Estimated kcal: " + kcal.val, "Session Saved");
   };
   const onInt = () => { if (play.val.on && !play.val.pause && document.hidden) { pause(); toast("Auto-paused", "Player"); } };
