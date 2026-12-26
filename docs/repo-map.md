@@ -183,7 +183,10 @@ persists calibrated defaults idempotently to SQLite kineCfg (id='main'), removes
 and collapses to a compact recalibration drawer inside profile with no standalone navigation tab.
 
 ### features/kine/kine-catalog.js
-Displays the 19-exercise movement library alongside live substitution mappings computed from available equipment and injury constraints. Initializes and seeds the SQLite kineEx table on startup while reading kineCfg and reacting to db:changed events. Functions as an air-gapped data and view cartridge decoupled from the planner via SQLite, releasing listeners in dispose().
+Displays the 19-exercise movement library and any connected strength-catalog (1,000+ exercises)
+alongside live equipment- and injury-aware substitution mappings. Seeds SQLite kineEx and shared kineSubRules
+idempotently, reads/writes kineCfg, discovers strength-catalog exercises via SQLite/registry/state/events,
+exposes a reusable substitution engine via ctx.state/events/exports, and cleans up all resources in dispose().
 
 ### features/kine/kine-cv-coach.js
 Computes live joint angles, counts repetitions, tracks eccentric/concentric tempo, and delivers tone-adapted voice coaching with a manual angle test slider. Reads coaching tone from SQLite kineCfg, triggers SpeechSynthesis cues, consumes kine:pose, kine:tick, and db:changed, and emits kine:cv-rep and kine:duck. Structured as an independently deletable coaching sibling decoupled from camera capture, canceling active speech and unsubscribing listeners in dispose().
