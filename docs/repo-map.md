@@ -384,15 +384,15 @@ events, cleaning up all listeners inside dispose().
 
 ### kernel/kernel-sync.js
 Implements the kernel-sync cartridge to manage offline
-IndexedDB outbox flushing and URL hash payload ingestion for the application
-kernel. It periodically and on-demand drains queued SQL write batches from
-the outbox object store into db.batch() when a phoneId session is
-active, keeping state.outboxCount synchronized, emitting db:changed
-events, and surfacing status notifications via toast. As side effects, it
-decodes and strips rpc_res and deflate-compressed join hash fragments via
-history.replaceState to dispatch bounce:* or share:join events, and
-registers hashchange, online, event-bus, and 15-second interval listeners
-cleaned up by dispose().
+IndexedDB outbox flushing with exponential backoff, dead-letter quarantining,
+coalesced db:changed batch emissions, and URL hash payload ingestion for
+the application kernel. When a phoneId session is active, queued SQL write
+batches are drained into db.batch(); repeated failures back off
+exponentially before transitioning poison batches into a dead-letter state
+surfaced via the Vault drawer badge instead of looping every 15 seconds.
+Multi-statement and rapid back-to-back outbox flushes coalesce affected
+table/domain tags into a single db:changed event array emission so
+unrelated cartridges avoid simultaneous SQLite re-queries on reconnect.
 
 ### mobile/companion.js
 Initializes a zero-cloud peer-to-peer companion that bridges an encrypted local SQLite database (FastSQL) and native Capacitor plugins over a password-protected Trystero room.
