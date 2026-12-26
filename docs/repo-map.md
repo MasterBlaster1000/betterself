@@ -136,9 +136,10 @@ defaultBundle false
 optional true
 
 ### features/hrv/hrv-readiness.js
-Models isolated metric-and-method baselines to calculate 7-day rolling averages, coefficients of variation, 60-day SWC bands, 14-day calibration status, and fatigue nudges.
-Reacts to db:changed and hrv:pair events, syncs readiness summaries to state.hrvReadiness, emits hrv:nudge with toast alerts, and exposes both a main tab and dashboard widget.
-Functions as a zero-import sibling cartridge that initializes hrv_logs independently and cleans up all event listeners in dispose().
+Models isolated metric-and-method baselines to calculate 7-day rolling lnRMSSD/SDNN averages, coefficients of variation, 60-day SWC bands, 14-day calibration status, and fatigue nudges.
+Supports 30-to-60-day backfilled wearable history from wearable-sync.js to clear the 14-day calibration gate immediately on Day 1 when historical data exists.
+Publishes computed readiness metrics to state.hrvReadiness, hrv:baseline-updated, and biometrics:daily for daily-readiness.js without registering a duplicate Home dashboard widget.
+Functions as a zero-import sibling cartridge that initializes hrv_logs idempotently and cleans up all event listeners in dispose().
 
 ### features/hrv/hrv-scorer.js
 Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
