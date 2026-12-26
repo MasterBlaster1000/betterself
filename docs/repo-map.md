@@ -143,7 +143,7 @@ Functions as a zero-import sibling cartridge that initializes hrv_logs idempoten
 
 ### features/hrv/hrv-scorer.js
 Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
-Reacts to db:changed events by updating hrv_logs, enforces the 85% SQI and 60-second duration quality gates with warning toasts, and emits hrv:inspect for rejected traces.
+Reacts to db:changed events by updating hrv_logs, enforces the 80% hard SQI and 60-second duration quality gates, flags 80–85% SQI captures as &quot;Low confidence&quot; without hard rejection, emits hrv:inspect only for SQI &lt; 80%, and emits biometrics:daily for passing captures.
 Serves as a zero-import, air-gapped background cartridge that initializes hrv_logs and unsubscribes all event listeners during dispose().
 
 ### features/hrv/hrv-spectral.js
