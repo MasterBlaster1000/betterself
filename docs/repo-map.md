@@ -361,9 +361,10 @@ SQLite writes (INSERT OR IGNORE / ON CONFLICT + crypto.randomUUID()), emits per-
 backup:restored event, and exports read-only 30-90 day clinician/coach HTML/PDF summaries.
 
 ### features/vault.js
-Defines the vault cartridge, registering a &quot;Vault &amp; Display&quot; configuration drawer alongside a &quot;Toggle Light / Dark Theme&quot; system command.
-It displays device connection state, queued outbox counts, and OPFS mirror revision while providing controls to edit pairing credentials, trigger outbox flushes, and toggle the UI color scheme.
-User actions produce side effects by persisting credentials and theme preferences to localStorage, updating document.documentElement.style.colorScheme, emitting &quot;mesh:reconnect&quot; and &quot;outbox:flush&quot; events, and dispatching toast notifications.
+Defines the vault cartridge, registering the &quot;Vault &amp; Display&quot; configuration drawer and system commands.
+Surfaces mesh pairing controls, outbox flush triggers, live OPFS storage quota breakdowns (comparing SQLite mirror usage against media assets),
+a one-tap backup trigger for vault-backup.js, a &quot;Modules &amp; Packs&quot; manager for opt-in packs (pro-lab, studio, social) and onboarding personas
+(Runner, Strength Lifter, Holistic Health, Power User), and theme switching with full listener/timer cleanup on dispose().
 
 ### features/wearable-sync.js
 Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage in a single unified pass.
