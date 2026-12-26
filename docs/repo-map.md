@@ -255,9 +255,9 @@ Reads manual sessions from SQLite recovery_logs and auto-ingested training:load 
 Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener/row teardown in dispose().
 
 ### features/recovery/recovery-protocols.js
-Displays actionable post-session recovery checklists tailored to strength or cardio modalities, covering active recovery, mobility, foam rolling, sleep/hydration, and thermal therapy.
-Queries the latest logged modality from the SQLite recovery_logs table, updates automatically on db:changed and recovery:logged, and emits recovery:log to trigger session entry.
-Functions as a standalone, zero-import vertical cartridge that degrades gracefully without sibling files and cleans up its event listeners via dispose().
+Displays evidence-based post-session recovery checklists tailored to strength, endurance, mobility, and active-aging modalities plus worked muscle groups, with an integrated guided cooldown timer.
+Queries the latest modality and worked muscle groups from SQLite training_load_events (falling back to recovery_logs), reacts live to training:load, db:changed, and recovery:logged, logs completed cooldowns idempotently, and emits recovery:log for manual session entry.
+Functions as a standalone, zero-import vertical cartridge that degrades gracefully without sibling files and cleans up all listeners and timers via dispose().
 
 ### features/recovery/recovery-report.js
 Renders per-session performance breakdowns featuring prior-session deltas, estimated kilocalories, personal records, and a five-zone heart-rate distribution bar with a recent-session selector.
