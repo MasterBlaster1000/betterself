@@ -333,7 +333,8 @@ Operating as a decoupled sibling tab, it refreshes on db:changed and str:set and
 
 ### features/strength/strength-plates.js
 Barbell plate stack and warm-up ramp calculator supporting custom bar weights and plate inventories.
-It runs entirely in memory with no SQLite writes, reading state.strUnit and auto-syncing target loads from incoming str:set events.
+Runs entirely in memory with no SQLite writes, reading state.strUnit and auto-syncing target loads from incoming str:set events.
+Omits any top-level dock navigation entry and exposes a one-tap barbell icon row action for active set rows in strength-log.js.
 Following the air-gapped cartridge architecture, it adds generated warm-up sets to the active workout solely by emitting str:add events.
 
 ### features/strength/strength-programs.js
