@@ -4,8 +4,9 @@ Synchronizes routes from SQLite cardio_routes and sessions/laps from cardio_sess
 Registers opt-in pro-lab tier metadata (tier: 'opt-in:pro-lab'), supports date-filtered batch exports, emits TCX  splits, and writes GPX gpxtpx:TrackPointExtension tags for HR, cadence, and power.
 
 ### features/cardio/adv/cardio-import.js
-- **Symbols:**
-  - `exports()`: @fileoverview Parses uploaded .FIT binary and .GPX/.TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP. Deduplicates workouts against existing cardio_sessions (start within 60s and duration within 5%), persists parsed tracks to SQLite cardio_routes and modality-accurate workouts to cardio_sessions, and emits cardio:track plus canonical training:load for sibling modules. Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
+Parses uploaded .FIT binary and .GPX/.TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
+Deduplicates workouts against existing cardio_sessions (start within 60s and duration within 5%), persists parsed tracks to SQLite cardio_routes and modality-accurate workouts to cardio_sessions, and emits cardio:track plus canonical training:load for sibling modules.
+Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/adv/cardio-zones.js
 Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, optional overnight RHR auto-hydration from biometrics:daily for Karvonen HRR alongside Tanaka/LTHR, passive auto-calibration prompts inside the Cardio settings drawer, and collapsed manual overrides) with Talk-Test effort cues.
@@ -13,8 +14,9 @@ Embeds into the main Cardio settings drawer (no standalone top-level dock tab) a
 Functions as a standalone, zero-import cartridge that cleans up listeners and drawer registrations in dispose().
 
 ### features/cardio/cardio-activity.js
-- **Symbols:**
-  - `exports()`: @fileoverview Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget. Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, modality and date-range filter chips, inline source indicators (wearable-synced, imported, live-recorded), Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, cardio:track emission for GPS map views, and training:load-updated / training:load-deleted event emissions. Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
+Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
+Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, modality and date-range filter chips, inline source indicators (wearable-synced, imported, live-recorded), Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, cardio:track emission for GPS map views, and training:load-updated / training:load-deleted event emissions.
+Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
 
 ### features/cardio/cardio-ble.js
 - **Symbols:**
