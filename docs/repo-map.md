@@ -269,9 +269,9 @@ Persists daily per-muscle check-ins to muscle_soreness (with nullable session_id
 Operates as an independently deletable, zero-import vertical cartridge that coordinates strictly through SQLite and events with full listener cleanup in dispose().
 
 ### features/sleep/sleep-entry.js
-Standalone sleep logger and editor cartridge that calculates net sleep duration from bedtime, wake time, onset latency, and awakenings, automatically tagging entries under 240 minutes as naps.
-Persists and updates records directly in the SQLite sleep_logs table while remaining completely air-gapped from sibling cartridges.
-Listens for sleep:edit events to populate the form, emits sleep:saved payloads for downstream modules, and unregisters its listener on dispose().
+Standalone sleep logger and editor cartridge that calculates net sleep duration and midpoint from bedtime, wake time, onset latency, and awakenings, automatically tagging entries under 240 minutes as naps.
+Persists and updates records idempotently in the SQLite sleep_logs table while remaining completely air-gapped from sibling cartridges.
+Pre-fills bedtime and wake time from the latest synced wearable record when available, listens for sleep:edit and wearable sync events, emits sleep:saved and biometrics:daily payloads for downstream modules, and unregisters all listeners on dispose().
 
 ### features/sleep/sleep-factors.js
 Standalone pre-sleep factor tracker that logs preset or custom lifestyle triggers with timing offsets and intensity levels alongside correlated sleep quality averages.
