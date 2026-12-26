@@ -167,8 +167,8 @@ Performs idempotent SQLite upserts into hrv_logs using state.hrvMeta defaults, e
 
 ### features/invite-qr.js
 Defines the invite-qr cartridge, exposing a &quot;Share Cohort QR&quot; action for generating zero-server cohort invitations.
-When triggered, it packs the active cohort ID and key from reactive state via share.packLink, renders the corresponding QR code SVG via share.qrSvg, and presents a truncated invite link inside a native modal dialog.
-Executing this action directly mutates document.body to mount and auto-remove the dialog, injects SVG markup via innerHTML, and writes the full invite link to the system clipboard on confirmation.
+When triggered, it packs the active cohort ID and key from reactive state via share.packLink, safely parses the corresponding QR code SVG via DOMParser (image/svg+xml), and presents a truncated invite link using ui.openModal.
+Copying the invite link writes the full URL to the system clipboard and closes the modal, and dispose() explicitly closes and removes any open invite modal.
 
 ### features/kine/kine-audio.js
 Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().

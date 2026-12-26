@@ -493,15 +493,15 @@ Performs idempotent SQLite upserts into hrv_logs using state.hrvMeta defaults, e
       </article>
 
       <article class="card" data-search="features/invite-qr.js  defines the invite-qr cartridge, exposing a &amp;quot;share cohort qr&amp;quot; action for generating zero-server cohort invitations.
-when triggered, it packs the active cohort id and key from reactive state via share.packlink, renders the corresponding qr code svg via share.qrsvg, and presents a truncated invite link inside a native modal dialog.
-executing this action directly mutates document.body to mount and auto-remove the dialog, injects svg markup via innerhtml, and writes the full invite link to the system clipboard on confirmation.  ">
+when triggered, it packs the active cohort id and key from reactive state via share.packlink, safely parses the corresponding qr code svg via domparser (image/svg+xml), and presents a truncated invite link using ui.openmodal.
+copying the invite link writes the full url to the system clipboard and closes the modal, and dispose() explicitly closes and removes any open invite modal.  ">
         <div class="card-header">
           <span class="file-path">features/invite-qr.js</span>
           
         </div>
         <p class="desc">Defines the invite-qr cartridge, exposing a &amp;quot;Share Cohort QR&amp;quot; action for generating zero-server cohort invitations.
-When triggered, it packs the active cohort ID and key from reactive state via share.packLink, renders the corresponding QR code SVG via share.qrSvg, and presents a truncated invite link inside a native modal dialog.
-Executing this action directly mutates document.body to mount and auto-remove the dialog, injects SVG markup via innerHTML, and writes the full invite link to the system clipboard on confirmation.</p>
+When triggered, it packs the active cohort ID and key from reactive state via share.packLink, safely parses the corresponding QR code SVG via DOMParser (image/svg+xml), and presents a truncated invite link using ui.openModal.
+Copying the invite link writes the full URL to the system clipboard and closes the modal, and dispose() explicitly closes and removes any open invite modal.</p>
         
         
       </article>
@@ -1438,8 +1438,8 @@ Performs idempotent SQLite upserts into hrv_logs using state.hrvMeta defaults, e
 
 ### features/invite-qr.js
 Defines the invite-qr cartridge, exposing a &amp;quot;Share Cohort QR&amp;quot; action for generating zero-server cohort invitations.
-When triggered, it packs the active cohort ID and key from reactive state via share.packLink, renders the corresponding QR code SVG via share.qrSvg, and presents a truncated invite link inside a native modal dialog.
-Executing this action directly mutates document.body to mount and auto-remove the dialog, injects SVG markup via innerHTML, and writes the full invite link to the system clipboard on confirmation.
+When triggered, it packs the active cohort ID and key from reactive state via share.packLink, safely parses the corresponding QR code SVG via DOMParser (image/svg+xml), and presents a truncated invite link using ui.openModal.
+Copying the invite link writes the full URL to the system clipboard and closes the modal, and dispose() explicitly closes and removes any open invite modal.
 
 ### features/kine/kine-audio.js
 Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
