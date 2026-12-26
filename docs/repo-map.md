@@ -86,9 +86,10 @@ Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route up
 Runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().
 
 ### features/cardio/cardio-steps.js
-Displays passive daily step totals via a read-only standalone view and summary widget.
-Reads priority-ranked counts from SQLite cardio_steps and refreshes automatically on cardio:steps db:changed events.
-Operates as an air-gapped, zero-import cartridge that cleans up all event subscriptions in dispose().
+Home dashboard step widget with a tap-to-expand detail sheet (no standalone dock tab).
+Reads priority-ranked daily counts from SQLite cardio_steps and persists editable step target
+(default 8,000) and optional streak visibility in cardio_profile.
+Operates as an air-gapped, zero-import cartridge that cleans up all subscriptions and listeners in dispose().
 
 ### features/cardio/cardio-sync.js
 Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage.
