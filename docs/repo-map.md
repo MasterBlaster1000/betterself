@@ -171,7 +171,7 @@ When triggered, it packs the active cohort ID and key from reactive state via sh
 Copying the invite link writes the full URL to the system clipboard and closes the modal, and dispose() explicitly closes and removes any open invite modal.
 
 ### features/kine/kine-audio.js
-Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
+Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck and audio:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
 
 ### features/kine/kine-body.js
 Logs body weight, body fat percentage, and girth measurements while computing 7-day rolling medians and estimated lean body mass. Initializes and writes records to the SQLite kineBody table, emits kine:body, triggers toast notifications, and refreshes state on db:changed. Ships as a self-contained anthropometrics cartridge providing both a full logging view and dashboard widget, unsubscribing listeners in dispose().
