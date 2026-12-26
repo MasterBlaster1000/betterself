@@ -34,9 +34,9 @@ Persists plans in SQLite cardio_intervals and scheduled sessions in shared train
 Runs as an air-gapped, zero-import cartridge that stops timers, releases audio ducking, suspends/closes its AudioContext, and removes listeners in dispose().
 
 ### features/cardio/cardio-laps.js
-Adds pause/resume controls, manual lap splitting, and interrupted-session crash recovery alongside live cardio workouts.
-Checkpoints progress to SQLite cardio_checkpoints, reacts to cardio:live-state and cardio:gps, emits cardio:pause and cardio:lap, and attaches splits to cardio_sessions.
-Runs as a standalone, zero-import cartridge that clears its 1-second interval timer and event listeners in dispose().
+Headless/overlay companion to cardio-live.js providing pause/resume controls, manual lap splitting, interval metadata tracking, and crash recovery.
+Persists interval metadata, splits, and active GPS track buffer pointers in SQLite cardio_checkpoints so crash recovery cleanly restores both splits and partial route points.
+Reacts to cardio:live-state and cardio:gps, emits cardio:pause and cardio:lap, attaches splits/tracks to cardio_sessions, and cleans up timers, listeners, and overlay DOM in dispose().
 
 ### features/cardio/cardio-live.js
 Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edward's TRIMP calculation, 1-tap post-workout CR-10 RPE capture, and a quick-start app action.
