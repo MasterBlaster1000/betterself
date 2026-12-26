@@ -8,9 +8,9 @@ Registers opt-in pro-lab tier metadata (tier: 'opt-in:pro-lab'), supports date-f
   - `exports()`: @fileoverview Parses uploaded .FIT binary and .GPX/.TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP. Deduplicates workouts against existing cardio_sessions (start within 60s and duration within 5%), persists parsed tracks to SQLite cardio_routes and modality-accurate workouts to cardio_sessions, and emits cardio:track plus canonical training:load for sibling modules. Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/adv/cardio-zones.js
-Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, passive auto-calibration prompts, and collapsed manual overrides) with Talk-Test effort cues.
-Propagates profile updates to sibling cartridges solely via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
-Functions as a standalone, zero-import cartridge that cleans up listeners in dispose().
+Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, optional overnight RHR auto-hydration from biometrics:daily for Karvonen HRR alongside Tanaka/LTHR, passive auto-calibration prompts inside the Cardio settings drawer, and collapsed manual overrides) with Talk-Test effort cues.
+Embeds into the main Cardio settings drawer (no standalone top-level dock tab) and propagates profile updates via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
+Functions as a standalone, zero-import cartridge that cleans up listeners and drawer registrations in dispose().
 
 ### features/cardio/cardio-activity.js
 Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
