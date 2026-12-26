@@ -129,9 +129,11 @@ Methodological disclaimer: DFA α1 and Poincaré metrics require stationary ECG-
 Operates as a zero-import, air-gapped analytics cartridge that ensures hrv_logs schema readiness and unregisters all listeners on dispose().
 
 ### features/hrv/hrv-ppg.js
-Probes rear camera torch and 30fps capabilities to perform experimental Tier 4 optical PPG peak detection and R-R interval extraction via an offscreen canvas.
-Writes raw optical R-R traces with state.hrvMeta context into hrv_logs, emits hrv:pair, and disables itself if sustained frame rates drop below 24fps.
-Runs as a standalone, air-gapped sibling cartridge that initializes hrv_logs and terminates camera tracks and animation frames in dispose().
+Optional Tier 4 optical PPG cartridge (excluded from default bundle due to &gt;50% empirical sample loss under strict SQI gates and lower retention vs. wearables/BLE straps).
+Probes rear camera torch and 30fps capabilities, runs a live pre-timer finger-pressure and signal-quality (SQI) alignment gate before starting R-R extraction via an offscreen canvas, and disables itself if sustained frame rates drop below 24fps.
+Writes raw optical R-R traces with state.hrvMeta context into hrv_logs, emits hrv:pair, and cleans up all camera tracks and animation frames in dispose().
+defaultBundle false
+optional true
 
 ### features/hrv/hrv-readiness.js
 Models isolated metric-and-method baselines to calculate 7-day rolling averages, coefficients of variation, 60-day SWC bands, 14-day calibration status, and fatigue nudges.
