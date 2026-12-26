@@ -4,9 +4,8 @@ Synchronizes routes from SQLite cardio_routes and sessions/laps from cardio_sess
 Registers opt-in pro-lab tier metadata (tier: 'opt-in:pro-lab'), supports date-filtered batch exports, emits TCX  splits, and writes GPX gpxtpx:TrackPointExtension tags for HR, cadence, and power.
 
 ### features/cardio/adv/cardio-import.js
-Parses uploaded .GPX and .TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
-Persists parsed tracks to SQLite cardio_routes and logs modality-accurate workouts with real track timestamps to cardio_sessions before emitting cardio:track for sibling viewers.
-Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
+- **Symbols:**
+  - `exports()`: @fileoverview Parses uploaded .FIT binary and .GPX/.TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP. Deduplicates workouts against existing cardio_sessions (start within 60s and duration within 5%), persists parsed tracks to SQLite cardio_routes and modality-accurate workouts to cardio_sessions, and emits cardio:track plus canonical training:load for sibling modules. Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
 
 ### features/cardio/adv/cardio-zones.js
 Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, passive auto-calibration prompts, and collapsed manual overrides) with Talk-Test effort cues.
