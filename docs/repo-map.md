@@ -327,8 +327,8 @@ computes session duration, rest-day spacing, volume load, and hard sets per musc
 training:load, and recovery:logged while cleaning up all listeners/timers in dispose().
 
 ### features/strength/strength-overload.js
-Progressive overload and deload advisor that computes next-session load and rep recommendations by experience level and movement pattern.
-It performs read-only, null-safe queries across str_log, str_meta, and str_ex while toggling state.strDeload without owning any database table.
+Progressive overload and deload advisor that computes next-session load and rep recommendations by experience level, movement pattern, systemic readiness, and local muscle recovery.
+It performs read-only, null-safe queries across str_log, str_meta, and str_ex while reading state.dailyReadiness and state.muscleReadiness and toggling state.strDeload without owning any database table.
 Operating as a decoupled sibling tab, it refreshes on db:changed and str:set and applies recommendations solely by emitting str:add events.
 
 ### features/strength/strength-plates.js
