@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Lazy-loaded (`defaultBundle: false`, `opt-in:social`) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, and a cooperative proof-verified leaderboard.
+ *
+ * - Remains hidden from the default solo-athlete dock unless an active cohort (`state.cohortId`) is joined or `opt-in:social` is enabled in Vault capabilities.
+ * - Implements keyset-paginated Cohort Chat (`vault_items` `kind='chat'`, 50 messages per page via `"Load older messages"`), real-time Trystero `mesh.publish('chat')` sync, and a `localStorage`-backed unread dock badge cleared automatically when viewing chat.
+ * - Exposes the `"Share Cohort QR"` modal packing `{ cohortId, key }` via `ctx.share.packLink`, sanitizing the QR SVG through `DOMParser('image/svg+xml')` and `ctx.ui.slotSvg`, showing a truncated URL preview, and copying the full link to the clipboard.
+ * - Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in `challenge:proof` drafts, signs digests via HMAC-SHA256 (`crypto.subtle`), publishes to `mesh`, and verifies/witnesses incoming peer proofs idempotently in `vault_items` (`kind='proof'`).
+ * - Side effects: Writes chat and proof records to `vault_items`, broadcasts over `ctx.mesh`, reads/writes `localStorage` cursor/actor keys, and closes any open invite modal in `dispose()`.
+ */
 export const meta = { defaultBundle: false, tier: 'opt-in:social' };
 
 export default function init(ctx) {
