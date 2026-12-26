@@ -1,8 +1,8 @@
 /**
-- @fileoverview On-demand recorded-track viewer and editor sheet over OpenStreetMap tiles with an offline grid fallback.
-- Mounts inside a modal sheet when triggered via cardio:track ("Inspect / Edit Track" on a session or route) without adding a top-level dock entry.
-- Supports pan/zoom, auto-fit framing, start/end track trimming, GPS speed-spike outlier filtering, idempotent persistence to cardio_routes and cardio_sessions, and re-emitting cardio:log so cardio-pbs.js immediately recalculates verified PRs.
-- Runs as an independently deletable, zero-import cartridge that cleans up sheet DOM, pointer/keyboard listeners, tile caches, and event subscriptions in dispose().
+* @fileoverview On-demand recorded-track viewer and editor sheet over OpenStreetMap tiles with an offline grid fallback.
+* Mounts inside a modal sheet when triggered via cardio:track ("Inspect / Edit Track" on a session or route) without adding a top-level dock entry.
+* Supports pan/zoom, auto-fit framing, start/end track trimming, GPS speed-spike outlier filtering, idempotent persistence to cardio_routes and cardio_sessions, and re-emitting cardio:log so cardio-pbs.js immediately recalculates verified PRs.
+* Runs as an independently deletable, zero-import cartridge that cleans up sheet DOM, pointer/keyboard listeners, tile caches, and event subscriptions in dispose().
  */
 export default ({ van, tags, toast, db, emit, on }) => {
   const { article, div, span, input, label, button, canvas, b, small } = tags, unsubs = [], domOff = [];
