@@ -71,7 +71,8 @@ Functions as an independently deletable, zero-import cartridge with full cleanup
 
 ### features/cardio/cardio-pbs.js
 Evaluates running sessions using a sliding-window Haversine split algorithm to compute verified personal bests across 1K, 5K, 10K, HM, and Marathon distances.
-Automatically reconciles deleted or edited source sessions on cardio:log updates, supports per-PB exclusion/removal with runner-up promotion, and emits cardio:pb-new for newly GPS-verified records.
+Rejects GPS trackpoints with poor horizontal accuracy (&gt;25m) or impossible speed spikes (&gt;12 m/s) prior to split evaluation.
+Automatically reconciles deleted or edited source sessions on cardio:log updates, supports per-PB exclusion/removal with runner-up promotion, emits cardio:pb-new for newly GPS-verified records, and optionally emits opt-in challenge:proof payloads when cohort challenges are enabled.
 Operates as an air-gapped, zero-import cartridge that cleans up its db:changed subscription on dispose().
 
 ### features/cardio/cardio-profile-db.js
