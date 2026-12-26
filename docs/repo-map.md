@@ -245,9 +245,9 @@ As a side effect, it initializes/migrates and writes to the training_load_events
 It operates as an air-gapped sibling cartridge with zero imports and clears its event listeners and deduplication cache on dispose.
 
 ### features/load/load-insights.js
-Renders the Load Insights tab and dashboard widget displaying gated progress meters and AR(1)/FDR statistical cards.
+Renders the Load Insights tab with plain-language behavioral takeaways prominently above collapsible AR(1)/FDR technical diagnostics.
 On startup, it hydrates from null-safe state.loadInsights and emits analytics:sync to request fresh analytical results.
-It functions as an air-gapped presentation cartridge that subscribes to analytics:load_insights and removes its listener on dispose.
+It functions as an air-gapped presentation cartridge without a Home dashboard widget, subscribes to analytics:load_insights, and removes its listener on dispose.
 
 ### features/load/load-log.js
 Provides a manual entry sheet, quick action, and command palette trigger for logging training load and daily biometrics.
