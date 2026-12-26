@@ -287,9 +287,9 @@ Consumes unified wearable:sync payloads from cardio-sync.js, idempotently upsert
 Coordinates with siblings via db:changed and wearable:sync listeners, emits sleep:saved, sleep:edit, and biometrics:daily on wearable upserts, and cleans up all subscriptions on dispose().
 
 ### features/sleep/sleep-hygiene.js
-Standalone sleep hygiene module offering an interactive bedroom environment checklist alongside collapsible, educational CBT-I-inspired guides.
-Persists checklist toggles directly in the SQLite sleep_prefs table without coupling to or importing from sibling cartridges.
-Listens to db:changed notifications to reflect external preference updates and removes its event subscription on dispose().
+Standalone sleep hygiene module surfacing dynamic, high-impact CBT-I-inspired tips when elevated sleep onset latency (&gt;30 min) or Social Jetlag (&gt;45 min) is detected from sleep-scs.js, while keeping the interactive bedroom environment checklist accessible via a secondary button.
+Persists checklist toggles idempotently in the SQLite sleep_prefs table without coupling to or importing from sibling cartridges.
+Observes ctx.state, SCS events, and db:changed notifications, and cleans up all event subscriptions on dispose().
 
 ### features/sleep/sleep-scs.js
 Standalone Sleep Consistency Score (0–100) calculator and dashboard readiness widget combining circular bedtime/midpoint variability with duration and quality metrics.
