@@ -311,8 +311,7 @@ As a zero-import sibling widget, it tracks str:set, db:changed, recovery:update,
 
 ### features/strength/strength-catalog.js
 Searchable 1,000-exercise library and quick routine builder with favorite filtering and one-tap set insertion.
-It initializes and persists favorite overrides to the str_ex SQLite table while displaying toast notifications on routine generation.
-Designed as a standalone sibling cartridge, it pushes exercises via str:add and reacts to db:changed and str:filter events with full listener cleanup.
+Reads state.athleteConstraints to flag contraindicated exercises, suggest safe swaps inline, and normalize muscle keys.
 
 ### features/strength/strength-custom-ex.js
 Custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
