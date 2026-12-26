@@ -42,18 +42,14 @@
     <div class="stats" id="stats">Showing 86 of 86 modules</div>
     <main class="grid" id="grid">
       
-      <article class="card" data-search="features/cardio/adv/cardio-ble.js  connects web bluetooth or native capacitor ble heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live bpm and r-r interval frames.
-broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as ios safari/webkit.
-operates as a self-contained, zero-import cartridge that detaches gatt listeners, stops notifications, and disconnects on dispose().  ">
+      <article class="card" data-search="features/cardio/adv/cardio-ble.js    exports() @fileoverview connects web bluetooth or native capacitor ble heart-rate straps (service 0x180d, characteristic 0x2a37; optional battery service 0x180f / 0x2a19) and parses live bpm, r-r intervals (rrms[]), sensor contact status, and battery level. arbitrates shared gatt ownership via state.blehrowner with ble:connect-req / ble:disconnect-req events so cardio and hrv cartridges never contend for hardware locks, and performs exponential-backoff gatt reconnection on mid-workout strap drops. operates as a self-contained, zero-import cartridge that detaches gatt listeners, stops notifications, clears timers and state.blehrowner, and disconnects on dispose().">
         <div class="card-header">
           <span class="file-path">features/cardio/adv/cardio-ble.js</span>
           
         </div>
-        <p class="desc">Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
-Broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as iOS Safari/WebKit.
-Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, and disconnects on dispose().</p>
+        <p class="desc"><em>No module description provided.</em></p>
         
-        
+        <ul class="exports"><li><code>exports()</code> — <span>@fileoverview Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level. Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops. Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().</span></li></ul>
       </article>
 
       <article class="card" data-search="features/cardio/adv/cardio-export.js  serializes selected or active gps tracks into downloadable .gpx 1.1 or .tcx xml files and archives generated blobs through assets.put.
@@ -1226,9 +1222,8 @@ As module-level and runtime side effects, importing it immediately appends a con
     </main>
   </div>
   <textarea id="mdSource" hidden>### features/cardio/adv/cardio-ble.js
-Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
-Broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as iOS Safari/WebKit.
-Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, and disconnects on dispose().
+- **Symbols:**
+  - `exports()`: @fileoverview Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level. Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops. Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().
 
 ### features/cardio/adv/cardio-export.js
 Serializes selected or active GPS tracks into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
