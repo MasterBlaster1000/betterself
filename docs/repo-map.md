@@ -319,9 +319,12 @@ It initializes and writes custom records to SQLite str_ex and optionally broadca
 Running independently of the main catalog sibling, it stays synchronized solely via db:changed listeners and null-safe state.strUnit fallbacks.
 
 ### features/strength/strength-log.js
-Core workout set logger that manages active sessions, unit toggles, and set completion with automatic ENDURANCE_SET clamping above 12 reps.
-It owns and initializes the str_log SQLite table, mutating shared state.strUnit and state.strWid while persisting set updates as its primary side effects.
-As an air-gapped sibling cartridge, it coordinates via str:set emissions and db:changed, str:add, and str:session listeners that are cleaned up in dispose().
+Core workout set logger managing active sessions, unit toggles, set completion
+with automatic ENDURANCE_SET clamping above 12 reps, and an explicit Finish Workout flow.
+Owns str_log and str_sessions SQLite tables, mutates shared state.strUnit and state.strWid,
+computes session duration, rest-day spacing, volume load, and hard sets per muscle group
+(joining str_log with str_meta RPE/RIR and str_ex muscle mappings), and emits str:set,
+training:load, and recovery:logged while cleaning up all listeners/timers in dispose().
 
 ### features/strength/strength-overload.js
 Progressive overload and deload advisor that computes next-session load and rep recommendations by experience level and movement pattern.
