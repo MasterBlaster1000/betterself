@@ -299,11 +299,6 @@ for unified Home readiness display in cardio-readiness.js (no duplicate standalo
 Provides an optional consistent-wake and bedtime wind-down reminder toggle dispatching notify:schedule to mobile/companion.js.
 Subscribes to db:changed and sleep:saved to refresh scores and fire Social Jetlag (&gt;45m) toast nudges, detaching all listeners on dispose().
 
-### features/sleep/sleep-voice.js
-Standalone dream voice-note recorder capturing compressed audio at ≤64 kbps with optional local Web Speech API transcription and a cloud opt-in toggle.
-Stores audio blobs via assets.put, persists the cloud preference in SQLite sleep_prefs, and emits sleep:audio-ready for sibling dream editors.
-Syncs preferences via db:changed and stops active media tracks, recorders, speech recognition, and listeners on dispose().
-
 ### features/strength/strength-1rm.js
 One-rep max estimator and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
 It performs fault-tolerant read queries on completed working sets in str_log, respects state.strUnit, and registers a Fitness command palette entry.
