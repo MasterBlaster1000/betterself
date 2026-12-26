@@ -168,15 +168,23 @@ Operates as an independently deletable, zero-import cartridge that clears interv
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-load.js  computes and renders a 3-tier progressive cardio load view: day-1 who weekly intensity minutes &amp;amp; stacked modality effort, week-2 7d/28d ewma trends &amp;amp; foster monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in pro analytics 60-day rolling z-score svg.
-queries sqlite cardio_sessions on cardio:log updates and publishes backward-compatible harmonized load metrics via null-safe state.cardioload and cardio:load events.
+      <article class="card" data-search="features/cardio/cardio-load.js  computes and renders a 3-tier progressive training load view:
+
+tier 1: cross-modality weekly load totals (consuming daily_load_ledger when present, falling back to cardio_sessions so cardio, strength, and kine are unified) plus who weekly active minutes.
+tier 2: 7d/28d ewma pacing, consistency, and volume-progression awareness (life-context aware, without injury-risk alarm framing).
+tier 3: 60-day rolling z-score svg gated strictly behind the pro lab opt-in setting.
+publishes backward-compatible harmonized load metrics via null-safe state.cardioload and cardio:load events for the unified readiness/load home card (no redundant home widget registration).
 operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-load.js</span>
           
         </div>
-        <p class="desc">Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes &amp;amp; stacked modality effort, Week-2 7d/28d EWMA trends &amp;amp; Foster Monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in Pro Analytics 60-day rolling z-score SVG.
-Queries SQLite cardio_sessions on cardio:log updates and publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events.
+        <p class="desc">Computes and renders a 3-tier progressive training load view:
+
+Tier 1: Cross-modality weekly load totals (consuming daily_load_ledger when present, falling back to cardio_sessions so cardio, strength, and kine are unified) plus WHO weekly active minutes.
+Tier 2: 7d/28d EWMA pacing, consistency, and volume-progression awareness (life-context aware, without injury-risk alarm framing).
+Tier 3: 60-day rolling z-score SVG gated strictly behind the Pro Lab opt-in setting.
+Publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events for the unified Readiness/Load Home card (no redundant Home widget registration).
 Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.</p>
         
         
@@ -1271,8 +1279,12 @@ Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:in
 Operates as an independently deletable, zero-import cartridge that clears intervals, event listeners, Live Activity state, and Wake Lock handles on dispose().
 
 ### features/cardio/cardio-load.js
-Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes &amp;amp; stacked modality effort, Week-2 7d/28d EWMA trends &amp;amp; Foster Monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in Pro Analytics 60-day rolling z-score SVG.
-Queries SQLite cardio_sessions on cardio:log updates and publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events.
+Computes and renders a 3-tier progressive training load view:
+
+Tier 1: Cross-modality weekly load totals (consuming daily_load_ledger when present, falling back to cardio_sessions so cardio, strength, and kine are unified) plus WHO weekly active minutes.
+Tier 2: 7d/28d EWMA pacing, consistency, and volume-progression awareness (life-context aware, without injury-risk alarm framing).
+Tier 3: 60-day rolling z-score SVG gated strictly behind the Pro Lab opt-in setting.
+Publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events for the unified Readiness/Load Home card (no redundant Home widget registration).
 Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.
 
 ### features/cardio/cardio-log.js

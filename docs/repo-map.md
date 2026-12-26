@@ -44,8 +44,12 @@ Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:in
 Operates as an independently deletable, zero-import cartridge that clears intervals, event listeners, Live Activity state, and Wake Lock handles on dispose().
 
 ### features/cardio/cardio-load.js
-Computes and renders a 3-tier progressive cardio load view: Day-1 WHO weekly intensity minutes &amp; stacked modality effort, Week-2 7d/28d EWMA trends &amp; Foster Monotony guardrails aware of life-context modes (illness, injury, travel, taper), and a strictly opt-in Pro Analytics 60-day rolling z-score SVG.
-Queries SQLite cardio_sessions on cardio:log updates and publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events.
+Computes and renders a 3-tier progressive training load view:
+
+Tier 1: Cross-modality weekly load totals (consuming daily_load_ledger when present, falling back to cardio_sessions so cardio, strength, and kine are unified) plus WHO weekly active minutes.
+Tier 2: 7d/28d EWMA pacing, consistency, and volume-progression awareness (life-context aware, without injury-risk alarm framing).
+Tier 3: 60-day rolling z-score SVG gated strictly behind the Pro Lab opt-in setting.
+Publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events for the unified Readiness/Load Home card (no redundant Home widget registration).
 Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.
 
 ### features/cardio/cardio-log.js
