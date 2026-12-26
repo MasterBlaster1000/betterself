@@ -1,404 +1,61 @@
-### features/cardio/adv/cardio-export.js
-Serializes selected, active, or batch GPS tracks and cardio sessions into downloadable .GPX 1.1 or .TCX XML files and archives generated blobs through assets.put.
-Synchronizes routes from SQLite cardio_routes and sessions/laps from cardio_sessions on cardio:route / cardio:session changes, and tracks live selections via cardio:track events.
-Registers opt-in pro-lab tier metadata (tier: 'opt-in:pro-lab'), supports date-filtered batch exports, emits TCX  splits, and writes GPX gpxtpx:TrackPointExtension tags for HR, cadence, and power.
-
-### features/cardio/adv/cardio-import.js
-Parses uploaded .FIT binary and .GPX/.TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
-Deduplicates workouts against existing cardio_sessions (start within 60s and duration within 5%), persists parsed tracks to SQLite cardio_routes and modality-accurate workouts to cardio_sessions, and emits cardio:track plus canonical training:load for sibling modules.
-Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
-
-### features/cardio/adv/cardio-zones.js
-Manages zero-friction heart-rate zone calibration (Tanaka age bootstrap, optional overnight RHR auto-hydration from biometrics:daily for Karvonen HRR alongside Tanaka/LTHR, passive auto-calibration prompts inside the Cardio settings drawer, and collapsed manual overrides) with Talk-Test effort cues.
-Embeds into the main Cardio settings drawer (no standalone top-level dock tab) and propagates profile updates via null-safe state.cardioProf assignments and cardio:prof events with zero SQLite dependency.
-Functions as a standalone, zero-import cartridge that cleans up listeners and drawer registrations in dispose().
-
-### features/cardio/cardio-activity.js
-Consolidates workout history, telemetry inspection, and session CRUD into a unified SQL-filtered, paginated activity log paired with an independent recent-activity dashboard widget.
-Queries SQLite cardio_sessions with unbounded LIMIT/OFFSET pagination, modality and date-range filter chips, inline source indicators (wearable-synced, imported, live-recorded), Oat sheet in-place editing, 8-second deferred Undo deletion, cardio:log db:changed synchronization, cardio:track emission for GPS map views, and training:load-updated / training:load-deleted event emissions.
-Operates as an air-gapped, zero-import cartridge that flushes pending deletions, clears search timers, closes active sheets, and unsubscribes all runtime listeners in dispose().
-
-### features/cardio/cardio-ble.js
-Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37; optional Battery Service 0x180f / 0x2a19) and parses live BPM, R-R intervals (rrMs[]), sensor contact status, and battery level.
-Arbitrates shared GATT ownership via state.bleHrOwner with ble:connect-req / ble:disconnect-req events so cardio and HRV cartridges never contend for hardware locks, and performs exponential-backoff GATT reconnection on mid-workout strap drops.
-Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, clears timers and state.bleHrOwner, and disconnects on dispose().
-
-### features/cardio/cardio-gps.js
-Captures GPS tracks via a native Capacitor background-location plugin routed through companion.js (Android foreground service notification, iOS background location updates), retaining the browser Geolocation API strictly as a degraded web fallback with Screen Wake Lock and a &quot;Keep screen awake&quot; banner.
-Computes cumulative Haversine distance and elevation gain/loss, streams point deltas with accuracyM metadata through cardio:gps, sends full tracks via cardio:track, and reacts to cardio:live-state, cardio:pause, and cardio:interval without pause-gap distance spikes.
-Functions as an air-gapped, zero-import cartridge that clears active native/web geolocation watchers, wake locks, visibility listeners, and event listeners in dispose().
-
-### features/cardio/cardio-intervals.js
-Lets athletes build, pre-load from quick-start templates, save, schedule into a shared training calendar, and execute custom work/rest interval workouts with live heart-rate zone coaching cues, kine:duck / audio:duck signaling for kine-audio.js, native haptics, and drift-resistant wall-clock timing.
-Persists plans in SQLite cardio_intervals and scheduled sessions in shared training_schedule, consumes ble:hr and wearos:hr, emits kine:duck &amp; audio:duck before audio cues, and emits structured cardio:interval lifecycle &amp; split boundary events for sibling lap/live cartridges.
-Runs as an air-gapped, zero-import cartridge that stops timers, releases audio ducking, suspends/closes its AudioContext, and removes listeners in dispose().
-
-### features/cardio/cardio-laps.js
-Headless/overlay companion to cardio-live.js providing pause/resume controls, manual lap splitting, interval metadata tracking, and crash recovery.
-Persists interval metadata, splits, and active GPS track buffer pointers in SQLite cardio_checkpoints so crash recovery cleanly restores both splits and partial route points.
-Reacts to cardio:live-state and cardio:gps, emits cardio:pause and cardio:lap, attaches splits/tracks to cardio_sessions, and cleans up timers, listeners, and overlay DOM in dispose().
-
-### features/cardio/cardio-live.js
-Runs the live cardio recording session with a 1-second timer, model-aware HR zone accumulation, Edwards TRIMP calculation, 1-tap post-workout CR-10 RPE capture, Screen Wake Lock management, and a quick-start app action.
-Consumes ble:hr, wearos:hr, cardio:gps, cardio:prof, cardio:pause, and cardio:interval events; emits cardio:live-state lifecycle signals, native:live-activity lock-screen updates, and canonical training:load events on save; persists finished workouts (including interval splits) idempotently to SQLite cardio_sessions.
-Operates as an independently deletable, zero-import cartridge that clears intervals, event listeners, Live Activity state, and Wake Lock handles on dispose().
-
-### features/cardio/cardio-load.js
-Computes and renders a 3-tier progressive training load view:
-
-Tier 1: Cross-modality weekly load totals (consuming daily_load_ledger when present, falling back to cardio_sessions so cardio, strength, and kine are unified) plus WHO weekly active minutes.
-Tier 2: 7d/28d EWMA pacing, consistency, and volume-progression awareness (life-context aware, without injury-risk alarm framing).
-Tier 3: 60-day rolling z-score SVG gated strictly behind the Pro Lab opt-in setting.
-Publishes backward-compatible harmonized load metrics via null-safe state.cardioLoad and cardio:load events for the unified Readiness/Load Home card (no redundant Home widget registration).
-Operates as an independently deletable, zero-import cartridge that disposes all listeners cleanly.
-
-### features/cardio/cardio-log.js
-Provides a low-friction 2-tap quick workout logger (modality, duration, optional sRPE and muscle-group fatigue tag) with granular telemetry (distance, elevation, HR, watts, cadence, splits) tucked inside an expandable drawer.
-Reads zone thresholds from null-safe state.cardioProf or cardio:prof events, derives TRIMP/sRPE load, inserts idempotent records into SQLite cardio_sessions with tag cardio:log, and emits canonical training:load events for load-ingest.js, recovery-report.js, and recovery-decay.js.
-Operates as an isolated, zero-import cartridge that unsubscribes all listeners on dispose().
-
-### features/cardio/cardio-map.js
-On-demand recorded-track viewer and editor sheet over OpenStreetMap tiles with an offline grid fallback.
-Mounts inside a modal sheet when triggered via cardio:track (&quot;Inspect / Edit Track&quot; on a session or route) without adding a top-level dock entry.
-Supports pan/zoom, auto-fit framing, start/end track trimming, GPS speed-spike outlier filtering, idempotent persistence to cardio_routes and cardio_sessions, and re-emitting cardio:log so cardio-pbs.js immediately recalculates verified PRs.
-Runs as an independently deletable, zero-import cartridge that cleans up sheet DOM, pointer/keyboard listeners, tile caches, and event subscriptions in dispose().
-
-### features/cardio/cardio-multi-pbs.js
-Computes non-running performance personal bests across cycling, rowing, and swimming sessions (peak power, longest distance, and best swim pace).
-Embeds as a sub-panel inside cardio-pbs.js (unified &quot;Personal Bests&quot; view) instead of occupying a separate dock tab.
-Automatically reconciles deleted or edited source sessions on cardio:log changes, removes legacy strain/TRIMP PB entries, supports per-PB exclusion with runner-up promotion, emits cardio:multi-pb on actual changes, and optionally emits opt-in challenge:proof drafts for new verified multi-sport PBs when the user has joined a cohort and enabled sharing.
-Functions as an independently deletable, zero-import cartridge with full cleanup in dispose().
-
-### features/cardio/cardio-pbs.js
-Evaluates running sessions using a sliding-window Haversine split algorithm to compute verified personal bests across 1K, 5K, 10K, HM, and Marathon distances.
-Rejects GPS trackpoints with poor horizontal accuracy (&gt;25m) or impossible speed spikes (&gt;12 m/s) prior to split evaluation.
-Automatically reconciles deleted or edited source sessions on cardio:log updates, supports per-PB exclusion/removal with runner-up promotion, emits cardio:pb-new for newly GPS-verified records, and optionally emits opt-in challenge:proof payloads when cohort challenges are enabled.
-Operates as an air-gapped, zero-import cartridge that cleans up its db:changed subscription on dispose().
-
-### features/cardio/cardio-profile-db.js
-Persists athlete heart-rate zone thresholds, calibration provenance, rolling resting HR baselines, and passive auto-calibration suggestions in SQLite cardio_profile and cardio_rhr_samples.
-Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection across workout logs, synced readiness records, and biometrics:daily events.
-Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
-
-### features/cardio/cardio-routes.js
-Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with on-demand track editing, optional offline route export, one-click share link generation, and confirmed route deletion.
-Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, emits cardio:edit-track and optional cardio:export-route events, and persists incoming share:join community routes.
-Runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().
-
-### features/cardio/cardio-steps.js
-Home dashboard step widget with a tap-to-expand detail sheet (no standalone dock tab).
-Reads priority-ranked daily counts from SQLite cardio_steps and persists editable step target
-(default 8,000) and optional streak visibility in cardio_profile.
-Operates as an air-gapped, zero-import cartridge that cleans up all subscriptions and listeners in dispose().
-
-### features/chat.js
-Defines the chat cartridge, providing a VanJS-powered &quot;Cohort Chat&quot; tab for sending and viewing cohort-scoped messages.
-Hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or the Social pack is enabled.
-Supports cursor-based pagination (&quot;Load older messages&quot;) beyond the initial 50-message page and tracks an unread badge count on the dock entry when active.
-
-### features/daily-readiness.js
-Unified 5-signal daily readiness engine combining:
-(1) passive overnight lnRMSSD/RHR trends from hrv_logs and biometrics:daily,
-(2) Sleep Consistency Score and duration from sleep_logs,
-(3) cross-modality weekly volume progression from daily_load_ledger (with cardio_sessions fallback),
-(4) 1-tap subjective + life-context check-in (illness, injury, travel, taper, race-day mute), and
-(5) optional menstrual cycle phase adjustment (state.cyclePhase) to prevent false fatigue alerts.
-Publishes plain-language actionable guidance via state.dailyReadiness, readiness:updated, and cardio:readiness,
-persists check-ins idempotently in SQLite cardio_readiness, and cleans up all listeners in dispose().
-
-### features/hrv/hrv-ble.js
-Captures Tier 1 heart rate R-R intervals (60–120s RMSSD window) by consuming ble:hr frames from cardio-ble.js (via ble:connect-req / ble:disconnect-req with owner 'hrv') when present, falling back to native BLE or direct Web Bluetooth GATT only when cardio-ble.js is absent.
-Scores RMSSD, lnRMSSD, RHR, and SQI, idempotently persists captures with state.hrvMeta metadata into hrv_logs, emits hrv:pair and biometrics:daily, and registers the morning capture command.
-Operates as a zero-import, independently deletable sibling cartridge with full listener, timer, bus, and GATT cleanup in dispose().
-
-### features/hrv/hrv-chart.js
-Renders a 60-day isolated baseline SVG trend chart visualizing daily HRV points, partial-to-full 7-day rolling trend lines from Day 3 onward (&quot;Building baseline&quot;), the smallest worthwhile change band, and life-context badges (illness, travel, alcohol, late caffeine, and cycle phase).
-Queries hrv_logs and optional sibling context tables (sleep_factors, cycle logs) on db:changed and stays synchronized with sibling modules via hrv:pair.
-Operates as a standalone, air-gapped visualization cartridge that ensures table creation and unsubscribes all listeners upon dispose().
-
-### features/hrv/hrv-manual.js
-Provides Tier 3 manual HRV logging, shared posture and RPE context controls, and a collapsible Advanced Import disclosure for CSV raw R-R traces and summary values.
-Writes imported or entered measurements to hrv_logs idempotently, updates reactive state.hrvMeta for sibling capture modules, and emits hrv:pair and biometrics:daily to synchronize downstream views and readiness ledgers.
-Operates as a standalone, zero-import cartridge that provisions hrv_logs independently and guards asynchronous writes with dispose().
-
-### features/hrv/hrv-nonlinear.js
-Optional research cartridge (excluded from default bundle: requires ≥300s captures at ≥95% SQI with minimal consumer actionability).
-Calculates 5-minute time-domain and nonlinear biometrics—SDNN, pNN50, Poincaré SD1/SD2, and detrended fluctuation analysis (DFA α1)—alongside a Poincaré scatter SVG.
-Loads qualifying hrv_logs captures (&gt;=300s duration and &gt;=95% SQI) in response to db:changed and follows active baseline switches via hrv:pair.
-Methodological disclaimer: DFA α1 and Poincaré metrics require stationary ECG-grade chest-strap recordings and are informational research metrics, not diagnostic tools.
-Operates as a zero-import, air-gapped analytics cartridge that ensures hrv_logs schema readiness and unregisters all listeners on dispose().
-
-### features/hrv/hrv-ppg.js
-Optional Tier 4 optical PPG cartridge (excluded from default bundle due to &gt;50% empirical sample loss under strict SQI gates and lower retention vs. wearables/BLE straps).
-Probes rear camera torch and 30fps capabilities, runs a live pre-timer finger-pressure and signal-quality (SQI) alignment gate before starting R-R extraction via an offscreen canvas, and disables itself if sustained frame rates drop below 24fps.
-Writes raw optical R-R traces with state.hrvMeta context into hrv_logs, emits hrv:pair, and cleans up all camera tracks and animation frames in dispose().
-defaultBundle false
-optional true
-
-### features/hrv/hrv-readiness.js
-Models isolated metric-and-method baselines to calculate 7-day rolling lnRMSSD/SDNN averages, coefficients of variation, 60-day SWC bands, 14-day calibration status, and fatigue nudges.
-Supports 30-to-60-day backfilled wearable history from wearable-sync.js to clear the 14-day calibration gate immediately on Day 1 when historical data exists.
-Publishes computed readiness metrics to state.hrvReadiness, hrv:baseline-updated, and biometrics:daily for daily-readiness.js without registering a duplicate Home dashboard widget.
-Functions as a zero-import sibling cartridge that initializes hrv_logs idempotently and cleans up all event listeners in dispose().
-
-### features/hrv/hrv-scorer.js
-Performs headless signal quality analysis on unscored raw R-R traces using a 5-beat median artifact filter to compute SQI, RMSSD, ln(RMSSD), and readiness scores.
-Reacts to db:changed events by updating hrv_logs, enforces the 80% hard SQI and 60-second duration quality gates, flags 80–85% SQI captures as &quot;Low confidence&quot; without hard rejection, emits hrv:inspect only for SQI &lt; 80%, and emits biometrics:daily for passing captures.
-Serves as a zero-import, air-gapped background cartridge that initializes hrv_logs and unsubscribes all event listeners during dispose().
-
-### features/hrv/hrv-spectral.js
-Optional (excluded from the default bundle) 5-minute frequency-domain HRV spectral band cartridge.
-Computes raw descriptive spectral power bands (LF: 0.04–0.15 Hz, HF: 0.15–0.40 Hz) via 4 Hz linear resampling
-and discrete Fourier transform, rendering the power spectral density curve as an SVG with a respiratory-confounding warning.
-Queries qualifying hrv_logs captures meeting the 300-second duration and 95% SQI thresholds on db:changed
-while tracking the active baseline via hrv:pair.
-Runs as an independently installable/deletable, zero-import analytics cartridge that idempotently provisions
-hrv_logs and removes all event subscriptions in dispose().
-
-### features/hrv/hrv-trace.js
-Optional diagnostic HRV signal-inspector cartridge (excluded from the default bundle).
-Surfaces only via an &quot;Inspect Signal&quot; button on rejected captures (and the hrv:inspect event) rather than occupying a persistent tab, opening an interactive beat-override sheet for manually toggling artifact flags on raw R-R traces.
-Subscribes to db:changed and hrv:inspect, recalculates SQI and RMSSD live during inspection, persists idempotent manual overrides to hrv_logs while clearing stale advanced metrics, and removes all listeners and UI state on dispose().
-
-### features/hrv/hrv-wearables.js
-Ingests Tier 2 wearable HRV summaries (Garmin, Oura, Apple HealthKit) via the unified Health Sync hub to eliminate duplicate native bridge calls, retaining native fallback only for non-hub sources such as Fitbit.
-Preserves strict metric isolation by keeping HealthKit SDNN (hrv_sdnn_ms) separated from RMSSD (hrv_rmssd_ms) baselines, natural logs, and readiness scores.
-Performs idempotent SQLite upserts into hrv_logs using state.hrvMeta defaults, emits biometrics:daily on every upserted night and hrv:pair per metric/method batch, and tears down all listeners and pending writes inside dispose().
-
-### features/invite-qr.js
-Defines the invite-qr cartridge, exposing a &quot;Share Cohort QR&quot; action for generating zero-server cohort invitations.
-When triggered, it packs the active cohort ID and key from reactive state via share.packLink, safely parses the corresponding QR code SVG via DOMParser (image/svg+xml), and presents a truncated invite link using ui.openModal.
-Copying the invite link writes the full URL to the system clipboard and closes the modal, and dispose() explicitly closes and removes any open invite modal.
-
-### features/kine/kine-audio.js
-Provides local audio file playback routed through an ambient Web Audio gain bus alongside embedded public YouTube playlists. Configures native/browser ambient audio sessions, creates object URLs for uploaded tracks, and temporarily ducks playback volume on kine:duck and audio:duck events. Functions as a zero-import media cartridge decoupled from the player, closing the AudioContext, revoking blob URLs, and removing listeners in dispose().
-
-### features/kine/kine-body.js
-Logs body weight, body fat percentage, and girth measurements while computing 7-day rolling medians and estimated lean body mass (LBM). Initializes and writes idempotently to SQLite kineBody, emits kine:body and biometrics:daily on writes, consumes synced smart-scale weights from unified Health Sync (cardio-sync.js), and provides an optional body-measurement trend sparkline with gentle, non-alarmist 7-day median framing. Ships as a self-contained zero-import cartridge with full view, dashboard widget, and listener cleanup in dispose().
-
-### features/kine/kine-calibration.js
-Inline strength &amp; fitness calibration onboarding step for kine-profile and kine-planner.
-Estimates strength tier, experience level, and baseline training load from 5-10 RM, bodyweight, or cardio/RPE inputs,
-persists calibrated defaults idempotently to SQLite kineCfg (id='main'), removes itself from planner once completed,
-and collapses to a compact recalibration drawer inside profile with no standalone navigation tab.
-
-### features/kine/kine-catalog.js
-Displays the 19-exercise movement library and any connected strength-catalog (1,000+ exercises)
-alongside live equipment- and injury-aware substitution mappings. Seeds SQLite kineEx and shared kineSubRules
-idempotently, reads/writes kineCfg, discovers strength-catalog exercises via SQLite/registry/state/events,
-exposes a reusable substitution engine via ctx.state/events/exports, and cleans up all resources in dispose().
-
-### features/kine/kine-cv-coach.js
-Optional, opt-in CV form coaching cartridge (excluded from the default bundle to avoid high cognitive and camera/audio permission friction in gyms and non-home settings). Computes live joint angles, counts repetitions, tracks eccentric/concentric tempo, and delivers tone-adapted voice coaching with a silent toggle and manual angle test slider. Reads coaching tone from SQLite kineCfg, persists optional voice preference idempotently, triggers SpeechSynthesis cues, consumes kine:pose, kine:tick, and db:changed, and emits kine:cv-rep, kine:duck, and generalized audio:duck. Structured as an independently installable/deletable coaching sibling decoupled from camera capture, canceling active speech and unsubscribing listeners in dispose().
-
-### features/kine/kine-cv-review.js
-Records temporary and kept webcam form-review videos into the Origin Private File System (OPFS) with an explicit quota/size indicator, a 150 MB hard cap (plus origin headroom reservation so SQLite snapshot mirroring in OPFS is never starved), in-app playback, download, and purge controls. Supports quick form-review triggers from kine-player.js and opt-in quick triggers from strength-log.js via event bus, shared state facade, and embeddable button helper. Listens to kine:session to auto-purge unkept temporary clips when a workout ends, and stops active recorders, purges temporary files, revokes all blob URLs, and unsubscribes listeners in dispose().
-
-### features/kine/kine-cv-vision.js
-Optional lazy-loaded vision cartridge (excluded from the default bundle).
-Lazily requests webcam permissions and spawns the OffscreenCanvas pose-tracking Web Worker
-ONLY when the user explicitly taps &quot;Start Camera Coach&quot;. Performs a 3-second lighting and
-framing check, tracks the active movement plane from kine:tick or state.kineActive, and emits
-kine:pose telemetry. On camera permission denial, unsupported APIs, or sustained lighting/framing
-failures, releases hardware resources and switches cleanly to timer-only playback without
-blocking the workout. Full cleanup runs in dispose().
-
-### features/kine/kine-demo.js
-Renders a live 2D canvas stick-figure movement animation and triggers remote display casting via Chromecast, AirPlay, native cast plugins, or PresentationRequest. Runs a requestAnimationFrame draw loop that automatically pauses whenever the view is backgrounded, hidden (document.hidden or offscreen/detached), or no active session is running (!state.kineActive), displays casting status toasts, and subscribes to kine:tick and kine:cast-req events. Operates as a stateless, independently deletable visual sibling reading null-safe state.kineActive and canceling animation frames, observers, and listeners on dispose().
-
-### features/kine/kine-photos.js
-Manages a PIN- and biometric-protected progress photo gallery with client-side WebP conversion (stripping EXIF/GPS metadata), split-screen comparison slider, opt-in encrypted vault-backup.js export manifest registration, and safe biometric/destructive PIN-reset flows. Saves compressed assets via assets.put, persists SHA-256 PIN hashes, preferences, and photo records in SQLite kineCfg and kinePhotos, creates object URLs, listens to db:changed and vault backup events, and cleans up all URLs, registrations, secrets, and listeners via dispose().
-
-### features/kine/kine-planner.js
-Generates adaptive workout plans modulated by unified state.dailyReadiness (sleep, HRV, muscular recovery) and recent kineLogs, while estimating session calorie burn using Compendium METs. Supports standard bodyweight/home workouts alongside guided mobility, balance, core, and active-aging templates (ACSM 2026–2027 growth segments). Reads/writes SQLite kineCfg, kineLogs, and kineEx idempotently, caches the active plan under kineCfg (id='plan'), and emits kine:start to launch playback. Exposes a standalone planner view, dashboard widget, and quick-start action with full listener cleanup in dispose().
-
-### features/kine/kine-player.js
-Drives interval work/rest timers, tempo audio beeps, speech cues, fullscreen controls, exercise skipping/swapping, and post-workout RPE/soreness logging. Writes completed sessions to SQLite kineLogs, acquires Screen Wake Lock, auto-pauses on document blur/visibility loss, and coordinates via kine:tick, kine:duck, audio:duck, kine:cast-req, kine:session, training:load, kine:start, and kine:cv-rep events. Serves as an isolated playback cartridge updating optional state.kineActive and releasing timers, wake locks, audio contexts, speech synthesis, and DOM/event listeners in dispose().
-
-### features/kine/kine-profile.js
-Manages core workout configuration including program split, session format, coaching tone, duration, body weight, tempo BPM, equipment, and injury limitations. Writes updates directly to the SQLite kineCfg table (id='main'), stays synchronized with sibling modules via db:changed, and exposes equipment inventory and active injury limitations globally via state.athleteConstraints and the athlete:constraints event. Designed as an independently deletable settings cartridge that cleans up its subscriptions and shared state in dispose().
-
-### features/leaderboard.js
-Defines the opt-in leaderboard cartridge (defaultBundle: false), rendering a VanJS-backed
-&quot;Leaderboard&quot; tab focused on cooperative cohort goals (shared team distance/minutes targets) and
-self-comparison / consistency leagues alongside opt-in raw rank sorting.
-Removed from the default bundle based on empirical JMIR 2026 findings that global leaderboards
-demotivate lower-ranked users. Subscribes to opt-in &quot;challenge:proof&quot; events from fitness cartridges
-to automatically sign and publish verified proofs without manual cryptographic plumbing, and listens
-to &quot;mesh:event&quot; updates for proof and witness events with full cleanup in dispose().
-
-### features/load/bio-ledger.js
-Bridges sleep (sleep-entry, cardio-sync), HRV (hrv-scorer, hrv-wearables, cardio-sync),
-and body (kine-body) cartridges into canonical biometrics:daily events and daily_load_ledger.
-Embeds into the unified Load &amp; Readiness view and demotes the standalone tab behind the pro-lab pack,
-hiding the manual load:open_log button whenever automatic workout ingestion is active.
-
-### features/load/load-analytics.js
-Computes 28-day gated AR(1)-prewhitened correlations with Benjamini-Hochberg FDR correction between daily sRPE load and next-day biometrics.
-Automatically triggers historical backfill calculation when 28+ days of wearable data are synced via cardio-sync.js so users do not wait 28 calendar days.
-Translates statistically significant findings into structured plain-language takeaways on null-safe state.loadInsights and emits analytics:load_insights payloads.
-Operating as a headless, air-gapped analytics cartridge, it recalculates on db:changed, analytics:sync, and cardio-sync events, clearing all listeners on dispose.
-
-### features/load/load-ingest.js
-Listens for training load bus events (create, update, delete), normalizes session metadata across emitters, upserts idempotently on (source, source_id), and aggregates daily session totals.
-As a side effect, it initializes/migrates and writes to the training_load_events and daily_load_ledger SQLite tables, triggering db:changed notifications.
-It operates as an air-gapped sibling cartridge with zero imports and clears its event listeners and deduplication cache on dispose.
-
-### features/load/load-insights.js
-Renders the Load Insights tab with plain-language behavioral takeaways prominently above collapsible AR(1)/FDR technical diagnostics.
-On startup, it hydrates from null-safe state.loadInsights and emits analytics:sync to request fresh analytical results.
-It functions as an air-gapped presentation cartridge without a Home dashboard widget, subscribes to analytics:load_insights, and removes its listener on dispose.
-
-### features/recovery/recovery-decay.js
-Models 36-to-72-hour per-muscle recovery decay from hard sets, RIR, soreness, and high-impact cardio to render a 7-day readiness calendar, decay rationales, and a compact Muscle Readiness row for the unified Readiness widget.
-Reads manual sessions from SQLite recovery_logs and auto-ingested training:load sessions from recovery_decay_loads, consumes null-safe unified state.dailyReadiness, publishes per-muscle readiness percentages to state.muscleReadiness, emits recovery:log, and refreshes on db:changed, recovery:logged, and training:load.
-Operates as an independently deletable, zero-import vertical cartridge with strict sibling isolation and complete listener/row teardown in dispose().
-
-### features/recovery/recovery-protocols.js
-Displays evidence-based post-session recovery checklists tailored to strength, endurance, mobility, and active-aging modalities plus worked muscle groups, with an integrated guided cooldown timer.
-Queries the latest modality and worked muscle groups from SQLite training_load_events (falling back to recovery_logs), reacts live to training:load, db:changed, and recovery:logged, logs completed cooldowns idempotently, and emits recovery:log for manual session entry.
-Functions as a standalone, zero-import vertical cartridge that degrades gracefully without sibling files and cleans up all listeners and timers via dispose().
-
-### features/recovery/recovery-report.js
-Renders cohesive post-workout breakdowns across cardio, strength, guided, and recovery sessions with prior-session deltas, estimated/recorded kcal, PR detection, volume load, and a five-zone HR distribution bar.
-Queries training_load_events joined with cardio_sessions, str_log, and kineLogs (with safe fallback to recovery_logs and standalone tables when siblings are absent), persists a mute preference for auto-opening sheets, and cleans up all listeners via dispose().
-
-### features/recovery/recovery-soreness.js
-Provides an interactive 12-muscle soreness and hard-sets tap grid with standalone daily rest-day check-ins and automatic pre-population of hard-set counts and session metrics (volume, avg HR, RIR, PRs) from str_log and training_load_events.
-Persists daily per-muscle check-ins to muscle_soreness (with nullable session_id for rest days), syncs with recovery_logs when a session exists, emits recovery:soreness-updated for recovery-decay.js and recovery:log on demand, and refreshes on db:changed and recovery:logged.
-Operates as an independently deletable, zero-import vertical cartridge that coordinates strictly through SQLite and events with full listener cleanup in dispose().
-
-### features/sleep/sleep-entry.js
-Standalone sleep logger and editor cartridge that calculates net sleep duration and midpoint from bedtime, wake time, onset latency, and awakenings, automatically tagging entries under 240 minutes as naps.
-Persists and updates records idempotently in the SQLite sleep_logs table while remaining completely air-gapped from sibling cartridges.
-Pre-fills bedtime and wake time from the latest synced wearable record when available, listens for sleep:edit and wearable sync events, emits sleep:saved and biometrics:daily payloads for downstream modules, and unregisters all listeners on dispose().
-
-### features/sleep/sleep-factors.js
-Standalone pre-sleep factor tracker with structured presets (caffeine cutoff,
-alcohol servings, late heavy meal, high-intensity evening training, screen exposure) and
-clean negative timing offsets (off_h) plus event_ts/day/key/qty/unit metadata
-so sibling cartridges (hrv-chart.js, sleep-scs.js) can annotate HRV/sleep dips.
-Automatically cross-tags late workouts finished within 3 hours of bedtime from
-training_load_events using idempotent SQLite upserts and cleans up on dispose().
-
-### features/sleep/sleep-history.js
-Standalone sleep history browser displaying manual and wearable sleep entries with source provenance.
-Consumes unified wearable:sync payloads from cardio-sync.js, idempotently upserting wearable sleep into SQLite sleep_logs while null-safely overlaying state.wearableSleep.
-Coordinates with siblings via db:changed and wearable:sync listeners, emits sleep:saved, sleep:edit, and biometrics:daily on wearable upserts, and cleans up all subscriptions on dispose().
-
-### features/sleep/sleep-hygiene.js
-Standalone sleep hygiene module surfacing dynamic, high-impact CBT-I-inspired tips when elevated sleep onset latency (&gt;30 min) or Social Jetlag (&gt;45 min) is detected from sleep-scs.js, while keeping the interactive bedroom environment checklist accessible via a secondary button.
-Persists checklist toggles idempotently in the SQLite sleep_prefs table without coupling to or importing from sibling cartridges.
-Observes ctx.state, SCS events, and db:changed notifications, and cleans up all event subscriptions on dispose().
-
-### features/sleep/sleep-scs.js
-Sleep Consistency Score (0–100) calculator and circadian reminder controller.
-Queries SQLite sleep_logs and sleep_prefs inside guarded blocks so it degrades gracefully if sibling tables are missing.
-Publishes scs, socialJetlagMin, and 7-day average sleep duration to biometrics:daily and state.sleepScs
-for unified Home readiness display in cardio-readiness.js (no duplicate standalone Home widget).
-Provides an optional consistent-wake and bedtime wind-down reminder toggle dispatching notify:schedule to mobile/companion.js.
-Subscribes to db:changed and sleep:saved to refresh scores and fire Social Jetlag (&gt;45m) toast nudges, detaching all listeners on dispose().
-
-### features/strength/strength-1rm.js
-One-rep max estimator, relative strength / DOTS / Wilks scorer, and PR sparkline view using Epley, Brzycki, and Lombardi formulas clamped to 1-12 reps.
-It reads completed working sets from str_log and 7-day median bodyweight from kineBody (with manual override fallback), respects state.strUnit, and registers a Fitness command palette entry.
-On verified new 1RM PRs with opt-in cohort sharing enabled, it records idempotent SQLite proof rows and emits challenge:proof drafts, cleaning up all listeners in dispose().
-
-### features/strength/strength-anatomy.js
-Interactive muscle-focus SVG widget that highlights primary/secondary muscle zones for active lifts and doubles as a shared 36–72h recovery-decay readiness visualization.
-It has no database write side effects, issuing fault-tolerant read queries against str_log and str_ex whenever lift state or recovery readiness updates.
-As a zero-import sibling widget, it tracks str:set, db:changed, recovery:update, and recovery:mode events, emits str:filter and anatomy:mode, and exposes renderSvg/setMode for recovery-decay.js.
-
-### features/strength/strength-catalog.js
-Searchable 1,000-exercise library and quick routine builder with favorite filtering and one-tap set insertion.
-Reads state.athleteConstraints to flag contraindicated exercises, suggest safe swaps inline, and normalize muscle keys.
-
-### features/strength/strength-custom-ex.js
-Custom exercise manager that creates user-defined movements and toggles per-exercise weight units.
-Requires canonical primary muscle group selection so custom lifts feed recovery-decay.js and strength-overload.js accurately.
-Writes idempotent custom records to SQLite str_ex and gates mesh.publish community broadcasts behind explicit cohort/community opt-in.
-
-### features/strength/strength-log.js
-Core workout set logger managing active sessions, unit toggles, set completion
-with automatic ENDURANCE_SET clamping above 12 reps, and an explicit Finish Workout flow.
-Owns str_log and str_sessions SQLite tables, mutates shared state.strUnit and state.strWid,
-computes session duration, rest-day spacing, volume load, and hard sets per muscle group
-(joining str_log with str_meta RPE/RIR and str_ex muscle mappings), and emits str:set,
-training:load, and recovery:logged while cleaning up all listeners/timers in dispose().
-
-### features/strength/strength-overload.js
-Progressive overload and deload advisor that computes next-session load and rep recommendations by experience level, movement pattern, systemic readiness, and local muscle recovery.
-It performs read-only, null-safe queries across str_log, str_meta, and str_ex while reading state.dailyReadiness and state.muscleReadiness and toggling state.strDeload without owning any database table.
-Operating as a decoupled sibling tab, it refreshes on db:changed and str:set and applies recommendations solely by emitting str:add events.
-
-### features/strength/strength-plates.js
-Barbell plate stack and warm-up ramp calculator supporting custom bar weights and plate inventories.
-Runs entirely in memory with no SQLite writes, reading state.strUnit and auto-syncing target loads from incoming str:set events.
-Omits any top-level dock navigation entry and exposes a one-tap barbell icon row action for active set rows in strength-log.js.
-Following the air-gapped cartridge architecture, it adds generated warm-up sets to the active workout solely by emitting str:add events.
-
-### features/strength/strength-programs.js
-Mesocycle template and deload scheduler that saves current workouts and launches multi-week training blocks.
-It owns str_tpl, writes planned strength session dates idempotently to the shared training_plan table, snapshots exercises from str_log, mutates state.strWid and state.strDeload, and triggers route navigation.
-Maintaining sibling isolation, it orchestrates multi-week schedules and live workouts via calendar:schedule-block, str:session, and str:add emissions while refreshing on db:changed.
-
-### features/strength/strength-rest.js
-Live rest timer widget and quick-log action that tracks the next pending set and automates inter-set countdowns.
-Its side effects include Web Worker and fallback timers, generalized audio:duck events prior to Web Audio chimes and speech synthesis cues,
-haptics, allowlisted mobile/companion.js native live-activity and ongoing-notification updates, and idempotently marking sets done in str_log.
-It coordinates with siblings via str:set, db:changed, audio:duck, and native:action events and releases all timers, workers, audio, and listeners inside dispose().
-
-### features/strength/strength-rpe.js
-Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
-It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
-Built for independent deletion, it safely tolerates missing str_log tables and syncs through db:changed, str:meta-updated, and str:session listeners disposed on teardown.
-
-### features/vault-backup.js
-Zero-import Zero-Cloud Pocket Backup, Media Bundler, Native SQLite Snapshot &amp; Clinician Summary cartridge.
-Dynamically discovers all SQLite domain tables via sqlite_master, supports optional OPFS media bundling (ZIP + manifest),
-downloads native snap.sqlite binary snapshots via companion.js, restores tables in dependency order with idempotent
-SQLite writes (INSERT OR IGNORE / ON CONFLICT + crypto.randomUUID()), emits per-table db:changed tags plus a single
-backup:restored event, and exports read-only 30-90 day clinician/coach HTML/PDF summaries.
-
-### features/wearable-sync.js
-Bridges native Capacitor wearable SDKs (HealthKit, Health Connect, Wear OS, Garmin, pedometer) and OAuth providers (Google Health, Oura) into local SQLite storage in a single unified pass.
-Upserts priority-resolved daily steps into cardio_steps, overnight HRV (RMSSD and isolated HealthKit SDNN) into hrv_logs, overnight RHR/RMSSD into cardio_readiness, sleep sessions/efficiency into sleep_logs + state.wearableSleep, and deduplicated/telemetry-merged workouts into cardio_sessions.
-Performs Day-1 30-to-60-day historical backfill on initial provider connection to eliminate cold-start lockouts in hrv-readiness, cardio-load, sleep-scs, and load-analytics, emitting wearable:sync, biometrics:daily, and training:load events.
-
-### kernel/kernel-dock.js
-Implements the kernel-dock shell cartridge that composes
-loaded feature cartridges into a main view container and a 5-pillar
-persistent navigation dock (Home, Train, Sleep, Recovery,
-Body/More) with contextual secondary sub-tabs per pillar. Enforces a
-curated Home dashboard widget budget (5 default priority cards, max 6 active)
-with user reordering and hide/show toggles persisted in localStorage, and
-reactively respects cartridge tier and hiddenWhenEmpty metadata. Keeps
-state.activeView synchronized with URL query parameters and nav:change
-events, cleaning up all listeners inside dispose().
-
-### kernel/kernel-sync.js
-Implements the kernel-sync cartridge to manage offline
-IndexedDB outbox flushing with exponential backoff, dead-letter quarantining,
-coalesced db:changed batch emissions, and URL hash payload ingestion for
-the application kernel. When a phoneId session is active, queued SQL write
-batches are drained into db.batch(); repeated failures back off
-exponentially before transitioning poison batches into a dead-letter state
-surfaced via the Vault drawer badge instead of looping every 15 seconds.
-Multi-statement and rapid back-to-back outbox flushes coalesce affected
-table/domain tags into a single db:changed event array emission so
-unrelated cartridges avoid simultaneous SQLite re-queries on reconnect.
+### features/endurance.js
+Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, and FIT/GPX/TCX I/O.
+
+Manages HR zone calibration inside the Cardio settings drawer (kv_cfg('cardio_prof') -&gt; state.cardioProf) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges.
+Drives live cardio recording and compact-notation interval plans (catalog kind='interval', schedule kind='cardio') via ctx.clock, 5-zone Uint32Array accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen liveActivity, singleton ckpt_active crash recovery, and 1-tap CR-10 RPE saving (sessions kind='cardio').
+Pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a SQL-paginated (LIMIT 25 OFFSET ?) filterable activity log, Home recent-activity widget, in-place sheet editing, and 8-second deferred Undo deletion flushed deterministically on dispose().
+Renders paired SVG route and elevation plots with share.packLink / share:join community sync and an on-demand zero-library Web Mercator OSM slippy-tile map editor (CSS offline-grid fallback, pan/zoom/fit, start/end trimming, &gt;12 m/s spike removal).
+Computes GPS-verified running PBs (1K–FM, rejecting acc &gt; 25m or speed &gt;12 m/s via O(N) sliding-window Haversine) alongside cycling/rowing/swim PBs with kv_cfg('pb_excl') runner-up promotion and opt-in challenge:proof emission; provides zero-dependency binary .FIT (DataView Msg 18/20) and .GPX/.TCX import (60s/5% dedup) plus opt-in:pro-lab batch .GPX 1.1 / .TCX export archived to ctx.assets.
+Side effects: Writes to sessions, catalog, schedule, kv_cfg, and OPFS assets, emits training:load, cardio:track, and challenge:proof, and flushes pending deletions, checkpoints, timers, and wake locks in dispose().
+
+### features/ingress.js
+Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, and single-pass wearable backfill.
+
+Owns a single-owner BLE GATT heart-rate connection (0x180d/0x2a37, optional battery 0x180f/0x2a19) across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating hardware lock contention by feeding both live workout ble:hr telemetry and the 60–120s Morning HRV Capture sheet (state.hrvMeta) from one stream.
+Runs an inline 5-beat sliding-median artifact filter (&gt;20% deviation threshold) on live BLE captures and any unscored raw R-R rows in daily_bio (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard gates, flagging 80–85% SQI as low confidence, and emitting hrv:inspect when SQI falls below 80%.
+Captures pause-safe Haversine distance and jitter-filtered (&gt;=2m) elevation via companion.js geo.watch (state.gpsApi), degrading strictly to navigator.geolocation + Screen Wake Lock (state.gpsWebFallback) on web and resetting the anchor point across pauses to prevent distance spikes.
+Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across companion.js health hubs and OAuth providers (Oura, Google, Fitbit) in one db.batch(), applying SQLite priority resolution on steps, strict sdnn:hk vs rmssd:* key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
+Side effects: Writes to daily_bio, sessions, and kv_cfg, emits ble:hr, gps:delta, cardio:track, hrv:inspect, wearable:sync, biometrics:daily, and training:load, and tears down GATT subscriptions, GPS watchers, timers, and wake locks in dispose().
+
+### features/physiology.js
+Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, body composition, steps, and 12-muscle recovery cartridge.
+
+Computes strictly partitioned (metric:method) HRV baselines (state.hrvReadiness: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (state.dailyReadiness with illness/injury/travel/taper/race overrides and +0.35 SD luteal phase adjustment), 3-tier cross-modality load (state.cardioLoad: weekly/WHO, 7d/28d EWMA, opt-in:pro-lab 60d z-score SVG &amp; raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (state.loadInsights).
+Provides manual and CSV raw-R-R/summary HRV logging (state.hrvMeta) paired with a 60-day context-annotated baseline SVG and hrv:inspect triggers on rejected captures.
+Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 Sleep Consistency Score (state.sleepScs) and Social Jetlag (&gt;45m toast nudge), circadian reminder scheduling, dynamic CBT-I guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
+Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS conic-gradient step ring and detail sheet (kv_cfg('step_cfg')), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (state.muscleReadiness) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
+Side effects: Reads/writes daily_bio, sessions, and kv_cfg, emits hrv:baseline-updated, hrv:inspect, and biometrics:daily, schedules companion notifications, and cancels active cooldown timers in dispose().
+
+### features/training.js
+Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, mesocycles, and 1RM analytics.
+
+Synthesizes 1,020+ resistance exercises from a biomechanical grammar (12 Implements x 7 Angles x 16 Roots) alongside 19 core Kine movements and custom user lifts (catalog kind='custom' with canonical 12-muscle keys and opt-in mesh publishing), applying live state.athleteConstraints (kv_cfg('kine_cfg')) equipment/injury swap flags and inline 5–10RM calibration onboarding.
+Runs active strength sessions (state.strWid, state.strUnit) with ENDURANCE_SET (&gt;12 reps) clamping, paired RIR/RPE (10 - rir), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack &amp; 4-step warm-up ramp sheets, cv:open camera triggers, and ctx.clock Worker rest countdowns synchronized with audio ducking, haptics, liveActivity, and native:action skips.
+Builds readiness-modulated Kine plans (kv_cfg('kine_plan')) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates, driving interval playback (state.kineActive), visibility/blur auto-pause, a cosine-interpolated 2D stick-figure &lt;canvas&gt; with Presentation/AirPlay/remote casting, and ambient audio / youtube-nocookie playback routed through ctx.audio.gainNode.
+Supports workout template snapshotting (catalog kind='tpl'), multi-week deload mesocycle scheduling (schedule), readiness-aware double-progression overload advising (state.strDeload), and clamped 1–12 rep Epley/Brzycki/Lombardi 1RM + Horner-polynomial DOTS/Wilks scoring with PR sparklines and opt-in challenge:proof drafts.
+Side effects: Writes to sessions, catalog, schedule, and kv_cfg, emits training:load, cv:open, and challenge:proof, attaches document visibility/blur listeners, and releases timers, rAF loops, wake locks, audio nodes, and cast streams in dispose().
+
+### features/vault.js
+Vault configuration drawer, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+
+Surfaces Trystero room pairing, manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and localStorage.home_widgets.
+Secures progress photos (vault_items kind='photo') behind a SHA-256 PIN (kv_cfg('pin_hash')) or native companion biometric Keychain unlock, providing an explicit destructive PIN-reset purge, client-side createImageBitmap/OffscreenCanvas WebP transcoding (stripping EXIF/GPS metadata), a CSS clip-path split-screen comparison slider, and an opt-in backup manifest toggle.
+Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps and OPFS media into a zero-dependency Method-0 STORE .zip archive with tableless bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently (INSERT OR IGNORE, db:changed + backup:restored), and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &lt;iframe&gt; PDF printouts.
+Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, and OPFS assets; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside dispose().
 
 ### mobile/companion.js
-Zero-Cloud Pocket Companion Cartridge (pocket-companion).
-Zero-dependency peer-to-peer bridge uniting an encrypted local SQLite database (FastSQL)
-and native Capacitor plugins over a password-protected Trystero room.
-Exposes allowlisted RPC handlers for:
+Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQLite and native device plugins over Trystero WebRTC.
 
-SQLite queries, mutations, batches, restores, and on-demand snap.sqlite blob exports (vault-backup.js)
-Device haptics (impact, vibrate)
-Foreground &amp; background geolocation watch/stop (BackgroundGeolocation + fallbacks)
-Unified HealthKit / Health Connect read &amp; 30-60 day historical backfill
-(workouts, steps, HRV RMSSD/SDNN, RHR, sleep stages/efficiency, weight, menstrual flow)
-Local notification scheduling &amp; cancellation (notify:schedule, notify:cancel)
-Native biometric authentication &amp; Keychain/Keystore unlock (kine-photos.js PIN unlock)
-Unified barcode scanning (barcodeScan / barcode.scan / qr.scan for nutrition &amp; QR flows)
+Operates as the physical mobile runtime boundary (pocket-companion), opening an encrypted local SQLite database (pocket.db) via FastSQL, bootstrapping the 6-table spine, and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (db, haptics, geo, health, notify, auth, scan/barcode/qr).
+Executes parameterized SQL queries, BEGIN IMMEDIATE transactional batches, FK-safe table restores, and 64 KB chunked raw snap.sqlite binary exports for web OPFS mirroring and vault backups.
+Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, local notifications and Live Activity updates forwarding native:action taps, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
+Side effects: Holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
+
+### web/kernel.js
+Microkernel substrate, multi-facet cartridge loader, dock shell, UI layer, P2P mesh transport, and offline SQLite outbox sync.
+
+Boots the application from the declarative JSON manifest inside #app, applies document.title and localStorage.ui_theme (colorScheme), ingests ?view= and #share= URL payloads, and initializes the canonical 6-table SQLite spine (sessions, daily_bio, catalog, schedule, kv_cfg, vault_items).
+Exposes a frozen ctx ABI across all sibling cartridges featuring an auto-vivifying VanJS state Proxy, reactive capabilities pack registry, microtask-coalesced db:changed EventTarget bus, and per-cartridge AbortController scoping (events.on, timer, url, wake, defer) plus lazy trigger-stub mounting via window.pocketPlug.
+Renders the 5-pillar navigation dock (Home, Train, Sleep, Recovery, Body/More), enforces the max-6 Home widget budget persisted in localStorage.home_widgets, and provides focus-restoring &lt;dialog&gt; modals/sheets, a deduplicated max-2 Undo toast stack, and DOMParser/TreeWalker SVG sanitization.
+Owns shared runtime primitives: SHA-256 content-addressed OPFS assets with SQLite-mirror vs media quota(), deflate-raw Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker 250ms clock, Screen Wake Lock, and a shared Web Audio master GainNode (duck, beep, say).
+Side effects: Mutates DOM/CSS and history.replaceState, opens IndexedDB (pocket_idb cache and outbox), joins the configured Trystero WebRTC room (falling back to pocket:// deep links on mobile), streams incoming snap.sqlite snapshots to OPFS (mesh:sync-progress), and drains offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (state.deadLetters).
