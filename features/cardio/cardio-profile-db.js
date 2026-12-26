@@ -1,7 +1,7 @@
 /**
-- @fileoverview Persists athlete heart-rate zone thresholds, calibration provenance, rolling resting HR baselines, and passive auto-calibration suggestions in SQLite cardio_profile and cardio_rhr_samples.
-- Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection across workout logs, synced readiness records, and biometrics:daily events.
-- Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
+* @fileoverview Persists athlete heart-rate zone thresholds, calibration provenance, rolling resting HR baselines, and passive auto-calibration suggestions in SQLite cardio_profile and cardio_rhr_samples.
+* Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts updates via cardio:prof events, and runs passive HR/LTHR/RHR detection across workout logs, synced readiness records, and biometrics:daily events.
+* Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
  */
 export default ({ van, tags, toast, db, state, emit, on }) => {
   const { article, div, button, b, small } = tags, unsubs = [];
