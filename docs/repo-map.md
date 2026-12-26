@@ -264,8 +264,8 @@ Renders cohesive post-workout breakdowns across cardio, strength, guided, and re
 Queries training_load_events joined with cardio_sessions, str_log, and kineLogs (with safe fallback to recovery_logs and standalone tables when siblings are absent), persists a mute preference for auto-opening sheets, and cleans up all listeners via dispose().
 
 ### features/recovery/recovery-soreness.js
-Provides an interactive 12-muscle soreness and hard-sets tap grid alongside editors for volume, average heart rate, RIR, and personal records on the latest session.
-Reads and updates the most recent row in the SQLite recovery_logs table, emits recovery:log when no session exists, and refreshes on db:changed and recovery:logged.
+Provides an interactive 12-muscle soreness and hard-sets tap grid with standalone daily rest-day check-ins and automatic pre-population of hard-set counts and session metrics (volume, avg HR, RIR, PRs) from str_log and training_load_events.
+Persists daily per-muscle check-ins to muscle_soreness (with nullable session_id for rest days), syncs with recovery_logs when a session exists, emits recovery:soreness-updated for recovery-decay.js and recovery:log on demand, and refreshes on db:changed and recovery:logged.
 Operates as an independently deletable, zero-import vertical cartridge that coordinates strictly through SQLite and events with full listener cleanup in dispose().
 
 ### features/sleep/sleep-audit.js
