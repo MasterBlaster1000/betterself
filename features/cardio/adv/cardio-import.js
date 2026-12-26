@@ -1,7 +1,7 @@
 /**
-- @fileoverview Parses uploaded .FIT binary and .GPX/.TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
-- Deduplicates workouts against existing cardio_sessions (start within 60s and duration within 5%), persists parsed tracks to SQLite cardio_routes and modality-accurate workouts to cardio_sessions, and emits cardio:track plus canonical training:load for sibling modules.
-- Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
+* @fileoverview Parses uploaded .FIT binary and .GPX/.TCX XML files into timestamped trackpoints while detecting sport modality and computing Haversine distance, elevation gain, duration, HR/watts/cadence averages, and Edwards TRIMP.
+* Deduplicates workouts against existing cardio_sessions (start within 60s and duration within 5%), persists parsed tracks to SQLite cardio_routes and modality-accurate workouts to cardio_sessions, and emits cardio:track plus canonical training:load for sibling modules.
+* Operates as a self-contained, zero-import cartridge with no runtime dependencies on sibling modules.
  */
 export default ({ tags, toast, db, state, emit }) => {
   const { article, div, input, select, option, b, small } = tags;
