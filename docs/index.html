@@ -266,15 +266,15 @@ Functions as an independently deletable, zero-import cartridge with loop-safe sy
         
       </article>
 
-      <article class="card" data-search="features/cardio/cardio-routes.js  displays saved and active gps tracks as paired svg route map and elevation profile plots with one-click share link generation and confirmed route deletion.
-manages sqlite cardio_routes storage, reacts to cardio:track and cardio:route updates, and persists incoming share:join community routes.
+      <article class="card" data-search="features/cardio/cardio-routes.js  displays saved and active gps tracks as paired svg route map and elevation profile plots with on-demand track editing, optional offline route export, one-click share link generation, and confirmed route deletion.
+manages sqlite cardio_routes storage, reacts to cardio:track and cardio:route updates, emits cardio:edit-track and optional cardio:export-route events, and persists incoming share:join community routes.
 runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/cardio/cardio-routes.js</span>
           
         </div>
-        <p class="desc">Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation and confirmed route deletion.
-Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, and persists incoming share:join community routes.
+        <p class="desc">Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with on-demand track editing, optional offline route export, one-click share link generation, and confirmed route deletion.
+Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, emits cardio:edit-track and optional cardio:export-route events, and persists incoming share:join community routes.
 Runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().</p>
         
         
@@ -1332,8 +1332,8 @@ Hydrates Tanaka defaults into null-safe state.cardioProf on startup, broadcasts 
 Functions as an independently deletable, zero-import cartridge with loop-safe syncing and full listener cleanup in dispose().
 
 ### features/cardio/cardio-routes.js
-Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with one-click share link generation and confirmed route deletion.
-Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, and persists incoming share:join community routes.
+Displays saved and active GPS tracks as paired SVG route map and elevation profile plots with on-demand track editing, optional offline route export, one-click share link generation, and confirmed route deletion.
+Manages SQLite cardio_routes storage, reacts to cardio:track and cardio:route updates, emits cardio:edit-track and optional cardio:export-route events, and persists incoming share:join community routes.
 Runs as an air-gapped, zero-import cartridge that unsubscribes all runtime event listeners in dispose().
 
 ### features/cardio/cardio-steps.js
