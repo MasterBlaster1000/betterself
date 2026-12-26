@@ -305,9 +305,9 @@ It reads completed working sets from str_log and 7-day median bodyweight from ki
 On verified new 1RM PRs with opt-in cohort sharing enabled, it records idempotent SQLite proof rows and emits challenge:proof drafts, cleaning up all listeners in dispose().
 
 ### features/strength/strength-anatomy.js
-Interactive muscle-focus SVG widget that visually highlights primary and secondary muscle zones for active lifts.
-It has no database write side effects, instead issuing fault-tolerant read queries against str_log and str_ex whenever lift state updates.
-As a zero-import sibling widget, it tracks str:set and db:changed events and emits str:filter when the user clicks a muscle group.
+Interactive muscle-focus SVG widget that highlights primary/secondary muscle zones for active lifts and doubles as a shared 36–72h recovery-decay readiness visualization.
+It has no database write side effects, issuing fault-tolerant read queries against str_log and str_ex whenever lift state or recovery readiness updates.
+As a zero-import sibling widget, it tracks str:set, db:changed, recovery:update, and recovery:mode events, emits str:filter and anatomy:mode, and exposes renderSvg/setMode for recovery-decay.js.
 
 ### features/strength/strength-catalog.js
 Searchable 1,000-exercise library and quick routine builder with favorite filtering and one-tap set insertion.
