@@ -1,8 +1,3 @@
-### features/cardio/adv/cardio-backup.js
-Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups with schema-safe conflict resolution (Smart Merge, Overwrite, or Fill Missing).
-Restores cardio_profile first so calibrated HR zones replace fresh-install Tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags.
-Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
-
 ### features/cardio/adv/cardio-ble.js
 Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
 Broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as iOS Safari/WebKit.
@@ -356,6 +351,13 @@ It coordinates with siblings via str:set, db:changed, and native:action events a
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
 It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
 Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
+
+### features/vault-backup.js
+Zero-import Zero-Cloud Pocket Backup, Media Bundler, Native SQLite Snapshot &amp; Clinician Summary cartridge.
+Dynamically discovers all SQLite domain tables via sqlite_master, supports optional OPFS media bundling (ZIP + manifest),
+downloads native snap.sqlite binary snapshots via companion.js, restores tables in dependency order with idempotent
+SQLite writes (INSERT OR IGNORE / ON CONFLICT + crypto.randomUUID()), emits per-table db:changed tags plus a single
+backup:restored event, and exports read-only 30-90 day clinician/coach HTML/PDF summaries.
 
 ### features/vault.js
 Defines the vault cartridge, registering a &quot;Vault &amp; Display&quot; configuration drawer alongside a &quot;Toggle Light / Dark Theme&quot; system command.

@@ -42,20 +42,6 @@
     <div class="stats" id="stats">Showing 86 of 86 modules</div>
     <main class="grid" id="grid">
       
-      <article class="card" data-search="features/cardio/adv/cardio-backup.js  exports all local cardio sqlite tables to a json archive or sessions to csv, and restores backups with schema-safe conflict resolution (smart merge, overwrite, or fill missing).
-restores cardio_profile first so calibrated hr zones replace fresh-install tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags.
-operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.  ">
-        <div class="card-header">
-          <span class="file-path">features/cardio/adv/cardio-backup.js</span>
-          
-        </div>
-        <p class="desc">Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups with schema-safe conflict resolution (Smart Merge, Overwrite, or Fill Missing).
-Restores cardio_profile first so calibrated HR zones replace fresh-install Tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags.
-Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.</p>
-        
-        
-      </article>
-
       <article class="card" data-search="features/cardio/adv/cardio-ble.js  connects web bluetooth or native capacitor ble heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live bpm and r-r interval frames.
 broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as ios safari/webkit.
 operates as a self-contained, zero-import cartridge that detaches gatt listeners, stops notifications, and disconnects on dispose().  ">
@@ -1068,6 +1054,24 @@ Built for independent deletion, it safely tolerates missing str_log tables and s
         
       </article>
 
+      <article class="card" data-search="features/vault-backup.js  zero-import zero-cloud pocket backup, media bundler, native sqlite snapshot &amp;amp; clinician summary cartridge.
+dynamically discovers all sqlite domain tables via sqlite_master, supports optional opfs media bundling (zip + manifest),
+downloads native snap.sqlite binary snapshots via companion.js, restores tables in dependency order with idempotent
+sqlite writes (insert or ignore / on conflict + crypto.randomuuid()), emits per-table db:changed tags plus a single
+backup:restored event, and exports read-only 30-90 day clinician/coach html/pdf summaries.  ">
+        <div class="card-header">
+          <span class="file-path">features/vault-backup.js</span>
+          
+        </div>
+        <p class="desc">Zero-import Zero-Cloud Pocket Backup, Media Bundler, Native SQLite Snapshot &amp;amp; Clinician Summary cartridge.
+Dynamically discovers all SQLite domain tables via sqlite_master, supports optional OPFS media bundling (ZIP + manifest),
+downloads native snap.sqlite binary snapshots via companion.js, restores tables in dependency order with idempotent
+SQLite writes (INSERT OR IGNORE / ON CONFLICT + crypto.randomUUID()), emits per-table db:changed tags plus a single
+backup:restored event, and exports read-only 30-90 day clinician/coach HTML/PDF summaries.</p>
+        
+        
+      </article>
+
       <article class="card" data-search="features/vault.js  defines the vault cartridge, registering a &amp;quot;vault &amp;amp; display&amp;quot; configuration drawer alongside a &amp;quot;toggle light / dark theme&amp;quot; system command.
 it displays device connection state, queued outbox counts, and opfs mirror revision while providing controls to edit pairing credentials, trigger outbox flushes, and toggle the ui color scheme.
 user actions produce side effects by persisting credentials and theme preferences to localstorage, updating document.documentelement.style.colorscheme, emitting &amp;quot;mesh:reconnect&amp;quot; and &amp;quot;outbox:flush&amp;quot; events, and dispatching toast notifications.  ">
@@ -1221,12 +1225,7 @@ As module-level and runtime side effects, importing it immediately appends a con
       </article>
     </main>
   </div>
-  <textarea id="mdSource" hidden>### features/cardio/adv/cardio-backup.js
-Exports all local cardio SQLite tables to a JSON archive or sessions to CSV, and restores backups with schema-safe conflict resolution (Smart Merge, Overwrite, or Fill Missing).
-Restores cardio_profile first so calibrated HR zones replace fresh-install Tanaka defaults, archives blobs through assets.put, and emits table-specific db:changed tags.
-Operates as a self-contained, zero-import cartridge with no runtime sibling dependencies or persistent subscriptions.
-
-### features/cardio/adv/cardio-ble.js
+  <textarea id="mdSource" hidden>### features/cardio/adv/cardio-ble.js
 Connects Web Bluetooth or native Capacitor BLE heart-rate straps (service 0x180d, characteristic 0x2a37) and parses live BPM and R-R interval frames.
 Broadcasts decoded telemetry via ble:hr events and renders a graceful fallback notice on unsupported browsers such as iOS Safari/WebKit.
 Operates as a self-contained, zero-import cartridge that detaches GATT listeners, stops notifications, and disconnects on dispose().
@@ -1579,6 +1578,13 @@ It coordinates with siblings via str:set, db:changed, and native:action events a
 Effort and annotation editor that tracks supersets, paired RPE/RIR values, tempo, notes, and custom metadata per set.
 It owns the str_meta SQLite table and updates str_log sort order during drag-and-drop exercise reordering while reading state.strWid and state.strExp.
 Built for independent deletion, it safely tolerates missing str_log tables and syncs strictly through db:changed and str:session listeners disposed on teardown.
+
+### features/vault-backup.js
+Zero-import Zero-Cloud Pocket Backup, Media Bundler, Native SQLite Snapshot &amp;amp; Clinician Summary cartridge.
+Dynamically discovers all SQLite domain tables via sqlite_master, supports optional OPFS media bundling (ZIP + manifest),
+downloads native snap.sqlite binary snapshots via companion.js, restores tables in dependency order with idempotent
+SQLite writes (INSERT OR IGNORE / ON CONFLICT + crypto.randomUUID()), emits per-table db:changed tags plus a single
+backup:restored event, and exports read-only 30-90 day clinician/coach HTML/PDF summaries.
 
 ### features/vault.js
 Defines the vault cartridge, registering a &amp;quot;Vault &amp;amp; Display&amp;quot; configuration drawer alongside a &amp;quot;Toggle Light / Dark Theme&amp;quot; system command.
