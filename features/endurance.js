@@ -1,15 +1,16 @@
 /**
- * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, and FIT/GPX/TCX I/O.
+ * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, and smart notification delivery.
  *
- * - Manages HR zone calibration inside the Cardio settings drawer (`kv_cfg('cardio_prof')` -> `state.cardioProf`) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges.
+ * - Manages HR zone calibration inside the Cardio settings drawer (`kv_cfg('cardio_prof')` -> `state.cardioProf`) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges delivered via `ctx.notify`.
  * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`).
+ * - Routes scheduled interval reminders, passive HRmax/LTHR calibration nudges, and crash-recovery resume prompts through `ctx.notify` (`send`/`schedule`/`cancel`) and handles `notify:action` tap-backs (`OPEN`/`SNOOZE`) to launch intervals, open the zone drawer, or resume checkpoints.
  * - Pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, and 8-second deferred Undo deletion flushed deterministically on `dispose()`.
  * - Renders paired SVG route and elevation plots with `share.packLink` / `share:join` community sync and an on-demand zero-library Web Mercator OSM slippy-tile map editor (CSS offline-grid fallback, pan/zoom/fit, start/end trimming, `>12 m/s` spike removal).
  * - Computes GPS-verified running PBs (`1K`–`FM`, rejecting `acc > 25m` or speed `>12 m/s` via O(N) sliding-window Haversine) alongside cycling/rowing/swim PBs with `kv_cfg('pb_excl')` runner-up promotion and opt-in `challenge:proof` emission; provides zero-dependency binary `.FIT` (`DataView` Msg 18/20) and `.GPX`/`.TCX` import (60s/5% dedup) plus `opt-in:pro-lab` batch `.GPX 1.1` / `.TCX` export archived to `ctx.assets`.
- * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and OPFS `assets`, emits `training:load`, `cardio:track`, and `challenge:proof`, and flushes pending deletions, checkpoints, timers, and wake locks in `dispose()`.
+ * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and OPFS `assets`, emits `training:load`, `cardio:track`, and `challenge:proof`, dispatches/schedules `ctx.notify` alerts, and flushes pending deletions, checkpoints, timers, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, db, assets, mesh, share, audio, ui, clock, events, url, wake, defer } = ctx;
+  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, events, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const SPORTS = ['run', 'cycle', 'swim', 'row', 'walk'];
@@ -73,6 +74,16 @@ export default function init(ctx) {
     const [peak] = await db.query(`SELECT MAX(CAST(json_extract(metrics,'$.hrMax') AS REAL)) m, MAX(CASE WHEN dur_s>=1200 THEN CAST(json_extract(metrics,'$.hrAvg') AS REAL) END) l FROM sessions WHERE kind='cardio'`).catch(() => []);
     if (peak?.m > p.hrMax + 2) calNudge.val = { field: 'hrMax', val: Math.round(peak.m), msg: `Peak HR ${Math.round(peak.m)} exceeds profile max (${p.hrMax})` };
     else if (peak?.l > p.lthr + 2) calNudge.val = { field: 'lthr', val: Math.round(peak.l), msg: `20m+ HR avg ${Math.round(peak.l)} exceeds LTHR (${p.lthr})` };
+    else calNudge.val = null;
+    if (calNudge.val) {
+      const { field, val } = calNudge.val, day = isoDay();
+      notify?.send({
+        id: `cal:${field}:${day}`, dedupKey: `cal:${field}:${day}`, cat: 'nudge', prio: 'normal',
+        title: `New ${field === 'hrMax' ? 'HRmax' : 'LTHR'} Detected (${val} bpm)`,
+        body: `Observed above your ${p[field]} bpm baseline. Tap to review HR Zones.`,
+        actions: ['OPEN'], data: { kind: 'zone-cal' }
+      });
+    }
   };
 
   // --- 2. INTERVALS, LIVE RECORDER & CRASH RECOVERY ---
@@ -121,6 +132,7 @@ export default function init(ctx) {
       liveSplits.val = d.splits || []; liveTrack = restore.track || [];
       if (d.spec) liveSteps = parseSpec(d.spec);
       ckptAvail.val = null;
+      notify?.cancel('cardio:ckpt');
     } else {
       liveT0 = Date.now(); pausedMs = 0; liveDist.val = 0; liveEle.val = 0;
       liveZones = new Uint32Array(5); liveHrSum = liveHrN = 0;
@@ -197,6 +209,7 @@ export default function init(ctx) {
       [`DELETE FROM sessions WHERE id='ckpt_active'`, []]
     ], ['sessions']);
     rpePrompt.val = null;
+    notify?.cancel('cardio:ckpt');
     events.emit('training:load', { id: p.id, kind: 'cardio', sport: p.sport, srpe, trimp: p.trimp });
     ui.toast(`Saved ${p.sport} (RPE ${rpe})`);
   };
@@ -629,7 +642,7 @@ export default function init(ctx) {
       () => ckptAvail.val && !liveOn.val ? h.div({ class: 'pk-card', style: 'border-color:#f59e0b;display:flex;gap:8px;align-items:center' },
         h.span(`Recover crashed ${ckptAvail.val.sport} (${fmtT(ckptAvail.val.dur_s)})`),
         h.button({ 'data-on': 'true', onclick: () => startLive(false, ckptAvail.val) }, 'Resume'),
-        h.button({ onclick: async () => { await db.exec(`DELETE FROM sessions WHERE id='ckpt_active'`, [], ['sessions']); ckptAvail.val = null; } }, 'Discard')
+        h.button({ onclick: async () => { await db.exec(`DELETE FROM sessions WHERE id='ckpt_active'`, [], ['sessions']); ckptAvail.val = null; notify?.cancel('cardio:ckpt'); } }, 'Discard')
       ) : h.span(),
       h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
@@ -663,7 +676,21 @@ export default function init(ctx) {
                 h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
                   h.button({ onclick: async () => { const id = `iv_${Date.now()}`; await db.exec(`INSERT OR REPLACE INTO catalog(id,kind,name,spec) VALUES(?,'interval',?,?)`, [id, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['catalog']); ui.toast('Interval saved'); } }, 'Save Plan'),
                   schDay,
-                  h.button({ onclick: async () => { await db.exec(`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,'cardio',?,?)`, [`sch_${schDay.value}_${Date.now()}`, schDay.value, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['schedule']); ui.toast(`Scheduled ${schDay.value}`); } }, 'Schedule')
+                  h.button({
+                    onclick: async () => {
+                      const sid = `sch_${schDay.value}_${Date.now()}`;
+                      await db.exec(`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,'cardio',?,?)`, [sid, schDay.value, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['schedule']);
+                      const at = new Date(`${schDay.value}T07:30:00`).getTime();
+                      if (at > Date.now()) {
+                        notify?.schedule({
+                          id: `intv:${sid}`, cat: 'nudge', prio: 'normal', at,
+                          title: `Interval Workout: ${ivName.val}`, body: ivSpec.val || 'Scheduled cardio session ready.',
+                          actions: ['OPEN', 'SNOOZE'], data: { intervalId: sid, name: ivName.val, steps: ivSpec.val }
+                        });
+                      }
+                      ui.toast(`Scheduled ${schDay.value}`);
+                    }
+                  }, 'Schedule')
                 )
               )
             )
@@ -781,6 +808,28 @@ export default function init(ctx) {
   events.on('ble:hr', f => { if (f?.bpm) liveHr.val = f.bpm; });
   events.on('gps:delta', d => { if (liveOn.val && !livePaused.val && d?.pt) { liveDist.val = d.distM; liveEle.val = d.eleGainM; liveTrack.push(d.pt); } });
   events.on('cardio:track', d => { if (d && !d.live && (d.inspect || d.id)) openMapSheet(d.id, d.track); });
+  events.on('notify:action', a => {
+    const { id, actionId, data } = a?.detail || a || {};
+    if (String(id).startsWith('intv:')) {
+      if (actionId === 'SNOOZE') {
+        notify?.schedule({
+          id, cat: 'nudge', prio: 'normal', at: Date.now() + 3600e3,
+          title: `Interval Workout: ${data?.name || 'Cardio'}`, body: data?.steps || 'Scheduled cardio session ready.',
+          actions: ['OPEN', 'SNOOZE'], data
+        });
+      } else if (actionId === 'OPEN') {
+        if (data?.name) ivName.val = data.name;
+        if (data?.steps) ivSpec.val = data.steps;
+        state.activeView = 'cardio-live';
+        if (!liveOn.val) startLive(true);
+      }
+    } else if (actionId === 'OPEN' && data?.kind === 'zone-cal') {
+      ui.sheet(renderZoneDrawer());
+    } else if (actionId === 'OPEN' && data?.kind === 'ckpt' && ckptAvail.val && !liveOn.val) {
+      state.activeView = 'cardio-live';
+      startLive(false, ckptAvail.val);
+    }
+  });
   events.on('share:join', async p => {
     if (p?.type !== 'route' || !p.track?.length) return;
     const ts = Date.now(), id = `shr_${ts}`;
@@ -805,7 +854,16 @@ export default function init(ctx) {
     await Promise.all([loadProf(), loadActivity(), loadRoutes(), computePbs()]);
     ivPlans.val = await db.query(`SELECT id,name,spec FROM catalog WHERE kind='interval'`).catch(() => []);
     const [ck] = await db.query(`SELECT ts,dur_s,sport,metrics,details,track FROM sessions WHERE id='ckpt_active'`).catch(() => []);
-    if (ck) ckptAvail.val = { ...ck, metrics: jParse(ck.metrics, {}), details: jParse(ck.details, {}), track: jParse(ck.track, []) };
+    if (ck) {
+      const parsedCk = { ...ck, metrics: jParse(ck.metrics, {}), details: jParse(ck.details, {}), track: jParse(ck.track, []) };
+      ckptAvail.val = parsedCk;
+      notify?.send({
+        id: 'cardio:ckpt', dedupKey: `ckpt:${ck.ts}`, cat: 'urgent', prio: 'normal',
+        title: 'Unfinished Cardio Session Found',
+        body: `${Math.round((ck.dur_s || 0) / 60)}m ${ck.sport || 'cardio'} & ${parsedCk.details?.splits?.length || 0} splits preserved.`,
+        actions: ['OPEN'], data: { kind: 'ckpt' }
+      });
+    }
   })();
 
   return {
