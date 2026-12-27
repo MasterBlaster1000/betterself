@@ -1,16 +1,17 @@
 /**
- * @fileoverview Lazy-loaded (`defaultBundle: false`, `opt-in:social`) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, and a cooperative proof-verified leaderboard.
+ * @fileoverview Lazy-loaded (`defaultBundle: false`, `opt-in:social`) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, and 60s burst-coalesced `cohort-chat` smart notification delivery.
  *
  * - Remains hidden from the default solo-athlete dock unless an active cohort (`state.cohortId`) is joined or `opt-in:social` is enabled in Vault capabilities.
  * - Implements keyset-paginated Cohort Chat (`vault_items` `kind='chat'`, 50 messages per page via `"Load older messages"`), real-time Trystero `mesh.publish('chat')` sync, and a `localStorage`-backed unread dock badge cleared automatically when viewing chat.
  * - Exposes the `"Share Cohort QR"` modal packing `{ cohortId, key }` via `ctx.share.packLink`, sanitizing the QR SVG through `DOMParser('image/svg+xml')` and `ctx.ui.slotSvg`, showing a truncated URL preview, and copying the full link to the clipboard.
  * - Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in `challenge:proof` drafts, signs digests via HMAC-SHA256 (`crypto.subtle`), publishes to `mesh`, and verifies/witnesses incoming peer proofs idempotently in `vault_items` (`kind='proof'`).
- * - Side effects: Writes chat and proof records to `vault_items`, broadcasts over `ctx.mesh`, reads/writes `localStorage` cursor/actor keys, and closes any open invite modal in `dispose()`.
+ * - Routes incoming peer chat messages (coalesced over a 60s burst window) and cooperative team-goal completions through `ctx.notify.send` into the grouped `cohort-chat` channel (`cat: 'social'`), and navigates to `cohort-chat` / `cohort-board` on `notify:action`.
+ * - Side effects: Writes chat and proof records to `vault_items`, broadcasts over `ctx.mesh`, reads/writes `localStorage` cursor/actor keys, schedules a 60s chat coalescing timer, and clears pending notification timers and any open invite modal in `dispose()`.
  */
 export const meta = { defaultBundle: false, tier: 'opt-in:social' };
 
 export default function init(ctx) {
-  const { van, state, capabilities, db, mesh, share, ui, events, signal, defer } = ctx;
+  const { van, state, capabilities, db, mesh, share, ui, notify, events, signal, defer } = ctx;
   const { tags: h, state: vState, derive } = van;
 
   const enc = new TextEncoder();
@@ -22,7 +23,7 @@ export default function init(ctx) {
 
   const msgs = vState([]), hasOlder = vState(false), unread = vState(0);
   const proofs = vState([]), showRaw = vState(false), teamDistGoal = vState(100), teamMinGoal = vState(600);
-  let cursorTs = Number.MAX_SAFE_INTEGER, inviteModal = null;
+  let cursorTs = Number.MAX_SAFE_INTEGER, inviteModal = null, pendingChat = [], chatFlushTimer = null;
 
   const ensureCohort = () => {
     if (!state.cohortId) {
@@ -40,11 +41,70 @@ export default function init(ctx) {
     return hex(await crypto.subtle.sign('HMAC', key, enc.encode(body)));
   };
 
+  // --- SMART COHORT NOTIFICATIONS (60s BURST-COALESCED) ---
+  const clearPendingChat = () => {
+    clearTimeout(chatFlushTimer);
+    chatFlushTimer = null;
+    pendingChat = [];
+  };
+
+  const flushChatNotif = () => {
+    chatFlushTimer = null;
+    if (!pendingChat.length) return;
+    const batch = pendingChat.splice(0);
+    if (state.activeView === 'cohort-chat' && !document.hidden) return;
+    const last = batch[batch.length - 1];
+    notify?.send({
+      id: `cohort:chat:${last.ts}`,
+      group: 'cohort-chat',
+      cat: 'social',
+      prio: 'normal',
+      title: batch.length === 1 ? (last.author || 'Cohort') : `${batch.length} New Cohort Messages`,
+      body: batch.length === 1 ? last.text : `${last.author || 'Peer'}: ${last.text}`,
+      actions: ['OPEN'],
+      data: { view: 'cohort-chat' }
+    });
+  };
+
+  const queueChatNotif = msg => {
+    if (!msg || msg.cid !== state.cohortId) return;
+    if (msg.author === (state.athleteName || actorId())) return;
+    if (state.activeView === 'cohort-chat' && !document.hidden) return;
+    if (pendingChat.some(m => m.id === msg.id)) return;
+    pendingChat.push(msg);
+    if (!chatFlushTimer) chatFlushTimer = setTimeout(flushChatNotif, 60e3);
+  };
+
+  const checkCohortGoals = list => {
+    if (!state.cohortId || !list.length) return;
+    const totDist = list.reduce((a, p) => a + (+p.distKm || 0), 0);
+    const totMin = list.reduce((a, p) => a + (+p.mins || 0), 0);
+    if (totDist >= teamDistGoal.val) {
+      const k = `cohort:goal:dist:${state.cohortId}:${teamDistGoal.val}`;
+      notify?.send({
+        id: k, dedupKey: k, group: 'cohort-chat', cat: 'social', prio: 'normal',
+        title: 'Cohort Distance Goal Reached',
+        body: `Team hit ${totDist.toFixed(1)} / ${teamDistGoal.val} km!`,
+        actions: ['OPEN'], data: { view: 'cohort-board' }
+      });
+    }
+    if (totMin >= teamMinGoal.val) {
+      const k = `cohort:goal:min:${state.cohortId}:${teamMinGoal.val}`;
+      notify?.send({
+        id: k, dedupKey: k, group: 'cohort-chat', cat: 'social', prio: 'normal',
+        title: 'Cohort Active Minutes Goal Reached',
+        body: `Team hit ${Math.round(totMin)} / ${teamMinGoal.val} min!`,
+        actions: ['OPEN'], data: { view: 'cohort-board' }
+      });
+    }
+  };
+
   // --- 1. CURSOR-PAGINATED COHORT CHAT ---
   const markSeen = () => {
     if (!state.cohortId) return;
     localStorage[seenKey()] = String(Date.now());
     unread.val = 0;
+    clearPendingChat();
   };
 
   const refreshUnread = async () => {
@@ -95,6 +155,7 @@ export default function init(ctx) {
       `INSERT OR IGNORE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,'chat',?,'',?)`,
       [p.id, p.ts || Date.now(), JSON.stringify(p)], ['vault_items']
     );
+    queueChatNotif(p);
   };
 
   // --- 2. ZERO-SERVER QR INVITE MODAL ---
@@ -134,6 +195,7 @@ export default function init(ctx) {
       [state.cohortId]
     ).catch(() => []);
     proofs.val = rows.map(r => ({ id: r.id, ts: r.ts, sig: r.hash, ...jParse(r.meta, {}) }));
+    checkCohortGoals(proofs.val);
   };
 
   const signAndPublishProof = async draft => {
@@ -261,6 +323,10 @@ export default function init(ctx) {
     if (state.cohortId) { loadChat(false); loadProofs(); }
   });
 
+  events.on('notify:action', act => {
+    const view = act?.data?.view;
+    if (view === 'cohort-chat' || view === 'cohort-board') state.activeView = view;
+  });
   events.on('challenge:proof', signAndPublishProof);
   events.on('mesh:chat', ingestChat);
   events.on('mesh:proof', ingestProof);
@@ -274,7 +340,7 @@ export default function init(ctx) {
     if (tags.includes('*') || tags.includes('vault_items')) { loadChat(false); loadProofs(); }
   });
 
-  const dispose = () => { inviteModal?.close(); inviteModal = null; };
+  const dispose = () => { clearPendingChat(); inviteModal?.close(); inviteModal = null; };
   defer(dispose);
 
   return {
