@@ -1,16 +1,16 @@
 /**
- * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, and smart notification delivery.
+ * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, and smart notification delivery.
  *
  * - Manages HR zone calibration inside the Cardio settings drawer (`kv_cfg('cardio_prof')` -> `state.cardioProf`) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges delivered via `ctx.notify`.
- * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`).
- * - Routes scheduled interval reminders, passive HRmax/LTHR calibration nudges, and crash-recovery resume prompts through `ctx.notify` (`send`/`schedule`/`cancel`) and handles `notify:action` tap-backs (`OPEN`/`SNOOZE`) to launch intervals, open the zone drawer, or resume checkpoints.
+ * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, scheduled via `ctx.sched.plan` into `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`) with automatic schedule reconciliation (`done` marking or `ctx.sched.rippleMissed`).
+ * - Routes scheduled interval reminders and snoozes through `ctx.sched.notify` (enforcing Quiet Hours clamping with `ctx.notify` fallback), dispatches calibration/checkpoint nudges via `ctx.notify`, and handles `notify:action` tap-backs (`OPEN`/`SNOOZE`) to launch intervals, open the zone drawer, or resume checkpoints.
  * - Pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, and 8-second deferred Undo deletion flushed deterministically on `dispose()`.
  * - Renders paired SVG route and elevation plots with `share.packLink` / `share:join` community sync and an on-demand zero-library Web Mercator OSM slippy-tile map editor (CSS offline-grid fallback, pan/zoom/fit, start/end trimming, `>12 m/s` spike removal).
  * - Computes GPS-verified running PBs (`1K`–`FM`, rejecting `acc > 25m` or speed `>12 m/s` via O(N) sliding-window Haversine) alongside cycling/rowing/swim PBs with `kv_cfg('pb_excl')` runner-up promotion and opt-in `challenge:proof` emission; provides zero-dependency binary `.FIT` (`DataView` Msg 18/20) and `.GPX`/`.TCX` import (60s/5% dedup) plus `opt-in:pro-lab` batch `.GPX 1.1` / `.TCX` export archived to `ctx.assets`.
- * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and OPFS `assets`, emits `training:load`, `cardio:track`, and `challenge:proof`, dispatches/schedules `ctx.notify` alerts, and flushes pending deletions, checkpoints, timers, and wake locks in `dispose()`.
+ * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and OPFS `assets`, invokes `ctx.sched` (`plan`, `rippleMissed`, `notify`), emits `training:load`, `cardio:track`, and `challenge:proof`, dispatches `ctx.notify` alerts, and flushes pending deletions, checkpoints, timers, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, events, url, wake, defer } = ctx;
+  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, sched, events, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const SPORTS = ['run', 'cycle', 'swim', 'row', 'walk'];
@@ -25,12 +25,26 @@ export default function init(ctx) {
 
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const fmtT = s => { const a = Math.max(0, Math.round(s)), m = (a / 60) | 0; return m >= 60 ? `${(m / 60) | 0}:${String(m % 60).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}` : `${m}:${String(a % 60).padStart(2, '0')}`; };
+  const fmtM = m => `${String(((m ?? 0) / 60) | 0).padStart(2, '0')}:${String((m ?? 0) % 60).padStart(2, '0')}`;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const jParse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
   const hav = (a, b) => {
     const R = 6371e3, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;
     const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
     return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  };
+
+  const schedNotify = req => (sched?.notify ? sched.notify(req) : notify?.schedule(req));
+  const reconcileSchedule = async (day, sport) => {
+    const rows = await db.query(`SELECT id,spec FROM schedule WHERE day=? AND kind='cardio' ORDER BY start_m ASC`, [day]).catch(() => []);
+    const open = rows.find(r => jParse(r.spec, {}).status !== 'done');
+    if (open) {
+      const sp = { ...jParse(open.spec, {}), status: 'done', completedSport: sport };
+      await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify(sp), open.id], ['schedule']).catch(() => {});
+      notify?.cancel(`intv:${open.id}`);
+    } else {
+      await sched?.rippleMissed?.(day);
+    }
   };
 
   // --- 1. ZONES & PROFILE ---
@@ -99,6 +113,7 @@ export default function init(ctx) {
     }
     return out;
   };
+  const specDurMin = str => Math.max(10, Math.round(parseSpec(str).reduce((a, x) => a + x.dur, 0) / 60) || 45);
 
   const liveOn = vState(false), livePaused = vState(false), liveSec = vState(0), liveSport = vState('run');
   const liveDist = vState(0), liveEle = vState(0), liveHr = vState(0), liveSplits = vState([]), rpePrompt = vState(null);
@@ -210,6 +225,7 @@ export default function init(ctx) {
     ], ['sessions']);
     rpePrompt.val = null;
     notify?.cancel('cardio:ckpt');
+    await reconcileSchedule(p.day, p.sport);
     events.emit('training:load', { id: p.id, kind: 'cardio', sport: p.sport, srpe, trimp: p.trimp });
     ui.toast(`Saved ${p.sport} (RPE ${rpe})`);
   };
@@ -543,15 +559,16 @@ export default function init(ctx) {
     const ts = pts[0][3], dur = Math.max(1, Math.round((pts[pts.length - 1][3] - ts) / 1e3));
     const dup = await db.query(`SELECT id FROM sessions WHERE kind='cardio' AND ABS(ts-?)<=60000 AND ABS(dur_s-?)<=MAX(1,dur_s)*0.05 LIMIT 1`, [ts, dur]).catch(() => []);
     if (dup.length) return ui.toast('Duplicate workout skipped');
-    const id = `imp_${ts}`, trimp = trimpFromZones(z);
+    const id = `imp_${ts}`, day = isoDay(ts), trimp = trimpFromZones(z);
     const metrics = {
       distM: +dist.toFixed(1), eleGainM: +eg.toFixed(1), hrAvg: hrN ? Math.round(hrS / hrN) : null, hrMax: hrM || null,
       wattsAvg: wN ? Math.round(wS / wN) : null, wattsMax: wM || null, cadAvg: cN ? Math.round(cS / cN) : null, zones: [...z]
     };
     await db.exec(
       `INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'cardio',?,NULL,?,?,'{}',?,'import')`,
-      [id, isoDay(ts), ts, dur, sport, trimp, JSON.stringify(metrics), JSON.stringify(pts)], ['sessions']
+      [id, day, ts, dur, sport, trimp, JSON.stringify(metrics), JSON.stringify(pts)], ['sessions']
     );
+    await reconcileSchedule(day, sport);
     events.emit('cardio:track', { id, track: pts, distM: dist });
     events.emit('training:load', { id, kind: 'cardio', sport, trimp });
     ui.toast(`Imported ${sport} (${(dist / 1e3).toFixed(2)}km)`);
@@ -601,15 +618,16 @@ export default function init(ctx) {
       class: 'pk-card', style: 'display:grid;gap:8px',
       onsubmit: async e => {
         e.preventDefault();
-        const fd = Object.fromEntries(new FormData(qForm)), dur = Math.max(60, qMin.val * 60), ts = Date.now(), id = `qk_${ts}`;
+        const fd = Object.fromEntries(new FormData(qForm)), dur = Math.max(60, qMin.val * 60), ts = Date.now(), day = isoDay(ts), id = `qk_${ts}`;
         const rpe = qRpe.val, srpe = +(rpe * qMin.val).toFixed(1), hr = fd.hr ? +fd.hr : null;
-        const trimp = hr ? +((qMin.val) * (hrZone(hr) + 1)).toFixed(1) : +(srpe * 0.5).toFixed(1);
+        const trimp = hr ? +(qMin.val * (hrZone(hr) + 1)).toFixed(1) : +(srpe * 0.5).toFixed(1);
         const m = { distM: fd.km ? +fd.km * 1e3 : null, eleGainM: fd.ele ? +fd.ele : null, hrAvg: hr, wattsAvg: fd.w ? +fd.w : null, cadAvg: fd.cad ? +fd.cad : null, rpe };
         await db.exec(
           `INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'cardio',?,?,?,?,?,NULL,'quick')`,
-          [id, isoDay(ts), ts, dur, qSport.val, srpe, trimp, JSON.stringify(m), JSON.stringify({ muscles: fd.mus ? [fd.mus] : [], splits: fd.spl ? fd.spl.split(',') : [] })],
+          [id, day, ts, dur, qSport.val, srpe, trimp, JSON.stringify(m), JSON.stringify({ muscles: fd.mus ? [fd.mus] : [], splits: fd.spl ? fd.spl.split(',') : [] })],
           ['sessions']
         );
+        await reconcileSchedule(day, qSport.val);
         events.emit('training:load', { id, kind: 'cardio', sport: qSport.val, srpe, trimp });
         qForm.reset(); ui.toast(`Logged ${qMin.val}m ${qSport.val}`);
       }
@@ -637,6 +655,7 @@ export default function init(ctx) {
 
     const impIn = h.input({ type: 'file', accept: '.fit,.gpx,.tcx', style: 'display:none', onchange: e => importFile(e.target.files[0]) });
     const schDay = h.input({ type: 'date', value: isoDay() });
+    const schTime = h.input({ type: 'time', value: '07:30' });
 
     return h.div({ style: 'display:grid;gap:12px' },
       () => ckptAvail.val && !liveOn.val ? h.div({ class: 'pk-card', style: 'border-color:#f59e0b;display:flex;gap:8px;align-items:center' },
@@ -673,22 +692,40 @@ export default function init(ctx) {
                 )),
                 h.input({ value: ivName, oninput: e => { ivName.val = e.target.value; }, placeholder: 'Plan name' }),
                 h.input({ value: ivSpec, oninput: e => { ivSpec.val = e.target.value; }, placeholder: '6x(180@4:Work,90@2:Rest)' }),
-                h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+                h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
                   h.button({ onclick: async () => { const id = `iv_${Date.now()}`; await db.exec(`INSERT OR REPLACE INTO catalog(id,kind,name,spec) VALUES(?,'interval',?,?)`, [id, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['catalog']); ui.toast('Interval saved'); } }, 'Save Plan'),
                   schDay,
+                  schTime,
                   h.button({
                     onclick: async () => {
                       const sid = `sch_${schDay.value}_${Date.now()}`;
-                      await db.exec(`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,'cardio',?,?)`, [sid, schDay.value, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['schedule']);
-                      const at = new Date(`${schDay.value}T07:30:00`).getTime();
-                      if (at > Date.now()) {
-                        notify?.schedule({
-                          id: `intv:${sid}`, cat: 'nudge', prio: 'normal', at,
-                          title: `Interval Workout: ${ivName.val}`, body: ivSpec.val || 'Scheduled cardio session ready.',
-                          actions: ['OPEN', 'SNOOZE'], data: { intervalId: sid, name: ivName.val, steps: ivSpec.val }
-                        });
+                      const [hh = 7, mm = 30] = (schTime.value || '07:30').split(':').map(Number);
+                      const start_m = hh * 60 + mm, dur_m = specDurMin(ivSpec.val);
+                      const item = {
+                        id: sid, day: schDay.value, start_m, dur_m, prio: 2, kind: 'cardio', tpl_id: ivName.val,
+                        spec: { title: ivName.val, steps: ivSpec.val, status: 'planned', flex: { shiftD: 2, readinessMin: 45 } }
+                      };
+                      const res = sched?.plan
+                        ? await sched.plan(item)
+                        : (await db.exec(
+                          `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`,
+                          [item.id, item.day, item.start_m, item.dur_m, item.prio, item.kind, item.tpl_id, JSON.stringify(item.spec)], ['schedule']
+                        ), { status: 'placed', item });
+                      const placed = res?.item || item;
+                      if (res?.status !== 'prompted') {
+                        const m0 = placed.start_m ?? start_m;
+                        const at = new Date(`${placed.day}T00:00:00`).getTime() + m0 * 6e4;
+                        if (at > Date.now()) {
+                          await schedNotify({
+                            id: `intv:${placed.id}`, tag: 'cardio_interval', cat: 'nudge', prio: 'normal', at,
+                            title: `Interval Workout: ${ivName.val}`, body: ivSpec.val || 'Scheduled cardio session ready.',
+                            actions: ['OPEN', 'SNOOZE'], data: { intervalId: placed.id, name: ivName.val, steps: ivSpec.val }
+                          });
+                        }
+                        ui.toast(res?.status === 'shifted'
+                          ? `Shifted to ${placed.day} ${fmtM(m0)} (conflict/quiet resolved)`
+                          : `Scheduled ${placed.day} ${fmtM(m0)}`);
                       }
-                      ui.toast(`Scheduled ${schDay.value}`);
                     }
                   }, 'Schedule')
                 )
@@ -812,8 +849,8 @@ export default function init(ctx) {
     const { id, actionId, data } = a?.detail || a || {};
     if (String(id).startsWith('intv:')) {
       if (actionId === 'SNOOZE') {
-        notify?.schedule({
-          id, cat: 'nudge', prio: 'normal', at: Date.now() + 3600e3,
+        schedNotify({
+          id, tag: 'cardio_interval', cat: 'nudge', prio: 'normal', at: Date.now() + 3600e3,
           title: `Interval Workout: ${data?.name || 'Cardio'}`, body: data?.steps || 'Scheduled cardio session ready.',
           actions: ['OPEN', 'SNOOZE'], data
         });
