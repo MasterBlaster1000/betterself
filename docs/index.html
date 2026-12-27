@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 10 of 10 modules</div>
+    <div class="stats" id="stats">Showing 11 of 11 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/endurance.js  unified cardio training cartridge covering hr zones, live/interval recording, flexible quiet-hours-aware scheduling, quick logging, paginated crud, osm map editing, running/multi-sport pbs, fit/gpx/tcx i/o, adaptive jitai reminders, master profile / staged jit / adaptive refresh integration, unified cross-platform entitlements, contextual paywalls, calendar deep-launch hooks, and cryptographic rbac.
@@ -134,6 +134,104 @@ SSO tokens, or mutate daily_bio / sessions / kv_cfg.
 Closes the Smart Alarm wake loop on native:action (alarm:dismiss) reading state.profile (no separate
 sleep_prefs row; fallback kv_cfg('profile')) when promptHrvOnWake is enabled and WRITE_OWN is permitted,
 opening the Morning HRV Capture sheet immediately upon waking.</p>
+        
+        
+      </article>
+
+      <article class="card" data-search="features/nutrition.js  consolidated hydration &amp;amp; progressive nutrition cartridge (modes 1–3).
+
+owns hydration logging, meal photo/text check-ins, deterministic vision-assisted
+food matching, pantry expiry tracking, adaptive tdee &amp;amp; macro planning, batch-cook
+scheduling, consolidated shopping lists, and precision micronutrient/gi-gl scoring
+behind a single kv_cfg('nutr_cfg') mode switch (1 = essentials, 2 = adaptive
+planner &amp;amp; macros, 3 = precision nutrition).
+fits into the microkernel as a zero-import, independently mountable es2026
+cartridge exporting init(ctx). registers five ui facets via the multi-facet abi
+(home nutrition widget at prio 2, body → nutrition-tab, and quick actions
+act-water, act-meal, act-barcode) with zero direct imports from siblings.
+integrates passively through the shared 6-table sqlite spine (sessions,
+daily_bio, catalog, schedule, kv_cfg; leaves vault_items untouched):
+reads sessions duration to bump hydration targets (+500 ml/hr) and flag training
+days (&amp;gt;=20 min) for macro splits; reads daily_bio body weights (7d median) for
+mifflin-st jeor and day-21+ damped adaptive tdee (±150 kcal/wk clamp, requiring
+
+=21 intake days &amp;gt;=500 kcal and &amp;gt;=10 weight days); reads daily_bio sleep rows
+for 7d median bedtime; delegates barcode scans to mobile/companion.js via
+ctx.mesh.rpc('scan', 'barcodescan', []) with web barcodedetector/prompt
+fallback; and exposes opfs-backed meal photos and daily_bio rows automatically
+to vault.js backups and clinician summaries.
+
+
+architectural notes: deterministic zero-cloud pipeline—food matching uses a
+32×32 offscreencanvas hsv hue-bin profile weighted by pantry stock and recent
+meals; exif/gps metadata is stripped by re-encoding photos through
+createimagebitmap → offscreencanvas webp (max 1024px, q=0.82) before storage;
+mode 2 binds chips to visual portion anchors (palm 120g, fist 150g, cupped 80g,
+thumb 20g) or exact grams; mode 3 packs sex-stratified efsa (pri/ai), usda (rda/ai),
+and ul thresholds for 18 nutrients into float32arrays to compute an nrf9.3-style
+nutrient density score (0–100) and optional gi/gl tags (nutr_cfg.gion).
+side effects &amp;amp; lifecycle: idempotently seeds 14 foods and 6 recipes into catalog
+(insert or ignore) on boot; mutates daily_bio (water, meal, tdee),
+catalog (food, pantry), schedule (meal_plan, batch_cook), and kv_cfg
+(nutr_cfg); auto-deducts logged food grams from matching pantry rows; auto
+cross-tags meals logged 0–3h before typical bedtime as daily_bio
+('factor', 'meal') for downstream sleep/hrv annotation; writes exif-stripped
+webp blobs via ctx.assets.put; updates state.nutritiontoday; emits
+biometrics:daily (water/meal writes) and coalesced db:changed tags via
+ctx.db; subscribes to db:changed to refresh ui state; invokes ui.toast
+(with −250 ml undo callback on positive water taps) and native prompt() only
+for web barcode/new-item fallback. relies on the scoped ctx abortcontroller
+proxy to revoke ctx.url() previews and unsubscribe listeners, and clears the
+local photourls map in dispose() / defer().  ">
+        <div class="card-header">
+          <span class="file-path">features/nutrition.js</span>
+          
+        </div>
+        <p class="desc">Consolidated Hydration &amp;amp; Progressive Nutrition cartridge (Modes 1–3).
+
+Owns hydration logging, meal photo/text check-ins, deterministic Vision-Assisted
+food matching, pantry expiry tracking, adaptive TDEE &amp;amp; macro planning, batch-cook
+scheduling, consolidated shopping lists, and precision micronutrient/GI-GL scoring
+behind a single kv_cfg('nutr_cfg') mode switch (1 = Essentials, 2 = Adaptive
+Planner &amp;amp; Macros, 3 = Precision Nutrition).
+Fits into the microkernel as a zero-import, independently mountable ES2026
+cartridge exporting init(ctx). Registers five UI facets via the multi-facet ABI
+(Home nutrition widget at prio 2, Body → nutrition-tab, and quick actions
+act-water, act-meal, act-barcode) with zero direct imports from siblings.
+Integrates passively through the shared 6-table SQLite spine (sessions,
+daily_bio, catalog, schedule, kv_cfg; leaves vault_items untouched):
+reads sessions duration to bump hydration targets (+500 ml/hr) and flag training
+days (&amp;gt;=20 min) for macro splits; reads daily_bio body weights (7d median) for
+Mifflin-St Jeor and Day-21+ damped adaptive TDEE (±150 kcal/wk clamp, requiring
+
+=21 intake days &amp;gt;=500 kcal and &amp;gt;=10 weight days); reads daily_bio sleep rows
+for 7d median bedtime; delegates barcode scans to mobile/companion.js via
+ctx.mesh.rpc('scan', 'barcodeScan', []) with web BarcodeDetector/prompt
+fallback; and exposes OPFS-backed meal photos and daily_bio rows automatically
+to vault.js backups and clinician summaries.
+
+
+Architectural notes: deterministic zero-cloud pipeline—food matching uses a
+32×32 OffscreenCanvas HSV hue-bin profile weighted by pantry stock and recent
+meals; EXIF/GPS metadata is stripped by re-encoding photos through
+createImageBitmap → OffscreenCanvas WebP (max 1024px, q=0.82) before storage;
+Mode 2 binds chips to visual portion anchors (palm 120g, fist 150g, cupped 80g,
+thumb 20g) or exact grams; Mode 3 packs sex-stratified EFSA (PRI/AI), USDA (RDA/AI),
+and UL thresholds for 18 nutrients into Float32Arrays to compute an NRF9.3-style
+Nutrient Density Score (0–100) and optional GI/GL tags (nutr_cfg.giOn).
+Side effects &amp;amp; lifecycle: idempotently seeds 14 foods and 6 recipes into catalog
+(INSERT OR IGNORE) on boot; mutates daily_bio (water, meal, tdee),
+catalog (food, pantry), schedule (meal_plan, batch_cook), and kv_cfg
+(nutr_cfg); auto-deducts logged food grams from matching pantry rows; auto
+cross-tags meals logged 0–3h before typical bedtime as daily_bio
+('factor', 'meal') for downstream sleep/HRV annotation; writes EXIF-stripped
+WebP blobs via ctx.assets.put; updates state.nutritionToday; emits
+biometrics:daily (water/meal writes) and coalesced db:changed tags via
+ctx.db; subscribes to db:changed to refresh UI state; invokes ui.toast
+(with −250 ml undo callback on positive water taps) and native prompt() only
+for web barcode/new-item fallback. Relies on the scoped ctx AbortController
+proxy to revoke ctx.url() previews and unsubscribe listeners, and clears the
+local photoUrls map in dispose() / defer().</p>
         
         
       </article>
@@ -478,6 +576,53 @@ SSO tokens, or mutate daily_bio / sessions / kv_cfg.
 Closes the Smart Alarm wake loop on native:action (alarm:dismiss) reading state.profile (no separate
 sleep_prefs row; fallback kv_cfg('profile')) when promptHrvOnWake is enabled and WRITE_OWN is permitted,
 opening the Morning HRV Capture sheet immediately upon waking.
+
+### features/nutrition.js
+Consolidated Hydration &amp;amp; Progressive Nutrition cartridge (Modes 1–3).
+
+Owns hydration logging, meal photo/text check-ins, deterministic Vision-Assisted
+food matching, pantry expiry tracking, adaptive TDEE &amp;amp; macro planning, batch-cook
+scheduling, consolidated shopping lists, and precision micronutrient/GI-GL scoring
+behind a single kv_cfg('nutr_cfg') mode switch (1 = Essentials, 2 = Adaptive
+Planner &amp;amp; Macros, 3 = Precision Nutrition).
+Fits into the microkernel as a zero-import, independently mountable ES2026
+cartridge exporting init(ctx). Registers five UI facets via the multi-facet ABI
+(Home nutrition widget at prio 2, Body → nutrition-tab, and quick actions
+act-water, act-meal, act-barcode) with zero direct imports from siblings.
+Integrates passively through the shared 6-table SQLite spine (sessions,
+daily_bio, catalog, schedule, kv_cfg; leaves vault_items untouched):
+reads sessions duration to bump hydration targets (+500 ml/hr) and flag training
+days (&amp;gt;=20 min) for macro splits; reads daily_bio body weights (7d median) for
+Mifflin-St Jeor and Day-21+ damped adaptive TDEE (±150 kcal/wk clamp, requiring
+
+=21 intake days &amp;gt;=500 kcal and &amp;gt;=10 weight days); reads daily_bio sleep rows
+for 7d median bedtime; delegates barcode scans to mobile/companion.js via
+ctx.mesh.rpc('scan', 'barcodeScan', []) with web BarcodeDetector/prompt
+fallback; and exposes OPFS-backed meal photos and daily_bio rows automatically
+to vault.js backups and clinician summaries.
+
+
+Architectural notes: deterministic zero-cloud pipeline—food matching uses a
+32×32 OffscreenCanvas HSV hue-bin profile weighted by pantry stock and recent
+meals; EXIF/GPS metadata is stripped by re-encoding photos through
+createImageBitmap → OffscreenCanvas WebP (max 1024px, q=0.82) before storage;
+Mode 2 binds chips to visual portion anchors (palm 120g, fist 150g, cupped 80g,
+thumb 20g) or exact grams; Mode 3 packs sex-stratified EFSA (PRI/AI), USDA (RDA/AI),
+and UL thresholds for 18 nutrients into Float32Arrays to compute an NRF9.3-style
+Nutrient Density Score (0–100) and optional GI/GL tags (nutr_cfg.giOn).
+Side effects &amp;amp; lifecycle: idempotently seeds 14 foods and 6 recipes into catalog
+(INSERT OR IGNORE) on boot; mutates daily_bio (water, meal, tdee),
+catalog (food, pantry), schedule (meal_plan, batch_cook), and kv_cfg
+(nutr_cfg); auto-deducts logged food grams from matching pantry rows; auto
+cross-tags meals logged 0–3h before typical bedtime as daily_bio
+('factor', 'meal') for downstream sleep/HRV annotation; writes EXIF-stripped
+WebP blobs via ctx.assets.put; updates state.nutritionToday; emits
+biometrics:daily (water/meal writes) and coalesced db:changed tags via
+ctx.db; subscribes to db:changed to refresh UI state; invokes ui.toast
+(with −250 ml undo callback on positive water taps) and native prompt() only
+for web barcode/new-item fallback. Relies on the scoped ctx AbortController
+proxy to revoke ctx.url() previews and unsubscribe listeners, and clears the
+local photoUrls map in dispose() / defer().
 
 ### features/physiology.js
 Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp;amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
