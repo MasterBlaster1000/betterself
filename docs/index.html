@@ -42,26 +42,28 @@
     <div class="stats" id="stats">Showing 10 of 10 modules</div>
     <main class="grid" id="grid">
       
-      <article class="card" data-search="features/endurance.js  unified cardio training cartridge covering hr zones, live/interval recording, quick logging, paginated crud, osm map editing, running/multi-sport pbs, and fit/gpx/tcx i/o.
+      <article class="card" data-search="features/endurance.js  unified cardio training cartridge covering hr zones, live/interval recording, quick logging, paginated crud, osm map editing, running/multi-sport pbs, fit/gpx/tcx i/o, and smart notification delivery.
 
-manages hr zone calibration inside the cardio settings drawer (kv_cfg('cardio_prof') -&amp;gt; state.cardioprof) with tanaka bootstrap, 14d median rhr auto-hydration for karvonen hrr alongside lthr, talk-test cues, collapsed manual overrides, and passive hrmax/lthr auto-calibration nudges.
+manages hr zone calibration inside the cardio settings drawer (kv_cfg('cardio_prof') -&amp;gt; state.cardioprof) with tanaka bootstrap, 14d median rhr auto-hydration for karvonen hrr alongside lthr, talk-test cues, collapsed manual overrides, and passive hrmax/lthr auto-calibration nudges delivered via ctx.notify.
 drives live cardio recording and compact-notation interval plans (catalog kind='interval', schedule kind='cardio') via ctx.clock, 5-zone uint32array accumulation, edwards trimp, manual laps, audio ducking/cues, haptics, lock-screen liveactivity, singleton ckpt_active crash recovery, and 1-tap cr-10 rpe saving (sessions kind='cardio').
+routes scheduled interval reminders, passive hrmax/lthr calibration nudges, and crash-recovery resume prompts through ctx.notify (send/schedule/cancel) and handles notify:action tap-backs (open/snooze) to launch intervals, open the zone drawer, or resume checkpoints.
 pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a sql-paginated (limit 25 offset ?) filterable activity log, home recent-activity widget, in-place sheet editing, and 8-second deferred undo deletion flushed deterministically on dispose().
 renders paired svg route and elevation plots with share.packlink / share:join community sync and an on-demand zero-library web mercator osm slippy-tile map editor (css offline-grid fallback, pan/zoom/fit, start/end trimming, &amp;gt;12 m/s spike removal).
 computes gps-verified running pbs (1k–fm, rejecting acc &amp;gt; 25m or speed &amp;gt;12 m/s via o(n) sliding-window haversine) alongside cycling/rowing/swim pbs with kv_cfg('pb_excl') runner-up promotion and opt-in challenge:proof emission; provides zero-dependency binary .fit (dataview msg 18/20) and .gpx/.tcx import (60s/5% dedup) plus opt-in:pro-lab batch .gpx 1.1 / .tcx export archived to ctx.assets.
-side effects: writes to sessions, catalog, schedule, kv_cfg, and opfs assets, emits training:load, cardio:track, and challenge:proof, and flushes pending deletions, checkpoints, timers, and wake locks in dispose().  ">
+side effects: writes to sessions, catalog, schedule, kv_cfg, and opfs assets, emits training:load, cardio:track, and challenge:proof, dispatches/schedules ctx.notify alerts, and flushes pending deletions, checkpoints, timers, and wake locks in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/endurance.js</span>
           
         </div>
-        <p class="desc">Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, and FIT/GPX/TCX I/O.
+        <p class="desc">Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, and smart notification delivery.
 
-Manages HR zone calibration inside the Cardio settings drawer (kv_cfg('cardio_prof') -&amp;gt; state.cardioProf) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges.
+Manages HR zone calibration inside the Cardio settings drawer (kv_cfg('cardio_prof') -&amp;gt; state.cardioProf) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges delivered via ctx.notify.
 Drives live cardio recording and compact-notation interval plans (catalog kind='interval', schedule kind='cardio') via ctx.clock, 5-zone Uint32Array accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen liveActivity, singleton ckpt_active crash recovery, and 1-tap CR-10 RPE saving (sessions kind='cardio').
+Routes scheduled interval reminders, passive HRmax/LTHR calibration nudges, and crash-recovery resume prompts through ctx.notify (send/schedule/cancel) and handles notify:action tap-backs (OPEN/SNOOZE) to launch intervals, open the zone drawer, or resume checkpoints.
 Pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a SQL-paginated (LIMIT 25 OFFSET ?) filterable activity log, Home recent-activity widget, in-place sheet editing, and 8-second deferred Undo deletion flushed deterministically on dispose().
 Renders paired SVG route and elevation plots with share.packLink / share:join community sync and an on-demand zero-library Web Mercator OSM slippy-tile map editor (CSS offline-grid fallback, pan/zoom/fit, start/end trimming, &amp;gt;12 m/s spike removal).
 Computes GPS-verified running PBs (1K–FM, rejecting acc &amp;gt; 25m or speed &amp;gt;12 m/s via O(N) sliding-window Haversine) alongside cycling/rowing/swim PBs with kv_cfg('pb_excl') runner-up promotion and opt-in challenge:proof emission; provides zero-dependency binary .FIT (DataView Msg 18/20) and .GPX/.TCX import (60s/5% dedup) plus opt-in:pro-lab batch .GPX 1.1 / .TCX export archived to ctx.assets.
-Side effects: Writes to sessions, catalog, schedule, kv_cfg, and OPFS assets, emits training:load, cardio:track, and challenge:proof, and flushes pending deletions, checkpoints, timers, and wake locks in dispose().</p>
+Side effects: Writes to sessions, catalog, schedule, kv_cfg, and OPFS assets, emits training:load, cardio:track, and challenge:proof, dispatches/schedules ctx.notify alerts, and flushes pending deletions, checkpoints, timers, and wake locks in dispose().</p>
         
         
       </article>
@@ -298,14 +300,15 @@ offline SQL batches with exponential backoff and 5-failure dead-letter quarantin
     </main>
   </div>
   <textarea id="mdSource" hidden>### features/endurance.js
-Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, and FIT/GPX/TCX I/O.
+Unified cardio training cartridge covering HR zones, live/interval recording, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, and smart notification delivery.
 
-Manages HR zone calibration inside the Cardio settings drawer (kv_cfg('cardio_prof') -&amp;gt; state.cardioProf) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges.
+Manages HR zone calibration inside the Cardio settings drawer (kv_cfg('cardio_prof') -&amp;gt; state.cardioProf) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges delivered via ctx.notify.
 Drives live cardio recording and compact-notation interval plans (catalog kind='interval', schedule kind='cardio') via ctx.clock, 5-zone Uint32Array accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen liveActivity, singleton ckpt_active crash recovery, and 1-tap CR-10 RPE saving (sessions kind='cardio').
+Routes scheduled interval reminders, passive HRmax/LTHR calibration nudges, and crash-recovery resume prompts through ctx.notify (send/schedule/cancel) and handles notify:action tap-backs (OPEN/SNOOZE) to launch intervals, open the zone drawer, or resume checkpoints.
 Pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a SQL-paginated (LIMIT 25 OFFSET ?) filterable activity log, Home recent-activity widget, in-place sheet editing, and 8-second deferred Undo deletion flushed deterministically on dispose().
 Renders paired SVG route and elevation plots with share.packLink / share:join community sync and an on-demand zero-library Web Mercator OSM slippy-tile map editor (CSS offline-grid fallback, pan/zoom/fit, start/end trimming, &amp;gt;12 m/s spike removal).
 Computes GPS-verified running PBs (1K–FM, rejecting acc &amp;gt; 25m or speed &amp;gt;12 m/s via O(N) sliding-window Haversine) alongside cycling/rowing/swim PBs with kv_cfg('pb_excl') runner-up promotion and opt-in challenge:proof emission; provides zero-dependency binary .FIT (DataView Msg 18/20) and .GPX/.TCX import (60s/5% dedup) plus opt-in:pro-lab batch .GPX 1.1 / .TCX export archived to ctx.assets.
-Side effects: Writes to sessions, catalog, schedule, kv_cfg, and OPFS assets, emits training:load, cardio:track, and challenge:proof, and flushes pending deletions, checkpoints, timers, and wake locks in dispose().
+Side effects: Writes to sessions, catalog, schedule, kv_cfg, and OPFS assets, emits training:load, cardio:track, and challenge:proof, dispatches/schedules ctx.notify alerts, and flushes pending deletions, checkpoints, timers, and wake locks in dispose().
 
 ### features/ingress.js
 Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, and single-pass wearable backfill.
