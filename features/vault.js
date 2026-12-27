@@ -1,15 +1,15 @@
 /**
-* @fileoverview Vault, Identity, Master Profile & Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+* @fileoverview Vault, Identity, Master Profile & Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder (including BF% provenance, intake/fluid logs & energy_cfg), Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter (with Nutrition & Energy Balance block).
 * - Manages the version-1 Master Profile (`kv_cfg('profile')`, `state.profile`, `ctx.profile`), launches a 2-step (<20s) Day-0 onboarding modal when `!state.profile.persona` (Persona, Units, optional 60d wearable backfill, skippable birth year + equipment preset with `'day0'` provenance and Tanaka `'default'` HRmax bootstrap), exposes a collapsible `"Master Profile"` editor with provenance badges (`wearable`/`passive`/`manual`/`jit`/`day0`/`default`), and monitors 30d+ session history on `db:changed` (`sessions`) to trigger `ctx.profile.propose('persona', ...)` when >35% of recent sessions fall outside the current persona focus.
 * - Verifies offline cryptographic `pck1.<claims>.<sig>` capability grants (`Ed25519` / `ECDSA P-256` against `#app` `entitlementPubKey`) and StoreKit 2 / Google Play Billing companion transactions in `vault_items(kind='grant')`, computes P2P CRDT grant unions with offline grace windows (`exp + grace`), ingests `#grant=` / `#role=` URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
 * - Enforces bitmask Role-Based Access Control (`owner`, `coach`, `clinician_ro`, `member`, `guest`) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed `clinician_ro` (free) and `coach` (`role:mint` gated) delegation links stored in `vault_items(kind='role')`.
 * - Hosts the non-hostile Contextual Paywall Sheet (`paywall:open`) with Workout-Active Immunity (`cardioActive` / `kineActive` / `strWid`), 24-hour soft-teaser snoozing (`kv_cfg('paywall_snooze')`), offline `pck1` license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (`billing.catalog`/`purchase`/`restore` with `allowExternalLink` compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (`kv_cfg('price_quote')`), and (3) offline deterministic 12-currency `Intl` timezone/locale PPP estimation.
 * - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
-* - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, 12-muscle soreness data, and a canonical `kv_cfg('profile')` row.
+* - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition (tagged `bfSrc:'CONSUMER_BIA'`), daily food/fluid intake logs, 12-muscle soreness data, canonical `kv_cfg('profile')`, and `kv_cfg('energy_cfg')`.
 * - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
 * - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
 * - Secures progress photos (`vault_items` `kind='photo'`) behind owner RBAC (`VAULT_SEC`), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle (`privacy.photoBackup`).
-* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`, `rbac_keypair`, and `active_role_sess`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries (including upcoming `race` and `taper` milestones from `schedule`) as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`, `rbac_keypair`, and `active_role_sess`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries (including Nutrition & Energy Balance reading `kv_cfg('energy_cfg')` + trailing `daily_bio(kind='intake')` and upcoming `race`/`taper` milestones from `schedule`) as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
 * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
  */
 export default function init(ctx) {
@@ -18,6 +18,7 @@ export default function init(ctx) {
   const enc = new TextEncoder(), dec = new TextDecoder();
 
   const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social'];
+  const VALID_BF = new Set(['DXA', 'BODPOD', 'MULTI_FREQ_BIA']);
   const PERM = { READ_BIO: 1, READ_SESS: 2, WRITE_PLAN: 4, MESH_POST: 8, WRITE_OWN: 16, VAULT_SEC: 32 };
   const ROLE_MASK = { owner: 255, coach: 7, clinician_ro: 3, member: 9, guest: 1 };
   const DEF_SKUS = {
@@ -825,11 +826,23 @@ export default function init(ctx) {
         `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
         [day, 'steps', 'main', Math.round((isRunner ? 8900 : 7300) + rnd() * 5100), '{"src":"seed"}', 1]
       ]);
-      if (d % 3 === 0 || d === 0) {
+      const baseIn = (isRunner ? 2840 : 2620) - 120;
+      const kcalIn = Math.round(baseIn + (rnd() - 0.5) * 240 + (rest ? -120 : 80));
+      const pG = 152, fG = 78, cG = Math.max(0, Math.round((kcalIn - 4 * pG - 9 * fG) / 4));
+      const fibG = Math.round(Math.min(45, Math.max(22, (kcalIn / 1000) * 14)));
+      stmts.push([
+        `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+        [day, 'intake', 'food', kcalIn, JSON.stringify({ p: pG, f: fG, c: cG, fiber: fibG, is_complete_day: d !== -11 && d !== -23, items: [], src: 'seed' }), 1]
+      ]);
+      stmts.push([
+        `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+        [day, 'intake', 'fluid', Math.round(2500 + (rest ? 0 : durMin * 8.3) + (rnd() - 0.5) * 250), JSON.stringify({ tempC: 21, rhPct: 50, src: 'seed' }), 1]
+      ]);
+      if (d % 2 === 0 || d === 0) {
         const kg = +(76.9 - ((d + 44) / 44) * 0.7 + (rnd() - 0.5) * 0.35).toFixed(1), bf = +(14.6 - ((d + 44) / 44) * 0.4).toFixed(1);
         stmts.push([
           `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
-          [day, 'body', 'weight', kg, JSON.stringify({ bf, lbm: +(kg * (1 - bf / 100)).toFixed(1), girths: { waist: 81 }, src: 'seed' }), 1]
+          [day, 'body', 'weight', kg, JSON.stringify({ bf, bfSrc: 'CONSUMER_BIA', lbm: +(kg * (1 - bf / 100)).toFixed(1), girths: { waist: 81 }, src: 'seed' }), 1]
         ]);
       }
       lnPrev = ln; prevLoad = load;
@@ -869,7 +882,16 @@ export default function init(ctx) {
         'train.equip': { ts: now, src: 'day0', snoozeUntil: 0 }
       }
     };
+    const seedEnergy = {
+      sex: 'm', age: 32, hCm: 178, actFactor: isRunner ? 1.725 : 1.55,
+      goal: isLifter ? 'lean_gain' : 'recomp', goalPct: isLifter ? 0.08 : -0.03,
+      modality: isRunner ? 'endurance' : 'strength',
+      dietPref: 'balanced', carbCycle: true, targetW: 76,
+      tdee: isRunner ? 2840 : 2620, tdeeMode: 'adaptive', phaseStart: dayStr(-44),
+      lastEval: dayStr(-7), pendingCheckIn: null
+    };
     stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['profile', JSON.stringify(seedProf)]]);
+    stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['energy_cfg', JSON.stringify(seedEnergy)]]);
 
     await targetDb.batch(stmts, ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg', 'profile']);
   };
@@ -1464,12 +1486,16 @@ export default function init(ctx) {
   const buildClinicianHtml = async days => {
     if (!can(PERM.READ_BIO | PERM.READ_SESS)) throw new Error('Insufficient permissions for summary');
     const now = Date.now(), cutTs = now - days * 864e5, cutDay = new Date(cutTs).toISOString().slice(0, 10), today = new Date(now).toISOString().slice(0, 10);
-    const [bio, sess, schedRows] = await Promise.all([
+    const [bio, sess, schedRows, eCfgRows] = await Promise.all([
       db.query(`SELECT day,kind,key,val,meta FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cutDay]).catch(() => []),
       db.query(`SELECT day,sport,kind,dur_s,srpe,trimp,metrics FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => []),
-      db.query(`SELECT day,kind,spec FROM schedule WHERE kind IN ('race','taper') AND day>=? ORDER BY day ASC`, [today]).catch(() => [])
+      db.query(`SELECT day,kind,spec FROM schedule WHERE kind IN ('race','taper') AND day>=? ORDER BY day ASC`, [today]).catch(() => []),
+      db.query(`SELECT v FROM kv_cfg WHERE k='energy_cfg'`).catch(() => [])
     ]);
     const avg = arr => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) : '—';
+    const medNum = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
+    const dayMs = d => Date.parse(`${d}T00:00:00Z`);
+    const validDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
     const hrvVals = bio.filter(b => b.kind === 'hrv' && b.val != null).map(b => Math.exp(b.val));
     const rhrVals = bio.filter(b => b.kind === 'rhr' && b.val != null).map(b => b.val);
     const slpVals = bio.filter(b => b.kind === 'sleep' && b.val != null).map(b => b.val / 60);
@@ -1482,6 +1508,94 @@ export default function init(ctx) {
     }
     const wkLoad = [...dayLoad.entries()].filter(([d]) => d >= new Date(now - 7 * 864e5).toISOString().slice(0, 10)).reduce((a, [, v]) => a + v, 0);
     const rowsHtml = sess.slice(0, 60).map(s => `<tr><td>${esc(s.day)}</td><td>${esc(s.sport || s.kind)}</td><td>${Math.round((s.dur_s || 0) / 60)}m</td><td>${(s.srpe || s.trimp || 0).toFixed(0)}</td></tr>`).join('');
+
+    let eCfg = null;
+    try { eCfg = eCfgRows[0]?.v ? JSON.parse(eCfgRows[0].v) : null; } catch {}
+    const etRaw = state.energyTarget;
+    const et = etRaw && typeof etRaw === 'object' ? (etRaw.val ?? etRaw) : null;
+    const cut14 = new Date(now - 13 * 864e5).toISOString().slice(0, 10);
+    const cut7 = new Date(now - 6 * 864e5).toISOString().slice(0, 10);
+    const cut14Ex = new Date(now - 14 * 864e5).toISOString().slice(0, 10);
+    const cut20 = new Date(now - 20 * 864e5).toISOString().slice(0, 10);
+    const bodyRows = bio.filter(b => b.kind === 'body' && b.key === 'weight' && b.val != null);
+    const lastBody = bodyRows[bodyRows.length - 1];
+    const food14 = bio.filter(b => b.kind === 'intake' && b.key === 'food' && b.val != null && b.day >= cut14).map(r => {
+      let m = {}; try { m = JSON.parse(r.meta || '{}'); } catch {}
+      return { day: r.day, kcal: Number(r.val) || 0, isComplete: m.is_complete_day === true };
+    });
+    const complete14 = food14.filter(r => r.isComplete);
+    const fluid14 = bio.filter(b => b.kind === 'intake' && b.key === 'fluid' && b.val != null && b.day >= cut14).map(r => Number(r.val) || 0);
+
+    let nutrHtml = '';
+    if (eCfg || et || food14.length || fluid14.length) {
+      let lbm = {};
+      try { lbm = lastBody?.meta ? JSON.parse(lastBody.meta) : {}; } catch {}
+      const bfOk = Number(lbm.bf) > 0 && VALID_BF.has(lbm.bfSrc);
+      const modelRaw = et?.bmrModel || (bfOk ? 'KM' : 'MSJ');
+      const modelLbl = modelRaw === 'KM'
+        ? `Katch-McArdle (${esc(lbm.bfSrc || 'validated')})`
+        : `Mifflin-St Jeor${lbm.bfSrc ? ` (${esc(lbm.bfSrc)} gated)` : ''}`;
+      const phaseMs = validDay(eCfg?.phaseStart) ? dayMs(eCfg.phaseStart) : null;
+      const bufCutDay = phaseMs != null ? new Date(phaseMs + 7 * 864e5).toISOString().slice(0, 10) : '';
+      const daysInPhase = phaseMs != null ? Math.max(1, Math.floor((dayMs(today) - phaseMs) / 864e5) + 1) : null;
+      const completePostBuf = bufCutDay ? complete14.filter(r => r.day >= bufCutDay) : complete14;
+      const wPost = bodyRows.filter(r => !bufCutDay || r.day >= bufCutDay);
+      const wFirst = wPost.filter(r => r.day >= (bufCutDay && bufCutDay > cut14 ? bufCutDay : cut14) && r.day < cut7).map(r => Number(r.val));
+      const wSecond = wPost.filter(r => r.day >= cut7 && r.day <= today).map(r => Number(r.val));
+      const wPrior14 = wPost.filter(r => r.day >= (bufCutDay && bufCutDay > cut20 ? bufCutDay : cut20) && r.day <= cut14Ex).map(r => Number(r.val));
+      const useFull14 = wPrior14.length >= 3;
+      const wStart = medNum(useFull14 ? wPrior14 : wFirst), wEnd = medNum(wSecond);
+      let obsTdeeTxt = 'Insufficient post-buffer data';
+      if (daysInPhase != null && daysInPhase < 21) {
+        obsTdeeTxt = `Stabilizing (Day ${daysInPhase}/21; Days 1–7 excluded)`;
+      } else if (completePostBuf.length >= 11 && wFirst.length >= 3 && wSecond.length >= 3 && wStart != null && wEnd != null) {
+        const eAvg = completePostBuf.reduce((s, r) => s + r.kcal, 0) / completePostBuf.length;
+        const span = useFull14 ? 14 : 7, dw = wEnd - wStart;
+        const tdeeObs = Math.round(eAvg - (dw * 7700) / span);
+        obsTdeeTxt = `~${tdeeObs} kcal/d (${span}d Δ${dw >= 0 ? '+' : ''}${dw.toFixed(2)} kg, avg in ${Math.round(eAvg)} kcal)`;
+      }
+      const modeLbl = eCfg?.tdeeMode === 'adaptive' ? 'Adaptive' : 'Bootstrap';
+      const goalLbl = eCfg?.goal ? `${esc(eCfg.goal.replace('_', ' '))}${daysInPhase != null ? ` · Day ${daysInPhase}` : ''}` : '—';
+      const pendTxt = eCfg?.pendingCheckIn?.delta != null ? ` · Pending: ${eCfg.pendingCheckIn.delta >= 0 ? '+' : ''}${eCfg.pendingCheckIn.delta} kcal` : '';
+      let kcalT = et?.kcal, pT = et?.p, fT = et?.f, cT = et?.c, fibT = et?.fiber, flT = et?.fluidMl, tdeeVal = et?.tdee ?? eCfg?.tdee;
+      if ((kcalT == null || pT == null) && eCfg && lastBody?.val > 0 && eCfg.hCm > 0 && eCfg.age > 0) {
+        const w = Number(lastBody.val);
+        const bmr = bfOk ? 370 + 21.6 * (w * (1 - Number(lbm.bf) / 100)) : 10 * w + 6.25 * eCfg.hCm - 5 * eCfg.age + (eCfg.sex === 'm' ? 5 : -161);
+        tdeeVal = eCfg.tdeeMode === 'adaptive' && eCfg.tdee ? eCfg.tdee : Math.round(bmr * Math.min(1.725, Math.max(1.2, eCfg.actFactor || 1.55)));
+        const floor = Math.max(eCfg.sex === 'f' ? 1200 : 1500, bmr);
+        kcalT = Math.round(
+          eCfg.goal === 'fat_loss' ? Math.max(floor, tdeeVal - Math.min(11 * w, Math.max(2.75 * w, tdeeVal * Math.min(0.25, Math.max(0.10, Math.abs(eCfg.goalPct || 0.15))))))
+          : eCfg.goal === 'lean_gain' ? tdeeVal + Math.min(5.5 * w, Math.max(2.75 * w, tdeeVal * Math.min(0.15, Math.max(0.05, eCfg.goalPct || 0.10))))
+          : eCfg.goal === 'recomp' ? Math.max(floor, tdeeVal * (1 - Math.min(0.05, Math.abs(eCfg.goalPct || 0.03))))
+          : tdeeVal
+        );
+        const bmi = w / ((eCfg.hCm / 100) ** 2), wRef = bmi >= 30 ? (eCfg.targetW || 25 * ((eCfg.hCm / 100) ** 2)) : w;
+        const pGkg = (eCfg.goal === 'fat_loss' || eCfg.goal === 'recomp') && eCfg.modality !== 'sedentary' ? 2.0 : eCfg.modality === 'strength' || eCfg.goal === 'lean_gain' ? 1.8 : eCfg.modality === 'endurance' ? 1.6 : 1.1;
+        pT = Math.round(pGkg * wRef);
+        const fPct = eCfg.dietPref === 'keto' ? 0.68 : eCfg.dietPref === 'low_carb' ? 0.45 : 0.30;
+        fT = Math.round(Math.max(0.65 * wRef, (kcalT * 0.20) / 9, (kcalT * fPct) / 9));
+        cT = Math.round(Math.max(0, (kcalT - (4 * pT + 9 * fT)) / 4));
+        fibT = Math.round(Math.min(45, Math.max(22, (kcalT / 1000) * 14)));
+        flT = Math.round(Math.min(32 * wRef, 3500));
+      }
+      const macroTxt = kcalT != null ? `${kcalT} kcal · P ${pT}g / F ${fT}g / C ${cT}g · Fiber ${fibT}g` : 'Not configured';
+      const fluidTxt = flT != null
+        ? `${flT} ml/d Direct Fluid / Beverage Target (${et?.fluidMl != null ? 'incl. schedule/weather; ' : 'base; '}excludes ~20% water from food)`
+        : '—';
+      const avgIn = complete14.length ? `${Math.round(complete14.reduce((s, r) => s + r.kcal, 0) / complete14.length)} kcal/d` : '—';
+      const avgFluid = fluid14.length ? `${Math.round(fluid14.reduce((a, b) => a + b, 0) / fluid14.length)} ml/d` : '—';
+      nutrHtml = `<h2>Nutrition &amp; Energy Balance</h2><div class="grid">
+<div class="box"><b>TDEE (${modeLbl})</b><br>${tdeeVal ?? '—'} kcal/d · ${goalLbl}${esc(pendTxt)}</div>
+<div class="box"><b>BMR Model</b><br>${modelLbl}</div>
+<div class="box"><b>14d Food Completeness</b><br>${complete14.length}/14 complete · avg ${avgIn}</div>
+<div class="box"><b>14d Adaptive Trend</b><br>${esc(obsTdeeTxt)}</div>
+</div><table><tbody>
+<tr><th>Macro &amp; Fiber Targets</th><td>${esc(macroTxt)}</td></tr>
+<tr><th>Hydration Target</th><td>${esc(fluidTxt)} · 14d logged avg: ${esc(avgFluid)}</td></tr>
+<tr><th>Anti-Double-Count Policy</th><td>Wearable active kcal excluded from TDEE multiplier</td></tr>
+</tbody></table>`;
+    }
+
     const msList = [];
     for (const r of schedRows) {
       let sp = {};
@@ -1508,7 +1622,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
 <div class="box"><b>Sleep / SCS</b><br>${avg(slpVals)} h · SCS ${state.sleepScs?.scs ?? '—'}</div>
 <div class="box"><b>7d Load</b><br>${wkLoad.toFixed(0)} AU</div>
 <div class="box"><b>EWMA 7d / 28d</b><br>${ew7.toFixed(1)} / ${ew28.toFixed(1)}</div>
-</div><table><thead><tr><th>Date</th><th>Modality</th><th>Duration</th><th>Load</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="4">No sessions in range</td></tr>'}</tbody></table>${msHtml}</body></html>`;
+</div><table><thead><tr><th>Date</th><th>Modality</th><th>Duration</th><th>Load</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="4">No sessions in range</td></tr>'}</tbody></table>${nutrHtml}${msHtml}</body></html>`;
   };
 
   const exportClinician = async (asPdf = false) => {
