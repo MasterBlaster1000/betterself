@@ -1,15 +1,15 @@
 /**
- * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, Adaptive JITAI reminders, Unified Cross-Platform Entitlements, Contextual Paywalls, and Cryptographic RBAC.
+ * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, Adaptive JITAI reminders, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Cross-Platform Entitlements, Contextual Paywalls, and Cryptographic RBAC.
  *
  * - Enforces kernel RBAC bitmasks (`ctx.can`: `READ_SESS=2`, `WRITE_PLAN=4`, `MESH_POST=8`, `WRITE_OWN=16`) across all UI facets, SQLite mutations, and background alarms: owners (`WRITE_OWN`) control live recording, imports, profile calibration, and session CRUD; delegated coaches (`WRITE_PLAN`) can author and schedule interval workouts into `catalog`/`schedule` without mutating personal history or triggering local device alarms; read-only clinicians (`READ_SESS`) inspect telemetry, routes, PBs, and free session summaries with zero write surface.
  * - Integrates with the Unified Entitlement Engine (`ctx.entitle.gate` / `ctx.capabilities`) and Contextual Paywall Placement: keeps live recording, BLE/GPS, PBs, OSM map editing, FIT/GPX/TCX import, and single-session basic summary export on the `free` tier, while gating single/active/date-range `.GPX 1.1` (`gpxtpx` HR/cadence/power) and `.TCX` (lap splits) export behind `opt-in:pro-lab` (`src: 'batch_export'`) with active-workout paywall immunity (`state.cardioActive` / `state.cardioLive`).
- * - Manages HR zone calibration inside the Cardio settings drawer (`kv_cfg('cardio_prof')` -> `state.cardioProf`) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges routed through `ctx.jitai.propose` (with `ctx.notify` fallback).
+ * - Reads HR zone and privacy settings directly from Master Profile (`state.profile` / `kv_cfg('profile')`, never duplicating `cardio_prof`), hydrates 14d median RHR from `daily_bio` when `hr.rhr` is null, gates zone setup via `ctx.profile.ensure(['bio.birthYear','hr.max'])` (plus `['hr.rhr']` for Karvonen HRR when no RHR history exists) with Talk-Test RPE fallback, and proposes HRmax (sustained 10s rolling HR >= `hr.max + 3`) and LTHR (20m steady effort × 0.95 shift >= 3 bpm) adaptive refreshes via `ctx.profile.propose` (with `ctx.jitai` / `ctx.notify` fallback).
  * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, scheduled via `ctx.sched.plan` into `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`) with automatic schedule reconciliation (`done` marking or `ctx.sched.rippleMissed`).
  * - Routes scheduled daily cardio workout reminders through `ctx.jitai.propose({ id: 'workout', ... })` with readiness-modulated copy (swapping high-intensity prompts to mobility/Z1 recovery when `state.dailyReadiness?.tier === 'low'`), auto-fulfills pending workout reminders via `ctx.jitai.record('workout', 'acted')` on completion, and relays `notify:action` / `native:action` outcomes back into JITAI telemetry.
- * - Pairs a 2-tap quick workout logger with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, 8-second deferred Undo deletion flushed deterministically on `dispose()`, paired SVG route/elevation plots, zero-library Web Mercator OSM slippy-tile map editing, sliding-window Haversine running & multi-sport PBs (`challenge:proof` gated on `MESH_POST`), and zero-dependency `.FIT`/`.GPX`/`.TCX` I/O.
+ * - Pairs a 2-tap quick workout logger with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, 8-second deferred Undo deletion flushed deterministically on `dispose()`, paired SVG route/elevation plots, zero-library Web Mercator OSM slippy-tile map editing, sliding-window Haversine running & multi-sport PBs (`challenge:proof` gated on `MESH_POST` and `state.profile.privacy.cohortShare`), and zero-dependency `.FIT`/`.GPX`/`.TCX` I/O.
  */
 export default function init(ctx) {
-  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, sched, jitai, entitle, capabilities, events, url, wake, defer } = ctx;
+  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, sched, jitai, entitle, capabilities, profile, events, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const PERM = { READ_BIO: 1, READ_SESS: 2, WRITE_PLAN: 4, MESH_POST: 8, WRITE_OWN: 16, VAULT_SEC: 32 };
@@ -34,11 +34,13 @@ export default function init(ctx) {
     return fn();
   };
 
+  const curYear = () => new Date().getFullYear();
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const fmtT = s => { const a = Math.max(0, Math.round(s)), m = (a / 60) | 0; return m >= 60 ? `${(m / 60) | 0}:${String(m % 60).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}` : `${m}:${String(a % 60).padStart(2, '0')}`; };
   const fmtM = m => `${String(((m ?? 0) / 60) | 0).padStart(2, '0')}:${String((m ?? 0) % 60).padStart(2, '0')}`;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const jParse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
+  const cohortShareOn = () => Boolean(state.profile?.privacy?.cohortShare ?? state.cohortShare);
   const hav = (a, b) => {
     const R = 6371e3, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;
     const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
@@ -47,7 +49,7 @@ export default function init(ctx) {
 
   const schedNotify = req => (sched?.notify ? sched.notify(req) : notify?.schedule(req));
   const lowReadiness = () => state.dailyReadiness?.tier === 'low';
-  let lastProposedSch = '', lastCalKey = '';
+  let lastProposedSch = '', lastCalKey = '', lastHydratedRhr = null;
 
   const queryDaySchedule = async day => db.query(
     `SELECT id,day,start_m,tpl_id,spec FROM schedule WHERE day=? AND kind='cardio' ORDER BY start_m ASC`, [day]
@@ -103,10 +105,26 @@ export default function init(ctx) {
     if (day === isoDay() && can(PERM.WRITE_OWN)) jitai?.record?.('workout', 'acted', { sport, auto: true });
   };
 
-  // --- 1. ZONES & PROFILE ---
-  const prof = vState({ age: 30, model: 'tanaka', hrMax: 187, rhr: 58, lthr: 168, manual: null });
+  // --- 1. ZONES, MASTER PROFILE, JIT & ADAPTIVE REFRESH ---
+  const readHrProf = (mp = state.profile) => {
+    const bio = mp?.bio || {}, hr = mp?.hr || {};
+    const age = bio.birthYear ? Math.max(10, Math.min(105, curYear() - bio.birthYear)) : null;
+    const hrMax = hr.max ?? (age ? Math.round(208 - 0.7 * age) : 187);
+    const rhr = hr.rhr ?? 58;
+    const lthr = hr.lthr ?? Math.round(hrMax * 0.89);
+    const model = hr.model || 'tanaka';
+    const manual = Array.isArray(hr.zones) && hr.zones.length === 5 ? hr.zones : null;
+    return {
+      birthYear: bio.birthYear ?? null,
+      age, model, hrMax, rhr, lthr, manual,
+      rawMax: hr.max ?? null, rawRhr: hr.rhr ?? null, rawLthr: hr.lthr ?? null
+    };
+  };
+
+  const prof = vState(readHrProf());
   const calNudge = vState(null);
-  let lastProfJson = '';
+  const zonesFallback = vState(false);
+  let lastProfJson = '', hasBioRhr = false;
 
   const zoneBounds = (p = prof.val) => {
     if (p.manual?.length === 5) return p.manual;
@@ -120,45 +138,166 @@ export default function init(ctx) {
     for (let i = 0; i < 4; i++) if (hr <= b[i]) return i;
     return 4;
   };
-  const saveProf = async next => {
-    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only profile');
-    const merged = { ...prof.val, ...next };
-    if (!next.hrMax && next.age) merged.hrMax = Math.round(208 - 0.7 * merged.age);
-    const raw = JSON.stringify(merged);
-    if (raw === lastProfJson) return;
-    lastProfJson = raw;
-    prof.val = merged;
-    state.cardioProf = { ...merged, zones: zoneBounds(merged) };
-    await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('cardio_prof',?)`, [raw], ['kv_cfg']);
+
+  const fetchBioRhr = async () => {
+    if (!can(PERM.READ_BIO)) return null;
+    const rhrRows = await db.query(`SELECT val FROM daily_bio WHERE kind='rhr' AND val>0 ORDER BY day DESC LIMIT 14`).catch(() => []);
+    if (!rhrRows.length) return null;
+    const s = rhrRows.map(r => r.val).sort((a, b) => a - b);
+    return Math.round(s[s.length >> 1]);
   };
-  const loadProf = async () => {
-    const [cfg] = await db.query(`SELECT v FROM kv_cfg WHERE k='cardio_prof'`).catch(() => []);
-    const p = { age: 30, model: 'tanaka', hrMax: 187, rhr: 58, lthr: 168, manual: null, ...jParse(cfg?.v, {}) };
-    if (can(PERM.READ_BIO)) {
-      const rhrRows = await db.query(`SELECT val FROM daily_bio WHERE kind='rhr' AND val>0 ORDER BY day DESC LIMIT 14`).catch(() => []);
-      if (rhrRows.length) {
-        const s = rhrRows.map(r => r.val).sort((a, b) => a - b);
-        p.rhr = Math.round(s[s.length >> 1]);
+
+  const saveProf = async (next, src = 'manual') => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only profile');
+    const patch = {};
+    const merged = { ...prof.val, ...next };
+    if ('birthYear' in next) {
+      patch['bio.birthYear'] = next.birthYear || null;
+      merged.age = next.birthYear ? Math.max(10, Math.min(105, curYear() - next.birthYear)) : null;
+      if (!('hrMax' in next) && next.birthYear) {
+        merged.hrMax = Math.round(208 - 0.7 * merged.age);
+        patch['hr.max'] = merged.hrMax;
+        merged.rawMax = merged.hrMax;
       }
     }
-    lastProfJson = JSON.stringify(p);
-    prof.val = p;
-    state.cardioProf = { ...p, zones: zoneBounds(p) };
-    if (!can(PERM.READ_SESS)) return;
-    const [peak] = await db.query(`SELECT MAX(CAST(json_extract(metrics,'$.hrMax') AS REAL)) m, MAX(CASE WHEN dur_s>=1200 THEN CAST(json_extract(metrics,'$.hrAvg') AS REAL) END) l FROM sessions WHERE kind='cardio'`).catch(() => []);
-    if (peak?.m > p.hrMax + 2) calNudge.val = { field: 'hrMax', val: Math.round(peak.m), msg: `Peak HR ${Math.round(peak.m)} exceeds profile max (${p.hrMax})` };
-    else if (peak?.l > p.lthr + 2) calNudge.val = { field: 'lthr', val: Math.round(peak.l), msg: `20m+ HR avg ${Math.round(peak.l)} exceeds LTHR (${p.lthr})` };
-    else calNudge.val = null;
-    if (calNudge.val && can(PERM.WRITE_OWN)) {
-      const { field, val } = calNudge.val, day = isoDay(), ck = `${day}:${field}:${val}`;
-      if (ck !== lastCalKey) {
-        lastCalKey = ck;
-        const title = `New ${field === 'hrMax' ? 'HRmax' : 'LTHR'} Detected (${val} bpm)`;
-        const body = `Observed above your ${p[field]} bpm baseline. Tap to review HR Zones.`;
-        const data = { kind: 'zone-cal', field, val };
-        if (jitai?.propose) jitai.propose({ id: 'cardio_cal', prio: 3, title, body, data });
-        else notify?.send({ id: `cal:${field}:${day}`, dedupKey: `cal:${field}:${day}`, cat: 'nudge', prio: 'normal', title, body, actions: ['OPEN'], data });
+    if ('model' in next) patch['hr.model'] = next.model;
+    if ('hrMax' in next) { patch['hr.max'] = next.hrMax; merged.rawMax = next.hrMax; }
+    if ('rhr' in next) { patch['hr.rhr'] = next.rhr; merged.rawRhr = next.rhr; }
+    if ('lthr' in next) { patch['hr.lthr'] = next.lthr; merged.rawLthr = next.lthr; }
+    if ('manual' in next) patch['hr.zones'] = next.manual;
+    const sig = JSON.stringify({ ...merged, zones: zoneBounds(merged) });
+    if (!Object.keys(patch).length || sig === lastProfJson) return;
+    lastProfJson = sig;
+    prof.val = merged;
+    if (profile?.patch) {
+      await profile.patch(patch, src);
+    } else {
+      state.cardioProf = { ...merged, zones: zoneBounds(merged) };
+    }
+  };
+
+  const loadProf = async () => {
+    const p = readHrProf(state.profile);
+    const medRhr = await fetchBioRhr();
+    hasBioRhr = medRhr != null;
+    if (hasBioRhr && p.rawRhr == null) {
+      p.rhr = medRhr;
+      if (can(PERM.WRITE_OWN) && profile?.patch && lastHydratedRhr !== medRhr) {
+        lastHydratedRhr = medRhr;
+        await profile.patch({ 'hr.rhr': medRhr }, 'wearable');
+        p.rawRhr = medRhr;
       }
+    }
+    lastProfJson = JSON.stringify({ ...p, zones: zoneBounds(p) });
+    prof.val = p;
+    if (!profile) state.cardioProf = { ...p, zones: zoneBounds(p) };
+    if (p.rawMax != null || p.birthYear != null) zonesFallback.val = false;
+    if (calNudge.val) {
+      if (calNudge.val.path === 'hr.max' && p.hrMax >= calNudge.val.val) calNudge.val = null;
+      else if (calNudge.val.path === 'hr.lthr' && Math.abs(p.lthr - calNudge.val.val) < 3) calNudge.val = null;
+    }
+  };
+
+  const ensureZones = async (model = prof.val.model) => {
+    if (!can(PERM.WRITE_OWN) || !profile?.ensure) return true;
+    const ok = await profile.ensure(['bio.birthYear', 'hr.max'], { why: 'Needed for your 5 HR zones' });
+    if (ok) await loadProf();
+    else zonesFallback.val = prof.val.rawMax == null && prof.val.birthYear == null;
+    if (model === 'hrr' && prof.val.rawRhr == null && !hasBioRhr) {
+      const medRhr = await fetchBioRhr();
+      hasBioRhr = medRhr != null;
+      if (hasBioRhr) {
+        await saveProf({ rhr: medRhr }, 'wearable');
+        return ok;
+      }
+      const rhrOk = await profile.ensure(['hr.rhr'], { why: 'Needed for Karvonen HRR zones' });
+      if (rhrOk) await loadProf();
+      return ok && rhrOk;
+    }
+    return ok;
+  };
+
+  const onModelChange = async (nextModel, selEl) => {
+    if (nextModel === 'hrr' && prof.val.rawRhr == null) {
+      const medRhr = await fetchBioRhr();
+      hasBioRhr = medRhr != null;
+      if (hasBioRhr) {
+        await saveProf({ model: 'hrr', rhr: medRhr }, 'manual');
+        return;
+      }
+      if (can(PERM.WRITE_OWN) && profile?.ensure) {
+        const ok = await profile.ensure(['hr.rhr'], { why: 'Needed for Karvonen HRR zones' });
+        if (ok) {
+          await loadProf();
+          await saveProf({ model: 'hrr' }, 'manual');
+          return;
+        }
+        if (selEl) selEl.value = prof.val.model;
+        ui.toast('Skipped RHR — keeping current zone model');
+        return;
+      }
+    }
+    await saveProf({ model: nextModel }, 'manual');
+  };
+
+  const evaluateHrRefresh = (pts, durS, hrAvg) => {
+    if (!can(PERM.WRITE_OWN)) return;
+    const p = readHrProf(state.profile);
+    const hrPts = (pts || []).filter(x => x && x[4] >= 35 && x[4] <= 235 && Number.isFinite(x[3]));
+    let peak10s = 0, best20mAvg = 0;
+
+    if (hrPts.length >= 2) {
+      for (let i = 0, j = 0, sum = 0; j < hrPts.length; j++) {
+        sum += hrPts[j][4];
+        while (i < j && (hrPts[j][3] - hrPts[i + 1][3]) >= 10000) { sum -= hrPts[i][4]; i++; }
+        if (j > i && (hrPts[j][3] - hrPts[i][3]) >= 10000) {
+          const avg = sum / (j - i + 1);
+          if (avg > peak10s) peak10s = avg;
+        }
+      }
+      for (let i = 0, j = 0, sum = 0, sum2 = 0; j < hrPts.length; j++) {
+        const v = hrPts[j][4]; sum += v; sum2 += v * v;
+        while (i < j && (hrPts[j][3] - hrPts[i + 1][3]) >= 1200000) {
+          const old = hrPts[i][4]; sum -= old; sum2 -= old * old; i++;
+        }
+        const n = j - i + 1, span = hrPts[j][3] - hrPts[i][3];
+        if (n >= 10 && span >= 1190000) {
+          const mean = sum / n;
+          const cv = mean > 0 ? Math.sqrt(Math.max(0, sum2 / n - mean * mean)) / mean : 1;
+          if (cv <= 0.08 && mean >= p.hrMax * 0.72 && mean > best20mAvg) best20mAvg = mean;
+        }
+      }
+    }
+    if (!best20mAvg && durS >= 1200 && hrAvg >= p.hrMax * 0.72 && hrAvg <= 225) best20mAvg = hrAvg;
+
+    const pk = peak10s ? Math.round(peak10s) : 0;
+    const lthrEst = best20mAvg ? Math.round(best20mAvg * 0.95) : 0;
+    let proposal = null;
+    if (pk >= p.hrMax + 3) {
+      proposal = {
+        path: 'hr.max', field: 'hrMax', val: pk,
+        title: `New HRmax Detected (${pk} bpm)`,
+        reason: `Sustained 10s HR (${pk} bpm) exceeded hr.max (${p.hrMax} bpm).`
+      };
+    } else if (lthrEst > 0 && Math.abs(lthrEst - p.lthr) >= 3) {
+      proposal = {
+        path: 'hr.lthr', field: 'lthr', val: lthrEst,
+        title: `LTHR Calibration Shift (${lthrEst} bpm)`,
+        reason: `20m steady effort × 0.95 suggests LTHR ${lthrEst} bpm (current ${p.lthr} bpm).`
+      };
+    }
+    if (!proposal) return;
+    const day = isoDay(), ck = `${day}:${proposal.path}:${proposal.val}`;
+    if (ck === lastCalKey) return;
+    lastCalKey = ck;
+    calNudge.val = { path: proposal.path, field: proposal.field, val: proposal.val, msg: proposal.reason };
+    const data = { kind: 'zone-cal', path: proposal.path, field: proposal.field, val: proposal.val };
+    if (profile?.propose) {
+      profile.propose(proposal.path, proposal.val, proposal.reason, 2);
+    } else if (jitai?.propose) {
+      jitai.propose({ id: 'cardio_cal', prio: 2, title: proposal.title, body: proposal.reason, data });
+    } else {
+      notify?.send({ id: `cal:${proposal.field}:${day}`, dedupKey: `cal:${proposal.field}:${day}`, cat: 'nudge', prio: 'normal', title: proposal.title, body: proposal.reason, actions: ['OPEN'], data });
     }
   };
 
@@ -183,7 +322,7 @@ export default function init(ctx) {
   const ivPlans = vState([]), ivStepLabel = vState('');
 
   let liveT0 = 0, pausedAt = 0, pausedMs = 0, lastTickMs = 0, lastLiveNotif = 0, ckptCount = 0;
-  let liveZones = new Uint32Array(5), liveTrack = [], liveHrSum = 0, liveHrN = 0, liveSteps = [], wakeHandle = null, clockOff = null;
+  let liveZones = new Uint32Array(5), liveTrack = [], liveHrSamples = [], liveHrSum = 0, liveHrN = 0, liveSteps = [], wakeHandle = null, clockOff = null;
 
   const trimpFromZones = z => +[0, 1, 2, 3, 4].reduce((a, i) => a + (z[i] / 60) * (i + 1), 0).toFixed(1);
   const ivStepsSpec = () => liveSteps.length ? ivSpec.val : '';
@@ -199,6 +338,10 @@ export default function init(ctx) {
   const startLive = async (useIv = false, restore = null) => {
     if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only role cannot record live sessions');
     if (liveOn.val) return;
+    if (useIv && !restore) {
+      const ok = await ensureZones();
+      if (!ok) ui.toast('Using Talk-Test RPE cues for interval zones');
+    }
     liveSteps = useIv ? parseSpec(restore?.details?.spec || ivSpec.val) : [];
     if (restore) {
       const m = restore.metrics || {}, d = restore.details || {};
@@ -208,13 +351,14 @@ export default function init(ctx) {
       liveZones = Uint32Array.from(m.zones || [0, 0, 0, 0, 0]);
       liveHrSum = m.hrSum || 0; liveHrN = m.hrN || 0;
       liveSplits.val = d.splits || []; liveTrack = restore.track || [];
+      liveHrSamples = liveTrack.filter(p => p && p[4] >= 35 && p[4] <= 235);
       if (d.spec) liveSteps = parseSpec(d.spec);
       ckptAvail.val = null;
       notify?.cancel('cardio:ckpt');
     } else {
       liveT0 = Date.now(); pausedMs = 0; liveDist.val = 0; liveEle.val = 0;
       liveZones = new Uint32Array(5); liveHrSum = liveHrN = 0;
-      liveSplits.val = []; liveTrack = [];
+      liveSplits.val = []; liveTrack = []; liveHrSamples = [];
     }
     pausedAt = 0; lastTickMs = Date.now(); ivIdx.val = -1; ivStepLabel.val = '';
     livePaused.val = state.cardioPaused = false;
@@ -228,16 +372,22 @@ export default function init(ctx) {
       const el = Math.max(0, (now - liveT0 - pausedMs) / 1000);
       liveSec.val = Math.floor(el);
       const bpm = state.bleHr?.bpm || liveHr.val;
-      if (bpm > 30) { liveZones[hrZone(bpm)] += dt; liveHrSum += bpm * dt; liveHrN += dt; }
+      if (bpm > 30) {
+        liveZones[hrZone(bpm)] += dt; liveHrSum += bpm * dt; liveHrN += dt;
+        if (bpm >= 35 && bpm <= 235 && (!liveHrSamples.length || now - liveHrSamples[liveHrSamples.length - 1][3] >= 900)) {
+          liveHrSamples.push([0, 0, 0, now, bpm]);
+        }
+      }
       if (liveSteps.length) {
         let acc = 0, idx = liveSteps.length - 1;
         for (let i = 0; i < liveSteps.length; i++) { acc += liveSteps[i].dur; if (el < acc) { idx = i; break; } }
         const st = liveSteps[idx];
-        ivStepLabel.val = `${st.label} (Z${st.z}) · ${fmtT(acc - el)}`;
+        const cueHint = zonesFallback.val ? TALK[st.z - 1] : `Z${st.z}`;
+        ivStepLabel.val = `${st.label} (${cueHint}) · ${fmtT(acc - el)}`;
         if (idx !== ivIdx.val) {
           if (ivIdx.val >= 0) addLap(liveSteps[ivIdx.val].label);
           ivIdx.val = idx;
-          audio.duck(1100); audio.beep(880, 120); audio.say(`${st.label}, Zone ${st.z}`);
+          audio.duck(1100); audio.beep(880, 120); audio.say(`${st.label}, ${zonesFallback.val ? TALK[st.z - 1] : `Zone ${st.z}`}`);
           mesh.rpc('haptics', 'impact', ['MEDIUM']).catch(() => {});
         }
       }
@@ -271,11 +421,15 @@ export default function init(ctx) {
     await wakeHandle?.release?.().catch(() => {}); wakeHandle = null;
     liveOn.val = state.cardioActive = state.cardioLive = false;
     livePaused.val = state.cardioPaused = false;
+    const hrMaxVal = Math.max(
+      liveTrack.reduce((mx, p) => Math.max(mx, p[4] || 0), 0),
+      liveHrSamples.reduce((mx, p) => Math.max(mx, p[4] || 0), 0)
+    ) || null;
     rpePrompt.val = {
       id: `live_${liveT0}`, day: isoDay(liveT0), ts: liveT0, dur_s: Math.max(1, liveSec.val), sport: liveSport.val,
       trimp: trimpFromZones(liveZones),
-      metrics: { distM: liveDist.val, eleGainM: liveEle.val, hrAvg: liveHrN ? Math.round(liveHrSum / liveHrN) : null, hrMax: Math.max(0, ...liveTrack.map(p => p[4] || 0)) || null, zones: [...liveZones] },
-      details: { splits: liveSplits.val }, track: liveTrack
+      metrics: { distM: liveDist.val, eleGainM: liveEle.val, hrAvg: liveHrN ? Math.round(liveHrSum / liveHrN) : null, hrMax: hrMaxVal, zones: [...liveZones] },
+      details: { splits: liveSplits.val }, track: liveTrack, hrSamples: liveHrSamples
     };
   };
 
@@ -289,10 +443,14 @@ export default function init(ctx) {
         [p.id, p.day, p.ts, p.dur_s, p.sport, srpe, p.trimp, JSON.stringify(p.metrics), JSON.stringify(p.details), p.track.length ? JSON.stringify(p.track) : null]],
       [`DELETE FROM sessions WHERE id='ckpt_active'`, []]
     ], ['sessions']);
+    const trkHrCount = (p.track || []).filter(x => x?.[4] >= 35 && x?.[4] <= 235).length;
+    const hrSrc = (p.hrSamples?.length || 0) >= trkHrCount ? p.hrSamples : p.track;
     rpePrompt.val = null;
+    liveHrSamples = [];
     notify?.cancel('cardio:ckpt');
     await reconcileSchedule(p.day, p.sport);
     events.emit('training:load', { id: p.id, kind: 'cardio', sport: p.sport, srpe, trimp: p.trimp });
+    evaluateHrRefresh(hrSrc, p.dur_s, p.metrics.hrAvg);
     ui.toast(`Saved ${p.sport} (RPE ${rpe})`);
   };
 
@@ -366,6 +524,7 @@ export default function init(ctx) {
         await db.exec(`UPDATE sessions SET sport=?,dur_s=?,srpe=?,metrics=?,details=? WHERE id=?`,
           [fd.sport, dur, srpe, JSON.stringify(nm), JSON.stringify({ ...d, note: fd.note || '' }), row.id], ['sessions']);
         events.emit('training:load', { id: row.id, updated: true });
+        if (nm.hrAvg) evaluateHrRefresh(null, dur, nm.hrAvg);
         sh.close();
       }
     },
@@ -451,6 +610,7 @@ export default function init(ctx) {
       const dur = sub[sub.length - 1][3] > sub[0][3] ? Math.round((sub[sub.length - 1][3] - sub[0][3]) / 1e3) : row.dur_s;
       await db.exec(`UPDATE sessions SET dur_s=?,metrics=?,track=? WHERE id=?`, [dur, JSON.stringify(m), JSON.stringify(sub), row.id], ['sessions']);
       events.emit('training:load', { id: row.id, updated: true });
+      evaluateHrRefresh(sub, dur, m.hrAvg);
       sh.close();
       ui.toast('Track saved & PBs recalculated');
     };
@@ -558,7 +718,7 @@ export default function init(ctx) {
       }
     }
 
-    if (state.cohortShare && can(PERM.MESH_POST) && Object.keys(prevPbSnap).length) {
+    if (cohortShareOn() && can(PERM.MESH_POST) && Object.keys(prevPbSnap).length) {
       for (const [k, rec] of [...Object.entries(rBest), ...Object.entries(mBest)]) {
         const old = prevPbSnap[k];
         if (!old || (rec.lower ? rec.val < old.val : rec.val > old.val))
@@ -684,6 +844,7 @@ export default function init(ctx) {
     await reconcileSchedule(day, sport);
     events.emit('cardio:track', { id, track: pts, distM: dist });
     events.emit('training:load', { id, kind: 'cardio', sport, trimp });
+    evaluateHrRefresh(pts, dur, metrics.hrAvg);
     ui.toast(`Imported ${sport} (${(dist / 1e3).toFixed(2)}km)`);
   };
 
@@ -816,6 +977,7 @@ export default function init(ctx) {
         );
         await reconcileSchedule(day, qSport.val);
         events.emit('training:load', { id, kind: 'cardio', sport: qSport.val, srpe, trimp });
+        evaluateHrRefresh(null, dur, hr);
         qForm.reset(); ui.toast(`Logged ${qMin.val}m ${qSport.val}`);
       }
     },
@@ -950,37 +1112,53 @@ export default function init(ctx) {
     )
   );
 
-  const renderZoneDrawer = () => h.div({ style: 'display:grid;gap:10px' },
-    h.h3({ style: 'margin:0' }, 'Heart-Rate Zones'),
-    () => calNudge.val && can(PERM.WRITE_OWN) ? h.div({ class: 'pk-card', style: 'border-color:#10b981' },
-      calNudge.val.msg, ' ',
-      h.button({
-        'data-on': 'true',
-        onclick: () => {
-          const { field, val } = calNudge.val;
-          saveProf({ [field]: val });
-          calNudge.val = null;
-          jitai?.record?.('cardio_cal', 'acted', { field, val });
-        }
-      }, 'Apply')
-    ) : h.span(),
-    () => {
-      const p = prof.val, ro = !can(PERM.WRITE_OWN);
-      return h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
-        h.label('Age ', h.input({ type: 'number', value: p.age, disabled: ro, style: 'width:60px', onchange: e => saveProf({ age: +e.target.value }) })),
-        h.select({ disabled: ro, onchange: e => saveProf({ model: e.target.value }) }, ...[['tanaka', 'Tanaka'], ['hrr', 'Karvonen HRR'], ['lthr', 'LTHR']].map(([v, l]) => h.option({ value: v, selected: p.model === v }, l))),
-        h.small(`Max ${p.hrMax} · RHR ${p.rhr} · LTHR ${p.lthr}`)
-      );
-    },
-    () => h.div({ style: 'display:grid;gap:4px' }, ...zoneBounds().map((hi, i, arr) => h.div({ style: 'display:flex;justify-content:space-between' }, h.b(`Z${i + 1}: ${i ? arr[i - 1] + 1 : 0}–${hi} bpm`), h.small(TALK[i])))),
-    () => can(PERM.WRITE_OWN) ? h.details(h.summary('Manual Zone Overrides'),
-      h.div({ style: 'display:flex;gap:4px;margin-top:6px' }, ...zoneBounds().map((v, i) => h.input({
-        type: 'number', value: v, style: 'width:58px',
-        onchange: e => { const m = [...zoneBounds()]; m[i] = +e.target.value; saveProf({ manual: m }); }
-      }))),
-      h.button({ style: 'margin-top:6px', onclick: () => saveProf({ manual: null }) }, 'Reset Auto')
-    ) : h.span()
-  );
+  const renderZoneDrawer = () => {
+    ensureZones();
+    return h.div({ style: 'display:grid;gap:10px' },
+      h.h3({ style: 'margin:0' }, 'Heart-Rate Zones'),
+      () => zonesFallback.val && prof.val.rawMax == null && prof.val.birthYear == null
+        ? h.small('Talk-Test RPE zone fallback active until birth year or Max HR is set.')
+        : h.span(),
+      () => calNudge.val && can(PERM.WRITE_OWN) ? h.div({ class: 'pk-card', style: 'border-color:#10b981' },
+        calNudge.val.msg, ' ',
+        h.button({
+          'data-on': 'true',
+          onclick: () => {
+            const { path, field, val } = calNudge.val;
+            saveProf({ [field]: val }, 'passive');
+            calNudge.val = null;
+            jitai?.record?.('cardio_cal', 'acted', { path, field, val });
+          }
+        }, 'Apply')
+      ) : h.span(),
+      () => {
+        const p = prof.val, ro = !can(PERM.WRITE_OWN);
+        const sel = h.select({ disabled: ro, onchange: e => onModelChange(e.target.value, sel) },
+          ...[['tanaka', 'Tanaka'], ['hrr', 'Karvonen HRR'], ['lthr', 'LTHR']].map(([v, l]) => h.option({ value: v, selected: p.model === v }, l))
+        );
+        return h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
+          h.label('Birth year ', h.input({
+            type: 'number', min: 1920, max: 2015, placeholder: 'YYYY', value: p.birthYear ?? '', disabled: ro, style: 'width:74px',
+            onchange: e => {
+              const y = e.target.value ? +e.target.value : null;
+              if (y && (y < 1920 || y > 2015)) return;
+              saveProf({ birthYear: y }, 'manual');
+            }
+          })),
+          sel,
+          h.small(`${p.age ? `Age ${p.age} · ` : ''}Max ${p.hrMax} · RHR ${p.rhr} · LTHR ${p.lthr}`)
+        );
+      },
+      () => h.div({ style: 'display:grid;gap:4px' }, ...zoneBounds().map((hi, i, arr) => h.div({ style: 'display:flex;justify-content:space-between' }, h.b(`Z${i + 1}: ${i ? arr[i - 1] + 1 : 0}–${hi} bpm`), h.small(TALK[i])))),
+      () => can(PERM.WRITE_OWN) ? h.details(h.summary('Manual Zone Overrides'),
+        h.div({ style: 'display:flex;gap:4px;margin-top:6px' }, ...zoneBounds().map((v, i) => h.input({
+          type: 'number', value: v, style: 'width:58px',
+          onchange: e => { const m = [...zoneBounds()]; m[i] = +e.target.value; saveProf({ manual: m }, 'manual'); }
+        }))),
+        h.button({ style: 'margin-top:6px', onclick: () => saveProf({ manual: null }, 'manual') }, 'Reset Auto')
+      ) : h.span()
+    );
+  };
 
   const renderExportDrawer = () => {
     const fDay = h.input({ type: 'date', value: isoDay(Date.now() - 30 * 864e5) }), tDay = h.input({ type: 'date', value: isoDay() });
@@ -1065,7 +1243,7 @@ export default function init(ctx) {
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('vault_items')) { authRev.val++; loadActivity(); loadRoutes(); computePbs(); }
     if (tags.includes('*') || tags.includes('sessions')) { loadActivity(); loadRoutes(); computePbs(); }
-    if (tags.includes('*') || tags.includes('kv_cfg') || tags.includes('daily_bio')) { loadProf(); syncTodaySchedule(); }
+    if (tags.includes('*') || tags.includes('profile') || tags.includes('kv_cfg') || tags.includes('daily_bio')) { loadProf(); syncTodaySchedule(); }
     if (tags.includes('*') || tags.includes('schedule')) syncTodaySchedule();
     if (tags.includes('*') || tags.includes('catalog')) db.query(`SELECT id,name,spec FROM catalog WHERE kind='interval'`).then(r => { ivPlans.val = r; }).catch(() => {});
   });
