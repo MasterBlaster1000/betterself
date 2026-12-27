@@ -1,16 +1,17 @@
 /**
- * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
+ * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
  *
  * - Consumes Master Profile (`state.profile` / `ctx.profile`) replacing standalone `sleep_prefs`, `step_cfg`, and `report_mute` `kv_cfg` rows (`goals.steps`, `goals.streak`, `goals.sleepMin`, `goals.wakeTargetMin`, `goals.sleepMask`, `goals.sleepRem`, `goals.windMin`, `goals.windDownMin`, `goals.alarm`, `privacy.reportMute`, `bio.cycleTrack`, `bio.kg`, `hr.rhr`).
  * - Gates circadian reminder toggles via `ctx.profile.ensure(['goals.wakeTargetMin', 'goals.sleepMin'])` and surfaces inline `ctx.profile.ensure(['bio.cycleTrack'], { mode: 'inline' })` once when `bio.sex === 'f'`.
  * - Dispatches `ctx.profile.propose(...)` on >=4 bpm 14d RHR shift (`hr.rhr`), >=3% or >=2 kg 7d median weight drift (`bio.kg`), 28d step-goal drift (`goals.steps`: >125% or <65%), and >45m 28d circular wake-target drift (`goals.wakeTargetMin`).
  * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (`state.dailyReadiness` with illness/injury/travel/taper/race overrides, `+0.35 SD` luteal phase adjustment, and soft reschedule suggestions via `ctx.sched`), 3-tier cross-modality load (`state.cardioLoad`: weekly/WHO, 7d/28d EWMA, `opt-in:pro-lab` 60d z-score SVG & raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
+ * - Owns the Unified Cross-Domain Interactive Calendar (replaces standalone 7d recovery calendar): bounded 42-day / 7-day / Agenda 3-table projection over `sessions`, `schedule`, and `daily_bio`; embedded Home 7-day mini-strip (`-3d .. Today .. +3d`, 0 extra Home widget slots); HTML5 drag-and-drop & touch tap-to-move rescheduling with atomic `blockId` cascade shifts; auto-reconciliation on `training:load`; readiness & projected-recovery Auto-Adapt (`swap` / `75% scale`); Day-Inspector sheet with `nav:change` `{ view, launch }` deep-linking, `cardio:track` OSM map handoff, `catalog` quick-add, Race-to-Taper ribbons, and owner-gated OS reminders; and zero-dependency RFC 5545 `.ics` export.
  * - Enforces Unified Cross-Platform Entitlements (`ctx.entitle` / `ctx.capabilities` reactive over `vault_items` signed grants), contextual Surface A "Aha-Moment" paywall placement (unlocking #1 AR(1)/FDR insight free at `n >= 28` while gating secondary correlations, full diagnostics, 60d z-score SVG, and raw bio-ledger behind `opt-in:pro-lab` with workout-active immunity and 24h soft-teaser snooze), and 3-tier Pricing Localization (native StoreKit 2 / Play Billing `state.billingCatalog`, cached 7d Web MoR PPP quote `kv_cfg('price_quote')`, and deterministic 12-currency offline `Intl` PPP fallback).
- * - Enforces cryptographic RBAC bitmasks (`ctx.can`: `READ_BIO=1`, `READ_SESS=2`, `WRITE_PLAN=4`, `WRITE_OWN=16`) so delegated `coach` sessions can execute soft schedule shifts without mutating personal biometrics/alarms/profile, and `clinician_ro` sessions operate in strict zero-write, zero-OS-alarm read-only mode.
+ * - Enforces cryptographic RBAC bitmasks (`ctx.can`: `READ_BIO=1`, `READ_SESS=2`, `WRITE_PLAN=4`, `WRITE_OWN=16`) so delegated `coach` sessions can execute calendar/schedule shifts and auto-adapt without mutating personal biometrics/alarms/profile, and `clinician_ro` sessions operate in strict zero-write, zero-OS-alarm read-only mode.
  * - Delegates behavioral nudge policy, snooze shifting, fatigue throttling, contextual suppression, and global daily caps to `ctx.jitai` (`web/kernel.js`), proposing circadian wind-down/wake (`sleep_wind`, `sleep_wake`), Social Jetlag (`sleep_jetlag`), post-wake Morning HRV (`morning_hrv`), and post-session recovery (`recovery_check`) intents and calling `ctx.jitai.record(<id>, 'acted')` on direct UI logs.
  * - Integrates Smart Alarms & Wake-Window Policy (`state.profile.goals.alarm`): circular `atan2` SCS jetlag guardrails ("Bridge Wake"), automatic wind-down anchoring, life-context overrides (`race`/`travel` strict deadline lock, `illness`/sleep-debt "Recovery Shift"), anti-inertia snooze caps, native `notify.alarmSync` OS scheduling, degraded Web Nightstand fallback (`ble:hr` + `DeviceMotionEvent` arousal + `ctx.audio.ramp` + hard deadline), and closed-loop `alarm:dismiss` wake-time auto-fill into `daily_bio`.
  * - Provides manual and CSV raw-R-R/summary HRV logging (`state.hrvMeta`) paired with a 60-day context-annotated baseline SVG and free read-only `hrv:inspect` diagnostic triggers on rejected captures.
- * - Implements the circadian sleep suite, 7-day rolling median body composition & LBM sparklines, Home CSS `conic-gradient` step ring, and bilateral mirrored 12-muscle anatomy SVG driving active-lift focus, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (`state.muscleReadiness`), 7-day readiness calendar, guided cooldown timers, and post-workout report sheets.
+ * - Implements the circadian sleep suite, 7-day rolling median body composition & LBM sparklines, Home CSS `conic-gradient` step ring, and bilateral mirrored 12-muscle anatomy SVG driving active-lift focus, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (`state.muscleReadiness`), guided cooldown timers, and post-workout report sheets.
  */
 export default function init(ctx) {
   const { van, state, capabilities, entitle, can: rawCan, db, mesh, notify, sched, jitai, audio, ui, clock, wake, events, defer, profile } = ctx;
@@ -32,6 +33,12 @@ export default function init(ctx) {
   const FACTORS = [['caffeine', -6], ['alcohol', -3], ['meal', -2], ['screen', -1]];
   const BED_CHECKS = ['Dark room', 'Cool 16–19°C', 'No screens 45m', 'Consistent wake', 'Quiet / white noise'];
   const DAYS_LBL = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const MON_LBL = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+  const CAL_KINDS = ['cardio', 'strength', 'kine', 'recovery', 'deload', 'taper', 'race', 'rest', 'note'];
+  const KIND_COL = {
+    cardio: '#2563eb', strength: '#7c3aed', kine: '#0d9488', recovery: '#10b981',
+    deload: '#64748b', taper: '#f59e0b', race: '#ef4444', rest: '#94a3b8', note: '#0ea5e9'
+  };
   const DEF_ALARM = {
     enabled: false, deadlineMin: 420, windowMin: 25, daysMask: 62, maxJetlagShiftMin: 45,
     snooze: 'single5', rampS: 45, sensorMode: 'auto', promptHrvOnWake: true, skipDay: ''
@@ -61,10 +68,26 @@ export default function init(ctx) {
   const APP_BILLING = typeof document !== 'undefined' ? jParse(document.getElementById('app')?.textContent, {})?.billing || {} : {};
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const dayOff = n => isoDay(Date.now() - n * 864e5);
+  const addDays = (dayStr, n) => new Date(Date.parse(dayStr + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const diffDays = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+  const dowOf = dayStr => new Date(dayStr + 'T12:00:00Z').getUTCDay();
+  const calRangeOf = (anchor, lens) => {
+    if (lens === 'week') {
+      const start = addDays(anchor, -((dowOf(anchor) + 6) % 7));
+      return { start, end: addDays(start, 6), monthKey: anchor.slice(0, 7) };
+    }
+    if (lens === 'agenda') {
+      return { start: addDays(anchor, -14), end: addDays(anchor, 42), monthKey: anchor.slice(0, 7) };
+    }
+    const first = anchor.slice(0, 7) + '-01';
+    const start = addDays(first, -((dowOf(first) + 6) % 7));
+    return { start, end: addDays(start, 41), monthKey: anchor.slice(0, 7) };
+  };
   const normMin = m => ((Math.round(m) % 1440) + 1440) % 1440;
   const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
   const toMin = hhmm => { const [a, b] = String(hhmm || '00:00').split(':').map(Number); return normMin((a || 0) * 60 + (b || 0)); };
   const fmtMin = m => { const x = normMin(m); return `${String((x / 60) | 0).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+  const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/([;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
   const proposeJitai = p => jitai?.propose?.(p);
   const recordJitai = (id, act, extra) => jitai?.record?.(id, act, extra);
 
@@ -235,7 +258,12 @@ export default function init(ctx) {
   const musSnap = vState({ now: {}, cal7: [], sore: {}, latestSess: null });
   const coolRem = vState(0), coolStep = vState('');
 
-  let coolClockOff = null, reportMute = false, computing = false;
+  // Unified Calendar reactive state
+  const calLens = vState('month'), calAnchor = vState(isoDay()), calRange = vState(calRangeOf(isoDay(), 'month'));
+  const calDays = vState([]), miniDays = vState([]), calIncludeDone = vState(true);
+  const moveRow = vState(null), shiftOffer = vState(null);
+
+  let coolClockOff = null, reportMute = false, computing = false, calLoading = false, dragRow = null;
   let lastAlarmSig = '', lastRemSig = '', lastJetlagDay = '', lastMorningHrvDay = '', recNudgeTimer = null;
   let reschedDismissDay = '', lastReschedSig = '';
   let nightClockOff = null, alarmStop = null, nightWake = null, motHandler = null;
@@ -317,9 +345,23 @@ export default function init(ctx) {
     });
   };
 
+  const upsertSched = async row => {
+    if (!canPlan()) return;
+    const spStr = typeof row.spec === 'string' ? row.spec : JSON.stringify(row.spec || {});
+    if (sched?.plan) {
+      await sched.plan({
+        id: row.id, day: row.day, start_m: row.start_m ?? null, dur_m: row.dur_m ?? 45, prio: row.prio ?? 2,
+        kind: row.kind, tpl_id: row.tpl_id ?? null, spec: jParse(spStr, {})
+      });
+    } else {
+      await db.exec(`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`,
+        [row.id, row.day, row.kind, row.tpl_id ?? null, spStr], ['schedule']);
+    }
+  };
+
   const applySoftResched = async (items, swapRecovery = false) => {
     if (!canPlan()) return;
-    const today = isoDay(), tomorrow = isoDay(Date.now() + 864e5);
+    const today = isoDay(), tomorrow = addDays(today, 1);
     if (sched?.plan) {
       for (const it of items) {
         const sp = jParse(it.spec, {});
@@ -338,11 +380,16 @@ export default function init(ctx) {
         const sp = { ...jParse(it.spec, {}), status: 'shifted', shiftedFrom: it.day };
         return [`UPDATE schedule SET day=?,spec=? WHERE id=?`, [tomorrow, JSON.stringify(sp), it.id]];
       });
+      if (swapRecovery) {
+        stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,NULL,?)`,
+          [`rec_swap_${today}`, today, 'recovery', JSON.stringify({ title: 'Light Mobility / Recovery', status: 'planned' })]]);
+      }
       if (stmts.length) await db.batch(stmts, ['schedule']);
     }
     reschedDismissDay = today;
     ui.toast(swapRecovery ? 'Swapped today to light recovery & shifted workouts' : 'Planned workouts shifted via Flexible Scheduler');
-    recompute();
+    await recompute();
+    loadCalendar();
   };
 
   const maybeProposeMorningHrv = (force = false) => {
@@ -411,26 +458,238 @@ export default function init(ctx) {
     return out;
   };
 
-  const prewhiten = arr => {
-    const m = mean(arr), z = arr.map(v => v - m);
-    let num = 0, den = 0;
-    for (let i = 1; i < z.length; i++) { num += z[i] * z[i - 1]; den += z[i - 1] * z[i - 1]; }
-    const phi = den > 1e-9 ? Math.max(-0.95, Math.min(0.95, num / den)) : 0;
-    const e = [];
-    for (let i = 1; i < z.length; i++) e.push(z[i] - phi * z[i - 1]);
-    return { phi, e };
+  // --- UNIFIED CROSS-DOMAIN INTERACTIVE CALENDAR PROJECTION & ACTIONS ---
+  const targetMusclesFor = (row, sp) => {
+    if (Array.isArray(sp.muscles) && sp.muscles.length) return sp.muscles.filter(m => MUSCLES.includes(m));
+    if (row.kind === 'cardio' && /run|row/i.test(`${sp.sport || ''} ${sp.title || ''}`)) return ['quads', 'hams', 'calves', 'glutes'];
+    if (row.kind === 'strength') return MUSCLES;
+    return [];
   };
 
-  const corrAr1 = (x, y) => {
-    const px = prewhiten(x), py = prewhiten(y), n = px.e.length;
-    if (n < 27) return null;
-    const mx = mean(px.e), my = mean(py.e);
-    let sxy = 0, sx = 0, sy = 0;
-    for (let i = 0; i < n; i++) { const dx = px.e[i] - mx, dy = py.e[i] - my; sxy += dx * dy; sx += dx * dx; sy += dy * dy; }
-    const r = sx > 0 && sy > 0 ? Math.max(-0.999, Math.min(0.999, sxy / Math.sqrt(sx * sy))) : 0;
-    const fz = 0.5 * Math.log((1 + r) / (1 - r)) * Math.sqrt(Math.max(1, n - 3));
-    const p = erfc(Math.abs(fz) / Math.SQRT2);
-    return { r: +r.toFixed(3), p: +p.toFixed(4), n: n + 1, phiX: +px.phi.toFixed(2), phiY: +py.phi.toFixed(2) };
+  const evalAdapt = (day, row, sp, projRec, dayBio, todayStr) => {
+    if (!['cardio', 'strength'].includes(row.kind)) return null;
+    if (sp.status === 'done' || sp.status === 'skipped' || sp.status === 'shifted' || sp.adapted) return null;
+    const reasons = [];
+    if (day === todayStr) {
+      const rd = readySnap.val;
+      if (rd.ctx.includes('illness')) reasons.push('Illness logged');
+      else if (rd.ctx.includes('injury')) reasons.push('Injury context');
+      else if (rd.score < 55) reasons.push(`Low readiness (${rd.score})`);
+    } else if (dayBio.ctx.includes('illness') || dayBio.ctx.includes('injury')) {
+      reasons.push(dayBio.ctx.includes('illness') ? 'Illness logged' : 'Injury context');
+    }
+    if (projRec) {
+      const tm = targetMusclesFor(row, sp);
+      const lowM = tm.filter(m => (projRec.map[m] ?? 100) < 50);
+      if (lowM.length) reasons.push(`Low recovery: ${lowM.slice(0, 2).join('/')}`);
+    }
+    return reasons.length ? reasons.join(' · ') : null;
+  };
+
+  const projectCycleLabel = (day, todayStr) => {
+    const prof = readProf();
+    if (prof.bio?.cycleTrack === false) return '';
+    const ph = String(state.cyclePhase || '');
+    if (!ph && state.cycleDay == null && !state.cycleStart) return '';
+    if (day === todayStr && ph) return ph;
+    let cDay = null;
+    if (state.cycleStart) cDay = diffDays(state.cycleStart, day);
+    else if (Number.isFinite(+state.cycleDay) && +state.cycleDay > 0) cDay = (+state.cycleDay - 1) + diffDays(todayStr, day);
+    if (cDay == null || diffDays(todayStr, day) < 0) return '';
+    const mod = ((cDay % 28) + 28) % 28;
+    return mod >= 14 ? 'luteal (est)' : mod < 5 ? 'menstrual (est)' : 'follicular (est)';
+  };
+
+  const mergeByDay = (a, b, ses, sch, bio, sessRecent, soreRecent, sysScore) => {
+    const todayStr = isoDay(), days = [];
+    const map = new Map();
+    const total = Math.max(0, diffDays(a, b)) + 1;
+    for (let i = 0; i < total; i++) {
+      const d = addDays(a, i);
+      const obj = {
+        day: d, done: [], plan: [], load: 0, hasPr: false,
+        bio: { hrvMs: null, hrvDip: false, rhr: null, slpH: null, slpDip: false, readiness: null, ctx: [], factors: [], soreCount: 0, steps: null },
+        projRec: null, cycleLbl: projectCycleLabel(d, todayStr),
+        hasSpan: false, adaptCount: 0
+      };
+      if (d >= todayStr && diffDays(todayStr, d) <= 7) {
+        const rm = evalRecoveryAt(Date.parse(d + 'T12:00:00Z'), sessRecent, soreRecent, sysScore);
+        obj.projRec = { avg: Math.round(mean(Object.values(rm))), map: rm };
+      }
+      map.set(d, obj);
+      days.push(obj);
+    }
+
+    const hrvBase = hrvSnap.val;
+    for (const s of ses) {
+      const cell = map.get(s.day); if (!cell) continue;
+      const met = jParse(s.metrics, {}), det = jParse(s.details, {});
+      const load = Math.round(s.srpe ?? s.trimp ?? (s.dur_s || 0) / 60);
+      const pr = Boolean(met.pr || det.pr);
+      cell.done.push({ ...s, met, det, load, pr });
+      if (['cardio', 'strength', 'kine'].includes(s.kind)) cell.load += load;
+      if (pr) cell.hasPr = true;
+    }
+
+    for (const r of sch) {
+      const cell = map.get(r.day); if (!cell) continue;
+      const sp = jParse(r.spec, {});
+      cell.plan.push({ ...r, sp });
+      if (['deload', 'taper', 'race'].includes(r.kind)) cell.hasSpan = true;
+    }
+
+    for (const row of bio) {
+      const cell = map.get(row.day); if (!cell) continue;
+      const m = jParse(row.meta, {});
+      if (row.kind === 'hrv' && row.val != null && !m.rejected) {
+        if (!hrvBase.key || row.key === hrvBase.key || cell.bio.hrvMs == null) {
+          cell.bio.hrvMs = Math.round(Math.exp(row.val));
+          if (hrvBase.swc?.[0] && row.val < hrvBase.swc[0]) cell.bio.hrvDip = true;
+        }
+      } else if (row.kind === 'rhr' && row.val > 0) {
+        cell.bio.rhr = Math.round(row.val);
+      } else if (row.kind === 'sleep' && !m.nap && row.val > 0) {
+        const hVal = +(row.val / 60).toFixed(1);
+        cell.bio.slpH = hVal;
+        if (hVal < 6 || (m.latMin || 0) > 30) cell.bio.slpDip = true;
+      } else if (row.kind === 'readiness') {
+        cell.bio.readiness = row.val;
+        cell.bio.ctx = Array.isArray(m.ctx) ? m.ctx : [];
+      } else if (row.kind === 'factor') {
+        const fk = String(m.key || row.key).split(':')[0];
+        if (!cell.bio.factors.includes(fk)) cell.bio.factors.push(fk);
+      } else if (row.kind === 'soreness' && row.val > 0) {
+        cell.bio.soreCount++;
+      } else if (row.kind === 'steps' && row.val > 0) {
+        cell.bio.steps = Math.round(row.val);
+      }
+    }
+
+    for (const cell of days) {
+      cell.plan.sort((x, y) => (x.start_m ?? 9999) - (y.start_m ?? 9999) || (x.prio ?? 9) - (y.prio ?? 9));
+      for (const p of cell.plan) {
+        p.adaptReason = evalAdapt(cell.day, p, p.sp, cell.projRec, cell.bio, todayStr);
+        if (p.adaptReason) cell.adaptCount++;
+      }
+    }
+    return days;
+  };
+
+  const loadCalendar = async () => {
+    if (calLoading) return;
+    calLoading = true;
+    try {
+      const range = calRangeOf(calAnchor.val, calLens.val);
+      calRange.val = range;
+      const [ses, sch, bio] = await Promise.all([
+        db.query(`SELECT id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,src FROM sessions WHERE day BETWEEN ? AND ? AND kind!='ckpt' ORDER BY ts ASC`, [range.start, range.end]).catch(() => []),
+        db.query(`SELECT * FROM schedule WHERE day BETWEEN ? AND ? ORDER BY day ASC`, [range.start, range.end]).catch(() => []),
+        db.query(`SELECT day,kind,key,val,meta FROM daily_bio WHERE day BETWEEN ? AND ?`, [range.start, range.end]).catch(() => [])
+      ]);
+      const soreRecent = bioRows.val.filter(b => b.kind === 'soreness' && b.day >= dayOff(3));
+      calDays.val = mergeByDay(range.start, range.end, ses, sch, bio, sessRows.val, soreRecent, readySnap.val.score);
+    } finally { calLoading = false; }
+  };
+
+  const moveScheduleRow = async (row, targetDay) => {
+    if (!canPlan() || !row || !targetDay || row.day === targetDay) { moveRow.val = null; return; }
+    const oldDay = row.day, delta = diffDays(oldDay, targetDay), sp = row.sp || jParse(row.spec, {});
+    const nextSp = { ...sp, status: sp.status === 'done' ? 'done' : 'planned', shiftedFrom: oldDay };
+    await db.exec(`UPDATE schedule SET day=?,spec=? WHERE id=?`, [targetDay, JSON.stringify(nextSp), row.id], ['schedule']);
+    moveRow.val = null;
+    if (sp.blockId && delta !== 0) {
+      const siblings = await db.query(`SELECT * FROM schedule WHERE id!=? AND day>=?`, [row.id, oldDay]).catch(() => []);
+      const blockRows = siblings.filter(r => jParse(r.spec, {}).blockId === sp.blockId);
+      if (blockRows.length) {
+        shiftOffer.val = { title: sp.title || row.kind, delta, rows: blockRows };
+      } else shiftOffer.val = null;
+    } else shiftOffer.val = null;
+    ui.toast(`Moved "${sp.title || row.kind}" to ${targetDay}`);
+    await recompute();
+    await loadCalendar();
+  };
+
+  const applyBlockShift = async offer => {
+    if (!canPlan() || !offer?.rows?.length) { shiftOffer.val = null; return; }
+    const stmts = offer.rows.map(r => {
+      const sp = { ...jParse(r.spec, {}), shiftedFrom: r.day };
+      return [`UPDATE schedule SET day=?,spec=? WHERE id=?`, [addDays(r.day, offer.delta), JSON.stringify(sp), r.id]];
+    });
+    await db.batch(stmts, ['schedule']);
+    shiftOffer.val = null;
+    ui.toast(`Shifted ${stmts.length} remaining block item(s) by ${offer.delta > 0 ? '+' : ''}${offer.delta}d`);
+    await recompute();
+    await loadCalendar();
+  };
+
+  const adaptScheduleItem = async (row, mode) => {
+    if (!canPlan()) return;
+    const sp = row.sp || jParse(row.spec, {});
+    if (mode === 'scale') {
+      const nextSp = { ...sp, loadMul: 0.75, adapted: true };
+      await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify(nextSp), row.id], ['schedule']);
+      ui.toast(`Scaled "${sp.title || row.kind}" to 75% load`);
+    } else if (mode === 'swap') {
+      const nextDay = addDays(row.day, 1);
+      await moveScheduleRow(row, nextDay);
+      await upsertSched({
+        id: `adapt_${row.day}_${row.id}`, day: row.day, start_m: row.start_m ?? null, dur_m: 20, prio: 3,
+        kind: 'recovery', tpl_id: null, spec: { title: 'Mobility / Recovery (Adapted)', status: 'planned', adaptedFrom: row.id }
+      });
+      ui.toast(`Swapped to recovery & pushed "${sp.title || row.kind}" to ${nextDay}`);
+    }
+    await recompute();
+    await loadCalendar();
+  };
+
+  const reconcileSchedule = async d => {
+    if (!canPlan() || !d?.id || d.deleted || d.updated) return;
+    let day = d.day, kind = d.kind;
+    if (!day || !kind) {
+      const s = (await db.query(`SELECT day,kind FROM sessions WHERE id=?`, [d.id]).catch(() => []))[0];
+      if (!s) return;
+      day = day || s.day; kind = kind || s.kind;
+    }
+    let hit = null;
+    if (d.sched_id) {
+      hit = (await db.query(`SELECT * FROM schedule WHERE id=?`, [d.sched_id]).catch(() => []))[0];
+    } else if (['cardio', 'strength', 'kine', 'recovery'].includes(kind)) {
+      const rows = await db.query(`SELECT * FROM schedule WHERE day=? AND kind=?`, [day, kind]).catch(() => []);
+      rows.sort((a, b) => (a.start_m ?? 9999) - (b.start_m ?? 9999) || (a.prio ?? 9) - (b.prio ?? 9));
+      hit = rows.find(r => { const st = jParse(r.spec, {}).status; return !st || st === 'planned' || st === 'shifted'; });
+    }
+    if (!hit) return;
+    const sp = jParse(hit.spec, {});
+    if (sp.status === 'done' && sp.sessionId === d.id) return;
+    await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify({ ...sp, status: 'done', sessionId: d.id }), hit.id], ['schedule']);
+  };
+
+  const exportIcs = async (includeDone = true) => {
+    const range = calRange.val;
+    const rows = await db.query(`SELECT * FROM schedule WHERE day BETWEEN ? AND ? ORDER BY day ASC`, [range.start, range.end]).catch(() => []);
+    const doneRows = includeDone ? await db.query(`SELECT id,day,kind,sport,dur_s,srpe,trimp FROM sessions WHERE day BETWEEN ? AND ? AND kind!='ckpt' ORDER BY ts ASC`, [range.start, range.end]).catch(() => []) : [];
+    const dStr = d => d.replace(/-/g, '');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Zero-Cloud Pocket Hub//Calendar//EN', 'CALSCALE:GREGORIAN'];
+    for (const r of rows) {
+      const sp = jParse(r.spec, {});
+      lines.push('BEGIN:VEVENT', `UID:${r.id}@pocket-hub`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dStr(r.day)}`, `DTEND;VALUE=DATE:${dStr(addDays(r.day, 1))}`,
+        `SUMMARY:${icsEsc(`${sp.status === 'done' ? '[Done] ' : ''}${sp.title || r.kind.toUpperCase()}`)}`,
+        `DESCRIPTION:${icsEsc(`Kind: ${r.kind}${sp.loadEst ? ` | Est Load: ${sp.loadEst} AU` : ''}${sp.loadMul ? ` | Scale: ${Math.round(sp.loadMul * 100)}%` : ''}`)}`,
+        'END:VEVENT');
+    }
+    for (const s of doneRows) {
+      lines.push('BEGIN:VEVENT', `UID:${s.id}@pocket-hub`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${dStr(s.day)}`, `DTEND;VALUE=DATE:${dStr(addDays(s.day, 1))}`,
+        `SUMMARY:${icsEsc(`[Completed] ${s.sport || s.kind} (${Math.round((s.dur_s || 0) / 60)}m)`)}`,
+        `DESCRIPTION:${icsEsc(`Load: ${Math.round(s.srpe ?? s.trimp ?? 0)} AU`)}`,
+        'END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = `pocket-calendar-${range.start}_${range.end}.ics`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5e3);
+    ui.toast(`Exported ${rows.length + doneRows.length} event(s) (.ics)`);
   };
 
   const recompute = async () => {
@@ -438,13 +697,15 @@ export default function init(ctx) {
     computing = true;
     try {
       const today = isoDay(), cut60 = dayOff(60), cutTs = Date.now() - 62 * 864e5;
-      const [bio, sess, cfgs, schedRows] = await Promise.all([
+      const miniStart = dayOff(3), miniEnd = addDays(today, 3);
+      const [bio, sess, cfgs, schedMini] = await Promise.all([
         db.query(`SELECT day,kind,key,val,meta,prio FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cut60]).catch(() => []),
         db.query(`SELECT id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,src FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => []),
         db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('price_quote','paywall_snooze')`).catch(() => []),
-        db.query(`SELECT id,day,start_m,dur_m,prio,kind,tpl_id,spec FROM schedule WHERE day=? ORDER BY start_m ASC`, [today]).catch(() => [])
+        db.query(`SELECT * FROM schedule WHERE day BETWEEN ? AND ? ORDER BY day ASC`, [miniStart, miniEnd]).catch(() => [])
       ]);
       bioRows.val = bio; sessRows.val = sess;
+      const schedRows = schedMini.filter(r => r.day === today).sort((a, b) => (a.start_m ?? 9999) - (b.start_m ?? 9999));
       const cfgMap = Object.fromEntries(cfgs.map(c => [c.k, c.v]));
       quoteSnap.val = jParse(cfgMap.price_quote, null);
       paywallSnoozeTs.val = Number(cfgMap.paywall_snooze || 0);
@@ -591,7 +852,7 @@ export default function init(ctx) {
 
       const plannedToday = schedRows.filter(r => {
         const sp = jParse(r.spec, {});
-        return sp.status !== 'done' && sp.status !== 'shifted' && ['cardio', 'strength', 'kine'].includes(r.kind);
+        return sp.status !== 'done' && sp.status !== 'shifted' && sp.status !== 'skipped' && ['cardio', 'strength', 'kine'].includes(r.kind);
       });
       const lowReadiness = score < 55 || ctxFlags.includes('illness') || ctxFlags.includes('injury');
       const reschedOffer = lowReadiness && plannedToday.length && reschedDismissDay !== today ? {
@@ -748,7 +1009,7 @@ export default function init(ctx) {
         }
       }
 
-      // --- 12-Muscle Exponential Decay & 7-Day Calendar ---
+      // --- 12-Muscle Exponential Decay & Embedded Home 7d Mini-Strip (-3d .. Today .. +3d) ---
       const soreRecent = bio.filter(b => b.kind === 'soreness' && b.day >= dayOff(3));
       const soreToday = Object.fromEntries(soreRecent.filter(r => r.day === today).map(r => [r.key, { sev: r.val || 0, sets: jParse(r.meta, {}).sets || 0 }]));
       for (const s of sess.filter(x => x.day === today)) {
@@ -762,6 +1023,10 @@ export default function init(ctx) {
       });
       state.muscleReadiness = nowRec;
       musSnap.val = { now: nowRec, cal7, sore: soreToday, latestSess: sess[0] || null };
+
+      const miniSes = sess.filter(s => s.day >= miniStart && s.day <= miniEnd);
+      const miniBio = bio.filter(b => b.day >= miniStart && b.day <= miniEnd);
+      miniDays.val = mergeByDay(miniStart, miniEnd, miniSes, schedMini, miniBio, sess, soreRecent, score);
     } finally { computing = false; }
   };
 
@@ -798,6 +1063,183 @@ export default function init(ctx) {
     ));
   };
 
+  // --- UNIFIED DAY-INSPECTOR SHEET ---
+  const openDaySheet = async day => {
+    const [ses, sch, bio, cat] = await Promise.all([
+      db.query(`SELECT id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,src FROM sessions WHERE day=? AND kind!='ckpt' ORDER BY ts ASC`, [day]).catch(() => []),
+      db.query(`SELECT * FROM schedule WHERE day=?`, [day]).catch(() => []),
+      db.query(`SELECT day,kind,key,val,meta FROM daily_bio WHERE day=?`, [day]).catch(() => []),
+      canPlan() ? db.query(`SELECT id,kind,name,muscles,spec FROM catalog WHERE kind IN ('interval','tpl','kine') LIMIT 100`).catch(() => []) : Promise.resolve([])
+    ]);
+    const soreRecent = bioRows.val.filter(b => b.kind === 'soreness' && b.day >= dayOff(3));
+    const cell = mergeByDay(day, day, ses, sch, bio, sessRows.val, soreRecent, readySnap.val.score)[0];
+    const isOwner = canOwn(), mayPlan = canPlan(), todayStr = isoDay();
+    const wkLbl = DAYS_LBL[dowOf(day)];
+    let sh = null;
+    const refreshBoth = async () => { await recompute(); await loadCalendar(); };
+
+    const toggleRem = async r => {
+      if (!canOwn()) return;
+      const sp = r.sp || jParse(r.spec, {});
+      if (sp.notifyId) {
+        mesh?.rpc?.('notify', 'cancel', [[sp.notifyId]]).catch?.(() => {});
+        notify?.cancel?.([sp.notifyId]);
+        delete sp.notifyId;
+        await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify(sp), r.id], ['schedule']);
+        ui.toast('Reminder cleared');
+      } else {
+        const nid = `cal:${r.id}`, mins = normMin((r.start_m ?? 480) - 15);
+        const at = Date.parse(`${r.day}T00:00:00`) + mins * 6e4;
+        const payload = { id: nid, at, title: sp.title || `Planned ${r.kind}`, body: `Scheduled for ${r.day}` };
+        mesh?.rpc?.('notify', 'schedule', [payload]).catch?.(() => {});
+        notify?.schedule?.(payload);
+        await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify({ ...sp, notifyId: nid }), r.id], ['schedule']);
+        ui.toast(`Reminder set for ${r.day} ${fmtMin(mins)}`);
+      }
+      await refreshBoth(); sh?.close?.(); openDaySheet(day);
+    };
+
+    const toggleDayCtx = async flag => {
+      if (!canOwn()) return;
+      const cur = cell.bio.ctx || [];
+      const nextCtx = cur.includes(flag) ? cur.filter(x => x !== flag) : [...cur, flag];
+      await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'readiness','main',?,?,1)`,
+        [day, cell.bio.readiness ?? 3, JSON.stringify({ ctx: nextCtx })], ['daily_bio']);
+      events.emit('biometrics:daily', { day, kind: 'readiness' });
+      await refreshBoth(); sh?.close?.(); openDaySheet(day);
+    };
+
+    const tplSel = h.select({ style: 'max-width:200px' },
+      h.option({ value: '' }, 'Custom / Manual entry'),
+      ...cat.map(c => h.option({ value: c.id }, `[${c.kind}] ${c.name}`))
+    );
+    const kindSel = h.select({}, ...CAL_KINDS.map(k => h.option({ value: k }, k)));
+    const titleIn = h.input({ type: 'text', placeholder: 'Title (e.g. Tempo Run / 10K Race)', style: 'flex:1;min-width:140px' });
+    const taperChk = h.input({ type: 'checkbox', checked: true });
+    const taperDays = h.select({}, h.option({ value: '7' }, '7d Taper'), h.option({ value: '14' }, '14d Taper'));
+    const showTaper = vState(false);
+    kindSel.addEventListener('change', () => { showTaper.val = kindSel.value === 'race'; });
+
+    sh = ui.sheet(h.div({ style: 'display:grid;gap:10px' },
+      h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px' },
+        h.h3({ style: 'margin:0' }, `${wkLbl} · ${day}${day === todayStr ? ' (Today)' : ''}`),
+        h.small([
+          day === todayStr ? `Readiness ${readySnap.val.score}/100` : cell.bio.readiness != null ? `Feel ${cell.bio.readiness}/5` : '',
+          cell.projRec ? `Proj. Rec ${cell.projRec.avg}%` : '',
+          cell.cycleLbl ? `Cycle: ${cell.cycleLbl}` : ''
+        ].filter(Boolean).join(' · '))
+      ),
+      h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:4px' },
+        h.div({ style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px' },
+          h.small([
+            cell.bio.hrvMs != null ? `HRV ${cell.bio.hrvMs}ms${cell.bio.hrvDip ? '↓' : ''}` : 'HRV —',
+            cell.bio.rhr != null ? `RHR ${cell.bio.rhr}` : '',
+            cell.bio.slpH != null ? `Sleep ${cell.bio.slpH}h${cell.bio.slpDip ? '↓' : ''}` : 'Sleep —',
+            cell.bio.steps != null ? `${cell.bio.steps.toLocaleString()} steps` : '',
+            cell.bio.soreCount ? `${cell.bio.soreCount} sore` : ''
+          ].filter(Boolean).join(' · ')),
+          h.button({ style: 'padding:2px 8px;font-size:11px', onclick: () => { sh?.close?.(); state.activeView = 'rec-hub'; } }, 'Soreness')
+        ),
+        isOwner ? h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' },
+          ...CONTEXTS.map(c => h.button({ 'data-on': () => cell.bio.ctx.includes(c), style: 'padding:1px 6px;font-size:11px', onclick: () => toggleDayCtx(c) }, c))
+        ) : (cell.bio.ctx.length ? h.small(`Context: ${cell.bio.ctx.join(', ')}`) : null)
+      ),
+      cell.done.length ? h.div({ style: 'display:grid;gap:6px' },
+        h.b('Completed Sessions'),
+        ...cell.done.map(s => h.div({ class: 'pk-card', style: `padding:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;border-left:4px solid ${KIND_COL[s.kind] || '#64748b'}` },
+          h.div({ style: 'cursor:pointer;flex:1', onclick: () => { sh?.close?.(); openReportSheet(s.id); } },
+            h.b(`${s.sport || s.kind}${s.pr ? ' ★PR' : ''}`),
+            h.div(h.small(`${Math.round((s.dur_s || 0) / 60)}m · ${s.load} AU · ${s.src || 'live'}`))
+          ),
+          (s.kind === 'cardio' || s.met.distM > 0) ? h.button({
+            style: 'padding:2px 8px;font-size:11px',
+            title: 'Inspect / Edit Track on OSM Map',
+            onclick: () => { sh?.close?.(); events.emit('cardio:track', { id: s.id, sessionId: s.id }); }
+          }, 'Track Map') : null
+        ))
+      ) : null,
+      h.div({ style: 'display:grid;gap:6px' },
+        h.b(`Planned (${cell.plan.length})`),
+        cell.plan.length ? h.div({ style: 'display:grid;gap:6px' }, ...cell.plan.map(r => {
+          const sp = r.sp, col = KIND_COL[r.kind] || '#64748b', launchable = ['cardio', 'strength', 'kine'].includes(r.kind) && sp.status !== 'done';
+          return h.div({ class: 'pk-card', style: `padding:8px;display:grid;gap:6px;border:1px dashed ${col}` },
+            h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap' },
+              h.span(h.b(sp.title || r.kind.toUpperCase()), sp.loadMul ? h.small(` · ${Math.round(sp.loadMul * 100)}% scale`) : ''),
+              h.small(`${r.kind} · ${sp.status || 'planned'}${sp.blockId ? ` · #${sp.blockId.slice(-5)}` : ''}`)
+            ),
+            r.adaptReason ? h.small({ style: 'color:#f59e0b' }, `Auto-Adapt suggested: ${r.adaptReason}`) : null,
+            h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' },
+              launchable && isOwner ? h.button({
+                'data-on': 'true', style: 'padding:2px 8px;font-size:11px',
+                onclick: () => {
+                  const view = r.kind === 'cardio' ? 'cardio-live' : r.kind === 'kine' ? 'kine-play' : 'str-log';
+                  sh?.close?.();
+                  events.emit('nav:change', { view, launch: { kind: r.kind, tpl_id: r.tpl_id, sched_id: r.id, spec: sp } });
+                }
+              }, 'Start Now') : null,
+              r.adaptReason && mayPlan ? h.button({ style: 'padding:2px 8px;font-size:11px', onclick: async () => { await adaptScheduleItem(r, 'swap'); sh?.close?.(); } }, 'Swap +1d') : null,
+              r.adaptReason && mayPlan ? h.button({ style: 'padding:2px 8px;font-size:11px', onclick: async () => { await adaptScheduleItem(r, 'scale'); sh?.close?.(); openDaySheet(day); } }, 'Scale 75%') : null,
+              mayPlan && sp.status !== 'done' ? h.button({ style: 'padding:2px 8px;font-size:11px', onclick: () => { moveRow.val = r; sh?.close?.(); state.activeView = 'calendar'; } }, 'Move') : null,
+              mayPlan && sp.status !== 'done' ? h.button({
+                style: 'padding:2px 8px;font-size:11px',
+                onclick: async () => {
+                  const st = sp.status === 'skipped' ? 'planned' : 'skipped';
+                  await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify({ ...sp, status: st }), r.id], ['schedule']);
+                  await refreshBoth(); sh?.close?.(); openDaySheet(day);
+                }
+              }, sp.status === 'skipped' ? 'Unskip' : 'Skip') : null,
+              isOwner && sp.status !== 'done' ? h.button({ style: 'padding:2px 8px;font-size:11px', onclick: () => toggleRem(r) }, sp.notifyId ? 'Clear Alert' : 'Remind') : null,
+              mayPlan ? h.button({
+                style: 'padding:2px 8px;font-size:11px',
+                onclick: async () => {
+                  await db.exec(`DELETE FROM schedule WHERE id=?`, [r.id], ['schedule']);
+                  await refreshBoth(); sh?.close?.(); openDaySheet(day);
+                }
+              }, 'Delete') : null
+            )
+          );
+        })) : h.small('Nothing scheduled for this day.')
+      ),
+      mayPlan ? h.details({ class: 'pk-card', style: 'padding:8px' },
+        h.summary('Quick Add Workout, Race or Context'),
+        h.div({ style: 'display:grid;gap:6px;margin-top:8px' },
+          cat.length ? h.label('Template ', tplSel) : null,
+          h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, kindSel, titleIn),
+          () => showTaper.val ? h.div({ style: 'display:flex;gap:8px;align-items:center;font-size:12px' },
+            h.label(taperChk, ' Auto-add Taper ribbon'), taperDays
+          ) : null,
+          h.button({
+            'data-on': 'true',
+            onclick: async () => {
+              if (!canPlan()) return;
+              const picked = cat.find(c => c.id === tplSel.value);
+              const kind = picked ? (picked.kind === 'interval' ? 'cardio' : picked.kind === 'tpl' ? 'strength' : 'kine') : kindSel.value;
+              const title = titleIn.value.trim() || picked?.name || kind.toUpperCase();
+              const id = `sch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+              const blockId = kind === 'race' ? `race_${id.slice(-6)}` : undefined;
+              await upsertSched({
+                id, day, kind, tpl_id: picked?.id || null,
+                spec: { title, status: 'planned', blockId, muscles: picked?.muscles ? jParse(picked.muscles, []) : undefined }
+              });
+              if (kind === 'race' && taperChk.checked) {
+                const n = Number(taperDays.value) || 7;
+                const stmts = [];
+                for (let i = n; i >= 1; i--) {
+                  const td = addDays(day, -i);
+                  stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,NULL,?)`,
+                    [`tap_${blockId}_${i}`, td, 'taper', JSON.stringify({ title: `Taper D-${i} (${title})`, status: 'planned', blockId, loadMul: 0.65 })]]);
+                }
+                if (stmts.length) await db.batch(stmts, ['schedule']);
+              }
+              ui.toast(`Scheduled "${title}" on ${day}`);
+              await refreshBoth(); sh?.close?.(); openDaySheet(day);
+            }
+          }, 'Add to Calendar')
+        )
+      ) : h.small('Read-only calendar view — scheduling disabled.')
+    ));
+  };
+
   // --- SVG HELPERS ---
   const buildAnatomySvg = (recMap, focusMuscles = []) => {
     const color = m => {
@@ -824,6 +1266,179 @@ export default function init(ctx) {
   };
 
   // --- FACET RENDERS ---
+  const renderMiniStrip = () => {
+    const list = miniDays.val, todayStr = isoDay();
+    if (!list.length) return null;
+    return h.div({ style: 'display:grid;grid-template-columns:repeat(7,1fr);gap:3px' }, ...list.map(d => {
+      const isToday = d.day === todayStr;
+      const tint = d.projRec ? (d.projRec.avg >= 80 ? '#10b98122' : d.projRec.avg >= 55 ? '#f59e0b22' : '#ef444422')
+        : (d.bio.readiness != null ? (d.bio.readiness >= 4 ? '#10b98122' : d.bio.readiness >= 3 ? '#f59e0b22' : '#ef444422') : '#8881');
+      return h.button({
+        style: `padding:4px 2px;display:grid;place-items:center;gap:2px;background:${tint};border:${isToday ? '2px solid var(--ac)' : '1px solid #8883'};border-radius:6px;font-size:10px`,
+        title: `${d.day} · Tap to inspect`,
+        onclick: () => openDaySheet(d.day)
+      },
+        h.span(DAYS_LBL[dowOf(d.day)]),
+        h.b(d.day.slice(8)),
+        h.div({ style: 'display:flex;gap:2px;height:6px;align-items:center' },
+          ...d.done.slice(0, 3).map(s => h.span({ style: `width:5px;height:5px;border-radius:50%;background:${KIND_COL[s.kind] || '#64748b'}` })),
+          ...d.plan.filter(p => p.sp.status !== 'done').slice(0, 3).map(p => h.span({ style: `width:5px;height:5px;border-radius:50%;border:1px solid ${KIND_COL[p.kind] || '#64748b'}` })),
+          d.hasPr ? h.span({ style: 'width:5px;height:5px;background:#eab308;border-radius:1px' }) : null
+        )
+      );
+    }));
+  };
+
+  const renderCalendar = () => {
+    loadCalendar();
+    const shiftAnchor = n => {
+      const a = calAnchor.val, lens = calLens.val;
+      if (lens === 'week') calAnchor.val = addDays(a, n * 7);
+      else if (lens === 'agenda') calAnchor.val = addDays(a, n * 28);
+      else {
+        const d = new Date(Date.parse(a.slice(0, 7) + '-15T12:00:00Z'));
+        d.setUTCMonth(d.getUTCMonth() + n);
+        calAnchor.val = d.toISOString().slice(0, 10);
+      }
+      loadCalendar();
+    };
+    const pillEl = (p, compact = false) => {
+      const col = KIND_COL[p.kind] || '#64748b', isDone = p.sp.status === 'done', isSkip = p.sp.status === 'skipped';
+      const title = p.sp.title || p.kind;
+      return h.div({
+        draggable: canPlan() && !isDone,
+        title: `${title} (${p.kind}${p.adaptReason ? ` · ${p.adaptReason}` : ''})`,
+        style: `font-size:${compact ? '9.5px' : '11px'};padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:${isSkip ? 0.45 : 1};border:${isDone ? '1px solid ' + col : '1px dashed ' + col};background:${['deload', 'taper', 'race'].includes(p.kind) ? col + '33' : 'transparent'};cursor:${canPlan() && !isDone ? 'grab' : 'pointer'}`,
+        ondragstart: e => { if (!canPlan() || isDone) return; dragRow = p; e.dataTransfer?.setData('text/plain', p.id); e.stopPropagation(); },
+        ondragend: () => { dragRow = null; },
+        onclick: e => { e.stopPropagation(); if (moveRow.val) moveScheduleRow(moveRow.val, p.day); else openDaySheet(p.day); }
+      }, `${isDone ? '✓ ' : p.adaptReason ? '⚠ ' : ''}${title}`);
+    };
+    const doneEl = (s, compact = false) => h.div({
+      title: `${s.sport || s.kind} · ${s.load} AU`,
+      style: `font-size:${compact ? '9.5px' : '11px'};padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:${KIND_COL[s.kind] || '#64748b'}`,
+      onclick: e => { e.stopPropagation(); if (moveRow.val) moveScheduleRow(moveRow.val, s.day); else openDaySheet(s.day); }
+    }, `${s.pr ? '★ ' : ''}${s.sport || s.kind}`);
+
+    return h.div({ style: 'display:grid;gap:10px' },
+      h.div({ class: 'pk-card', style: 'padding:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap' },
+        h.div({ style: 'display:flex;gap:4px;align-items:center' },
+          h.button({ style: 'padding:2px 8px', onclick: () => shiftAnchor(-1) }, '‹'),
+          h.button({ style: 'padding:2px 8px', onclick: () => { calAnchor.val = isoDay(); loadCalendar(); } }, 'Today'),
+          h.button({ style: 'padding:2px 8px', onclick: () => shiftAnchor(1) }, '›'),
+          () => h.b({ style: 'margin-left:6px;font-size:13px' }, calLens.val === 'week' ? `${calRange.val.start.slice(5)}–${calRange.val.end.slice(5)}` : calAnchor.val.slice(0, 7))
+        ),
+        h.div({ style: 'display:flex;gap:4px;align-items:center;flex-wrap:wrap' },
+          ...['month', 'week', 'agenda'].map(l => h.button({
+            'data-on': () => calLens.val === l, style: 'padding:2px 8px;font-size:12px',
+            onclick: () => { calLens.val = l; loadCalendar(); }
+          }, l[0].toUpperCase() + l.slice(1))),
+          h.label({ style: 'font-size:11px;margin-left:4px' },
+            h.input({ type: 'checkbox', checked: () => calIncludeDone.val, onchange: e => { calIncludeDone.val = e.target.checked; } }), ' Done'
+          ),
+          h.button({ style: 'padding:2px 8px;font-size:11px', onclick: () => exportIcs(calIncludeDone.val) }, '.ics')
+        )
+      ),
+      () => moveRow.val ? h.div({ class: 'pk-card', style: 'padding:6px 10px;border-color:var(--ac);display:flex;justify-content:space-between;align-items:center' },
+        h.small(`Tap target day to move "${jParse(moveRow.val.spec, {}).title || moveRow.val.kind}"`),
+        h.button({ style: 'padding:2px 8px;font-size:11px', onclick: () => { moveRow.val = null; } }, 'Cancel')
+      ) : null,
+      () => shiftOffer.val ? h.div({ class: 'pk-card', style: 'padding:6px 10px;border-color:#f59e0b;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap' },
+        h.small(`Moved "${shiftOffer.val.title}" (${shiftOffer.val.delta > 0 ? '+' : ''}${shiftOffer.val.delta}d). Shift ${shiftOffer.val.rows.length} remaining block item(s)?`),
+        h.div({ style: 'display:flex;gap:4px' },
+          h.button({ 'data-on': 'true', style: 'padding:2px 8px;font-size:11px', onclick: () => applyBlockShift(shiftOffer.val) }, `Shift ${shiftOffer.val.delta > 0 ? '+' : ''}${shiftOffer.val.delta}d`),
+          h.button({ style: 'padding:2px 8px;font-size:11px', onclick: () => { shiftOffer.val = null; } }, 'Skip')
+        )
+      ) : null,
+      () => {
+        const lens = calLens.val, days = calDays.val, todayStr = isoDay(), mk = calRange.val.monthKey, mayPlan = canPlan();
+        if (!days.length) return h.div({ class: 'pk-card' }, h.small('Loading calendar…'));
+
+        if (lens === 'month') {
+          return h.div({ style: 'display:grid;gap:4px' },
+            h.div({ style: 'display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:11px;opacity:0.7' },
+              ...MON_LBL.map(w => h.span(w))
+            ),
+            h.div({ style: 'display:grid;grid-template-columns:repeat(7,1fr);gap:3px' }, ...days.map(d => {
+              const inMo = d.day.slice(0, 7) === mk, isToday = d.day === todayStr;
+              const recTint = d.projRec ? (d.projRec.avg >= 80 ? '#10b98114' : d.projRec.avg >= 55 ? '#f59e0b14' : '#ef444418') : 'transparent';
+              const badges = [
+                d.bio.slpDip ? 'Z↓' : '',
+                d.bio.hrvDip ? 'H↓' : '',
+                d.bio.ctx[0] ? d.bio.ctx[0].slice(0, 3) : '',
+                d.cycleLbl && d.cycleLbl.includes('luteal') ? 'Lu' : ''
+              ].filter(Boolean);
+              return h.div({
+                style: `min-height:74px;padding:3px;border-radius:6px;background:${recTint};border:${isToday ? '2px solid var(--ac)' : moveRow.val ? '1px dashed var(--ac)' : '1px solid #8883'};opacity:${inMo ? 1 : 0.45};display:grid;align-content:start;gap:2px;cursor:pointer;overflow:hidden`,
+                ondragover: e => { if (mayPlan && dragRow) e.preventDefault(); },
+                ondrop: e => { e.preventDefault(); if (dragRow && mayPlan) { const r = dragRow; dragRow = null; moveScheduleRow(r, d.day); } },
+                onclick: () => moveRow.val ? moveScheduleRow(moveRow.val, d.day) : openDaySheet(d.day)
+              },
+                h.div({ style: 'display:flex;justify-content:space-between;align-items:center;font-size:10px' },
+                  h.b(d.day.slice(8)),
+                  h.small({ style: 'font-size:9px;opacity:0.8' }, badges.join(' '))
+                ),
+                ...d.done.slice(0, 2).map(s => doneEl(s, true)),
+                ...d.plan.slice(0, 2).map(p => pillEl(p, true)),
+                (d.done.length + d.plan.length) > 4 ? h.small({ style: 'font-size:9px;opacity:0.7' }, `+${d.done.length + d.plan.length - 4}`) : null
+              );
+            }))
+          );
+        }
+
+        if (lens === 'week') {
+          const maxLoad = Math.max(60, ...days.map(d => d.load));
+          return h.div({ style: 'display:grid;gap:6px' }, ...days.map(d => {
+            const isToday = d.day === todayStr, pct = Math.min(100, Math.round(d.load / maxLoad * 100));
+            return h.div({
+              class: 'pk-card',
+              style: `padding:8px;display:grid;gap:6px;border:${isToday ? '2px solid var(--ac)' : moveRow.val ? '1px dashed var(--ac)' : ''};cursor:pointer`,
+              ondragover: e => { if (mayPlan && dragRow) e.preventDefault(); },
+              ondrop: e => { e.preventDefault(); if (dragRow && mayPlan) { const r = dragRow; dragRow = null; moveScheduleRow(r, d.day); } },
+              onclick: () => moveRow.val ? moveScheduleRow(moveRow.val, d.day) : openDaySheet(d.day)
+            },
+              h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap' },
+                h.b(`${DAYS_LBL[dowOf(d.day)]} ${d.day.slice(5)}${isToday ? ' · Today' : ''}`),
+                h.small([
+                  d.load ? `${d.load} AU` : '',
+                  d.bio.slpH != null ? `Sleep ${d.bio.slpH}h` : '',
+                  d.bio.hrvMs != null ? `HRV ${d.bio.hrvMs}` : '',
+                  d.projRec ? `Rec ${d.projRec.avg}%` : '',
+                  d.bio.ctx.join('/')
+                ].filter(Boolean).join(' · '))
+              ),
+              d.load > 0 ? h.div({ style: 'height:6px;border-radius:3px;background:#8882;overflow:hidden' },
+                h.div({ style: `width:${pct}%;height:100%;background:var(--ac)` })
+              ) : null,
+              h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' },
+                ...d.done.map(s => doneEl(s, false)),
+                ...d.plan.map(p => pillEl(p, false))
+              )
+            );
+          }));
+        }
+
+        // Agenda List
+        const items = days.filter(d => d.done.length || d.plan.length || d.bio.ctx.length || d.day === todayStr);
+        return h.div({ style: 'display:grid;gap:6px' },
+          ...(items.length ? items.map(d => h.div({ class: 'pk-card', style: `padding:8px;display:grid;gap:6px;border-color:${d.day === todayStr ? 'var(--ac)' : ''}` },
+            h.div({ style: 'display:flex;justify-content:space-between;align-items:center;cursor:pointer', onclick: () => openDaySheet(d.day) },
+              h.b(`${DAYS_LBL[dowOf(d.day)]} · ${d.day}${d.day === todayStr ? ' (Today)' : ''}`),
+              h.small(d.projRec ? `Proj Rec ${d.projRec.avg}%` : d.load ? `${d.load} AU` : d.bio.ctx.join(', '))
+            ),
+            h.div({ style: 'display:grid;gap:4px' },
+              ...d.done.map(s => doneEl(s, false)),
+              ...d.plan.map(p => h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+                h.div({ style: 'flex:1;min-width:0' }, pillEl(p, false)),
+                p.adaptReason && mayPlan ? h.button({ style: 'padding:1px 6px;font-size:10px', onclick: () => adaptScheduleItem(p, 'swap') }, 'Adapt') : null
+              ))
+            )
+          )) : [h.small({ class: 'pk-card' }, 'No scheduled or completed items in this window.')])
+        );
+      }
+    );
+  };
+
   const renderHomeReadiness = () => h.div({ style: 'display:grid;gap:8px' },
     () => {
       const r = readySnap.val, l = loadSnap.val, m = musSnap.val.now, ins = insightSnap.val, pCur = profSnap.val;
@@ -846,6 +1461,7 @@ export default function init(ctx) {
         }
       };
       return h.div({ style: 'display:grid;gap:6px' },
+        renderMiniStrip(),
         h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap' },
           h.span(h.b(`Readiness ${r.score}/100`), !isOwner ? h.small({ style: 'margin-left:6px;color:#f59e0b' }, `[${state.activeRole || 'read-only'}]`) : null),
           h.small(`${l.wkLoad} AU · ${l.whoMin}m WHO · EWMA ${l.ratio}x`)
@@ -919,7 +1535,7 @@ export default function init(ctx) {
             'data-on': 'true',
             onclick: async () => {
               await patchProf({ 'goals.steps': Math.max(500, +tIn.value || 8000), 'goals.streak': stCheck.checked }, 'manual');
-              sh.close();
+              sh?.close?.();
             }
           }, 'Save')
         ) : h.small(`Target: ${s.target.toLocaleString()} steps (read-only)`),
@@ -1122,20 +1738,18 @@ export default function init(ctx) {
 
     return h.div({ style: 'display:grid;gap:12px' },
       h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
-        h.div({ style: 'display:flex;gap:6px;align-items:center' },
+        h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
           h.b({ style: 'margin-right:auto' }, '12-Muscle Anatomy & 36–72h Decay'),
           h.button({ 'data-on': () => activeMode.val === 'recovery', onclick: () => { activeMode.val = 'recovery'; } }, 'Recovery'),
           h.button({ 'data-on': () => activeMode.val === 'focus', onclick: () => { activeMode.val = 'focus'; } }, 'Active Focus'),
+          h.button({ onclick: () => { state.activeView = 'calendar'; } }, 'Calendar'),
           h.button({ onclick: () => openReportSheet() }, 'Last Report')
         ),
         () => {
           const focus = state.kineActive?.muscle ? [state.kineActive.muscle] : jParse(musSnap.val.latestSess?.details, {}).muscles || [];
           ui.slotSvg(svgHost, buildAnatomySvg(musSnap.val.now, focus));
           return svgHost;
-        },
-        () => h.div({ style: 'display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center' }, ...musSnap.val.cal7.map(c =>
-          h.div({ class: 'pk-card', style: 'padding:4px' }, h.small(c.day.slice(5)), h.div(h.b(`${c.avg}%`)))
-        ))
+        }
       ),
       h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.b('Soreness (Tap 0–3) & Hard Sets'),
@@ -1357,6 +1971,7 @@ export default function init(ctx) {
     }
     const id = String(a?.id || '');
     if (/^(jitai:)?(sleep|jetlag)/.test(id) && a?.actionId === 'OPEN') state.activeView = 'sleep-suite';
+    else if (id.startsWith('cal:') && a?.actionId === 'OPEN') state.activeView = 'calendar';
   };
 
   events.on('ble:hr', f => {
@@ -1378,21 +1993,28 @@ export default function init(ctx) {
 
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('vault_items')) entRev.val++;
-    if (tags.includes('*') || tags.includes('daily_bio') || tags.includes('sessions') || tags.includes('schedule') || tags.includes('kv_cfg') || tags.includes('profile') || tags.includes('vault_items')) recompute();
+    if (tags.includes('*') || tags.includes('daily_bio') || tags.includes('sessions') || tags.includes('schedule') || tags.includes('kv_cfg') || tags.includes('profile') || tags.includes('vault_items')) {
+      recompute();
+      loadCalendar();
+    }
   });
   events.on('entitle:changed', () => { entRev.val++; });
-  events.on('backup:restored', () => { entRev.val++; recompute(); });
+  events.on('backup:restored', () => { entRev.val++; recompute(); loadCalendar(); });
   events.on('biometrics:daily', async d => {
     await recompute();
+    loadCalendar();
     if (d?.kind !== 'hrv') maybeProposeMorningHrv(false);
     else recordJitai('morning_hrv', 'acted', { via: 'sync' });
   });
   events.on('wearable:sync', async () => {
     await recompute();
+    loadCalendar();
     maybeProposeMorningHrv(false);
   });
   events.on('training:load', async d => {
+    if (d?.id && !d.deleted && !d.updated) await reconcileSchedule(d);
     await recompute();
+    loadCalendar();
     if (d?.id && !d.deleted && !d.updated) {
       if (!reportMute) openReportSheet(d.id);
       scheduleRecoveryNudge();
@@ -1401,7 +2023,7 @@ export default function init(ctx) {
   events.on('notify:action', onNotifAction);
   events.on('native:action', onNotifAction);
 
-  const dispose = () => { coolClockOff?.(); coolClockOff = null; clearRecNudge(); stopNightstand(); };
+  const dispose = () => { coolClockOff?.(); coolClockOff = null; clearRecNudge(); stopNightstand(); dragRow = null; };
   defer(dispose);
   recompute();
 
@@ -1409,6 +2031,7 @@ export default function init(ctx) {
     facets: [
       { kind: 'widget', id: 'readiness', title: 'Readiness & Load', prio: 10, render: renderHomeReadiness },
       { kind: 'widget', id: 'steps', title: 'Daily Steps', prio: 25, render: renderStepsWidget },
+      { kind: 'tab', id: 'calendar', pillar: 'Train', title: 'Calendar', render: renderCalendar },
       { kind: 'tab', id: 'sleep-suite', pillar: 'Sleep', title: 'Sleep & SCS', render: renderSleep },
       { kind: 'tab', id: 'rec-hub', pillar: 'Recovery', title: 'Anatomy & Recovery', render: renderRecovery },
       { kind: 'tab', id: 'load-insights', pillar: 'Recovery', title: 'Load & Insights', render: renderLoadInsights },
