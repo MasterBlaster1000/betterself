@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 10 of 10 modules</div>
+    <div class="stats" id="stats">Showing 9 of 9 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/endurance.js  unified cardio training cartridge covering hr zones, live/interval recording, flexible quiet-hours-aware scheduling, quick logging, paginated crud, osm map editing, running/multi-sport pbs, fit/gpx/tcx i/o, adaptive jitai reminders, unified cross-platform entitlements, contextual paywalls, and cryptographic rbac.
@@ -176,33 +176,35 @@ Side effects: Writes to sessions, catalog, schedule, kv_cfg, and vault_items (ki
         
       </article>
 
-      <article class="card" data-search="features/vault.js  vault, identity, unified cross-platform entitlements, cryptographic rbac, contextual paywall &amp;amp; 3-tier pricing localization, w3c webauthn level 3 passkeys (prf hkdf key derivation &amp;amp; signal api), oauth 2.0 pkce/native sso (google, sign in with apple), guest preview privacy cloak &amp;amp; 45-day correlated biophysical seeder, smart notifications, adaptive jitai reminders, flexible scheduling &amp;amp; quiet hours preferences, opfs storage telemetry, passkey/pin/biometric exif-stripped photo gallery, zero-cloud store-zip backup/restore, and clinician summary exporter.
+      <article class="card" data-search="features/vault.js  vault, identity, master profile &amp;amp; day-0 staged onboarding, 30d persona evolution refresh, unified cross-platform entitlements, cryptographic rbac, contextual paywall &amp;amp; 3-tier pricing localization, w3c webauthn level 3 passkeys (prf hkdf key derivation &amp;amp; signal api), oauth 2.0 pkce/native sso (google, sign in with apple), guest preview privacy cloak &amp;amp; 45-day correlated biophysical seeder, smart notifications, adaptive jitai reminders, flexible scheduling &amp;amp; quiet hours preferences, opfs storage telemetry, passkey/pin/biometric exif-stripped photo gallery, zero-cloud store-zip backup/restore, and clinician summary exporter.
 
+manages the version-1 master profile (kv_cfg('profile'), state.profile, ctx.profile), launches a 2-step (&amp;lt;20s) day-0 onboarding modal when !state.profile.persona (persona, units, optional 60d wearable backfill, skippable birth year + equipment preset with 'day0' provenance and tanaka 'default' hrmax bootstrap), exposes a collapsible &amp;quot;master profile&amp;quot; editor with provenance badges (wearable/passive/manual/jit/day0/default), and monitors 30d+ session history on db:changed (sessions) to trigger ctx.profile.propose('persona', ...) when &amp;gt;35% of recent sessions fall outside the current persona focus.
 verifies offline cryptographic pck1.&amp;lt;claims&amp;gt;.&amp;lt;sig&amp;gt; capability grants (ed25519 / ecdsa p-256 against #app entitlementpubkey) and storekit 2 / google play billing companion transactions in vault_items(kind='grant'), computes p2p crdt grant unions with offline grace windows (exp + grace), ingests #grant= / #role= url hashes, and preserves ethical downgrade data sovereignty (local sqlite history, store-zip backups, and clinician reports remain permanently free).
 enforces bitmask role-based access control (owner, coach, clinician_ro, member, guest) across vault ui and write actions, and mints/revokes webcrypto-signed time-boxed clinician_ro (free) and coach (role:mint gated) delegation links stored in vault_items(kind='role').
 hosts the non-hostile contextual paywall sheet (paywall:open) with workout-active immunity (cardioactive / kineactive / strwid), 24-hour soft-teaser snoozing (kv_cfg('paywall_snooze')), offline pck1 license redemption, and 3-tier localized pricing: (1) native storekit 2 / play billing storefront rpc (billing.catalog/purchase/restore with allowexternallink compliance), (2) 7-day cached web merchant-of-record ppp/vat quote (kv_cfg('price_quote')), and (3) offline deterministic 12-currency intl timezone/locale ppp estimation.
 manages offline-verifiable webauthn l3 passkeys (kv_cfg('auth_creds')) with local ecdsa p-256 assertion checks, prf hkdf-sha256 derivation of in-memory aes-gcm-256 vault keys and optional deterministic trystero room secrets, conditional ui autofill, and signal api credential hygiene, paired with google &amp;amp; sign in with apple oauth 2.0 pkce / native companion.js sso (kv_cfg('auth_session'/'auth_tokens_enc'), state.auth, auth:changed).
-integrates guest preview mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoofferunpaired) and 1-tap owner vault privacy cloaking: zeroes unlocked pin/prf/rbac secrets and photo object urls on transition, cloaks billing/credentials and the photo vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled ar(1) hrv/sleep, 320s research/75s ectopic r-r traces, 5.25 km loop gps tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
+integrates guest preview mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoofferunpaired) and 1-tap owner vault privacy cloaking: zeroes unlocked pin/prf/rbac secrets and photo object urls on transition, cloaks billing/credentials and the photo vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled ar(1) hrv/sleep, 320s research/75s ectopic r-r traces, 5.25 km loop gps tracks, multi-sport sessions, progressive strength sets, steps, body composition, 12-muscle soreness data, and a canonical kv_cfg('profile') row.
 surfaces trystero room pairing (plus 1-tap prf room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadletters), colorscheme theme switching, live opfs quota bars comparing snap.sqlite mirror usage against media assets, entitlement-aware opt-in pack toggles (window.pocketplug.togglepack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 embeds collapsible &amp;quot;smart reminders (jitai)&amp;quot;, &amp;quot;notifications&amp;quot;, and &amp;quot;quiet hours &amp;amp; scheduling&amp;quot; panels configuring jitai caps/cooldowns/resets, 5-channel delivery toggles, dnd override, &amp;quot;send test alert&amp;quot; via ctx.notify, quiet hours &amp;amp; sleep window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
-secures progress photos (vault_items kind='photo') behind owner rbac (vault_sec), passkey prf unlock, native companion biometric keychain unlock, or fallback sha-256 pin (kv_cfg('pin_hash')) with destructive pin-reset purge, client-side webp exif/gps stripping, css clip-path comparison slider, and opt-in backup manifest toggle.
-discovers all user tables dynamically via sqlite_master (fk-safe order) to bundle json dumps (excluding auth_tokens_enc and rbac_keypair) and opfs media into a zero-dependency method-0 store .zip archive with bitwise crc32, downloads raw snap.sqlite binaries via companion rpc, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; pdf printouts.
+secures progress photos (vault_items kind='photo') behind owner rbac (vault_sec), passkey prf unlock, native companion biometric keychain unlock, or fallback sha-256 pin (kv_cfg('pin_hash')) with destructive pin-reset purge, client-side webp exif/gps stripping, css clip-path comparison slider, and opt-in backup manifest toggle (privacy.photobackup).
+discovers all user tables dynamically via sqlite_master (fk-safe order) to bundle json dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and opfs media into a zero-dependency method-0 store .zip archive with bitwise crc32, downloads raw snap.sqlite binaries via companion rpc, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; pdf printouts.
 side effects: reads/writes kv_cfg, vault_items, all discovered tables, sessionstorage.pk_oauth, ctx.prefs, and opfs assets; requests optional notification permission; zeroes unlocked pin buffers, in-memory cryptokey/prf/rbac secrets, closes active modals/sheets, revokes photo object urls, and locks the gallery inside dispose() and on guest:changed.  ">
         <div class="card-header">
           <span class="file-path">features/vault.js</span>
           
         </div>
-        <p class="desc">Vault, Identity, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall &amp;amp; 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation &amp;amp; Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak &amp;amp; 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling &amp;amp; Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+        <p class="desc">Vault, Identity, Master Profile &amp;amp; Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall &amp;amp; 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation &amp;amp; Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak &amp;amp; 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling &amp;amp; Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
 
+Manages the version-1 Master Profile (kv_cfg('profile'), state.profile, ctx.profile), launches a 2-step (&amp;lt;20s) Day-0 onboarding modal when !state.profile.persona (Persona, Units, optional 60d wearable backfill, skippable birth year + equipment preset with 'day0' provenance and Tanaka 'default' HRmax bootstrap), exposes a collapsible &amp;quot;Master Profile&amp;quot; editor with provenance badges (wearable/passive/manual/jit/day0/default), and monitors 30d+ session history on db:changed (sessions) to trigger ctx.profile.propose('persona', ...) when &amp;gt;35% of recent sessions fall outside the current persona focus.
 Verifies offline cryptographic pck1.&amp;lt;claims&amp;gt;.&amp;lt;sig&amp;gt; capability grants (Ed25519 / ECDSA P-256 against #app entitlementPubKey) and StoreKit 2 / Google Play Billing companion transactions in vault_items(kind='grant'), computes P2P CRDT grant unions with offline grace windows (exp + grace), ingests #grant= / #role= URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
 Enforces bitmask Role-Based Access Control (owner, coach, clinician_ro, member, guest) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed clinician_ro (free) and coach (role:mint gated) delegation links stored in vault_items(kind='role').
 Hosts the non-hostile Contextual Paywall Sheet (paywall:open) with Workout-Active Immunity (cardioActive / kineActive / strWid), 24-hour soft-teaser snoozing (kv_cfg('paywall_snooze')), offline pck1 license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (billing.catalog/purchase/restore with allowExternalLink compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (kv_cfg('price_quote')), and (3) offline deterministic 12-currency Intl timezone/locale PPP estimation.
 Manages offline-verifiable WebAuthn L3 Passkeys (kv_cfg('auth_creds')) with local ECDSA P-256 assertion checks, prf HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google &amp;amp; Sign in with Apple OAuth 2.0 PKCE / native companion.js SSO (kv_cfg('auth_session'/'auth_tokens_enc'), state.auth, auth:changed).
-Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoOfferUnpaired) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
+Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoOfferUnpaired) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, 12-muscle soreness data, and a canonical kv_cfg('profile') row.
 Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, entitlement-aware opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 Embeds collapsible &amp;quot;Smart Reminders (JITAI)&amp;quot;, &amp;quot;Notifications&amp;quot;, and &amp;quot;Quiet Hours &amp;amp; Scheduling&amp;quot; panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, &amp;quot;Send Test Alert&amp;quot; via ctx.notify, Quiet Hours &amp;amp; Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
-Secures progress photos (vault_items kind='photo') behind owner RBAC (VAULT_SEC), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle.
-Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc and rbac_keypair) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
+Secures progress photos (vault_items kind='photo') behind owner RBAC (VAULT_SEC), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle (privacy.photoBackup).
+Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
 Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, ctx.prefs, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside dispose() and on guest:changed.</p>
         
         
@@ -264,47 +266,53 @@ and Adaptive JITAI interactive actions with offline daily_bio telemetry persiste
         
       </article>
 
-      <article class="card" data-search="opt/cohort.js  lazy-loaded (defaultbundle: false, opt-in:social) p2p social cartridge providing cursor-paginated cohort chat, zero-server qr invites, cooperative proof-verified leaderboard, passkey/sso identity binding, and 60s burst-coalesced cohort-chat smart notification delivery.
+      <article class="card" data-search="opt/cohort.js  lazy-loaded (defaultbundle: false, opt-in:social, entitle: 'cohort:access') p2p social cartridge providing cursor-paginated cohort chat, signed zero-server qr invites, cohort rbac (cohort:admin / cohort:member / cohort:guest with ecdsa p-256 revocation tombstones and signed goal updates), viral join vs paid host entitlement gating (role:mint -&amp;gt; localized paywall:open), cooperative proof-verified leaderboard, passkey/sso identity binding, and 60s burst-coalesced cohort-chat smart notification delivery.
 
-remains hidden from the default solo-athlete dock unless an active cohort (state.cohortid) is joined or opt-in:social is enabled in vault capabilities.
-resolves verified state.auth.user (sub and display name) on auth:changed to pre-label cohort chat messages and cryptographically bind challenge:proof hmac-sha256 digests to a stable identity when signed in, degrading seamlessly to anonymous local actor ids when signed out.
+remains hidden from the default solo-athlete dock unless an active cohort (state.cohortid) is joined or opt-in:social is enabled in ctx.capabilities.
+enforces viral join asymmetry: joining an existing cohort via a signed qr/link invite (cohort:join or #role=) grants cohort:member or cohort:guest access on the free tier, whereas &amp;quot;create cohort&amp;quot; and &amp;quot;invite as coach/admin&amp;quot; gate behind ctx.entitle.gate('role:mint', { src: 'cohort_host' }, ...).
+enforces cohort rbac and kernel ctx.can(mask) boundaries: mesh_post (8) is denied for cohort:guest and revoked peers across ui, chat, and challenge:proof signing/ingestion; cohort goal edits, admin invite minting, and ecdsa-signed peer revocations are restricted strictly to cohort:admin.
+resolves verified state.auth.user (sub and display name) on auth:changed to pre-label cohort chat messages and bind challenge:proof hmac-sha256 digests to a stable identity when signed in, degrading seamlessly to anonymous local actor ids when signed out.
 implements keyset-paginated cohort chat (vault_items kind='chat', 50 messages per page via &amp;quot;load older messages&amp;quot;), real-time trystero mesh.publish('chat') sync, and a localstorage-backed unread dock badge cleared automatically when viewing chat.
-exposes the &amp;quot;share cohort qr&amp;quot; modal packing { cohortid, key } via ctx.share.packlink, sanitizing the qr svg through domparser('image/svg+xml') and ctx.ui.slotsvg, showing a truncated url preview, and copying the full link to the clipboard.
-renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw pr rank sorting gated behind an explicit toggle; subscribes to opt-in challenge:proof drafts, signs digests via hmac-sha256 (crypto.subtle), publishes to mesh, and verifies/witnesses incoming peer proofs idempotently in vault_items (kind='proof').
+exposes the &amp;quot;share cohort qr&amp;quot; modal packing signed { cid, key, role, exp, iat, apub, sig } payloads via ctx.share.packlink (aprv included strictly for role: 'admin'), sanitizing the qr svg through domparser('image/svg+xml') and ctx.ui.slotsvg, showing a truncated url preview, and copying the full link to the clipboard.
+renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw pr rank sorting gated behind an explicit toggle; signs challenge:proof drafts via hmac-sha256 (crypto.subtle) and verifies/witnesses incoming non-revoked peer proofs idempotently in vault_items (kind='proof').
 routes incoming peer chat messages (coalesced over a 60s burst window) and cooperative team-goal completions through ctx.notify.send into the grouped cohort-chat channel (cat: 'social'), and navigates to cohort-chat / cohort-board on notify:action.
-side effects: writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localstorage cursor/actor keys, schedules a 60s chat coalescing timer, and clears pending notification timers and any open invite modal in dispose().  ">
+side effects: writes chat, proof, goal, and role/revocation records to vault_items, broadcasts over ctx.mesh, reads/writes localstorage cursor/actor/cohort keys, schedules a 60s chat coalescing timer, and clears pending notification timers, cached private keys, and any open invite modal in dispose().  ">
         <div class="card-header">
           <span class="file-path">opt/cohort.js</span>
           
         </div>
-        <p class="desc">Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, Passkey/SSO identity binding, and 60s burst-coalesced cohort-chat smart notification delivery.
+        <p class="desc">Lazy-loaded (defaultBundle: false, opt-in:social, entitle: 'cohort:access') P2P social cartridge providing cursor-paginated Cohort Chat, signed zero-server QR invites, Cohort RBAC (cohort:admin / cohort:member / cohort:guest with ECDSA P-256 revocation tombstones and signed goal updates), Viral Join vs Paid Host entitlement gating (role:mint -&amp;gt; localized paywall:open), cooperative proof-verified leaderboard, Passkey/SSO identity binding, and 60s burst-coalesced cohort-chat smart notification delivery.
 
-Remains hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or opt-in:social is enabled in Vault capabilities.
-Resolves verified state.auth.user (sub and display name) on auth:changed to pre-label cohort chat messages and cryptographically bind challenge:proof HMAC-SHA256 digests to a stable identity when signed in, degrading seamlessly to anonymous local actor IDs when signed out.
+Remains hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or opt-in:social is enabled in ctx.capabilities.
+Enforces Viral Join Asymmetry: joining an existing cohort via a signed QR/link invite (cohort:join or #role=) grants cohort:member or cohort:guest access on the free tier, whereas &amp;quot;Create Cohort&amp;quot; and &amp;quot;Invite as Coach/Admin&amp;quot; gate behind ctx.entitle.gate('role:mint', { src: 'cohort_host' }, ...).
+Enforces Cohort RBAC and kernel ctx.can(mask) boundaries: MESH_POST (8) is denied for cohort:guest and revoked peers across UI, chat, and challenge:proof signing/ingestion; cohort goal edits, admin invite minting, and ECDSA-signed peer revocations are restricted strictly to cohort:admin.
+Resolves verified state.auth.user (sub and display name) on auth:changed to pre-label cohort chat messages and bind challenge:proof HMAC-SHA256 digests to a stable identity when signed in, degrading seamlessly to anonymous local actor IDs when signed out.
 Implements keyset-paginated Cohort Chat (vault_items kind='chat', 50 messages per page via &amp;quot;Load older messages&amp;quot;), real-time Trystero mesh.publish('chat') sync, and a localStorage-backed unread dock badge cleared automatically when viewing chat.
-Exposes the &amp;quot;Share Cohort QR&amp;quot; modal packing { cohortId, key } via ctx.share.packLink, sanitizing the QR SVG through DOMParser('image/svg+xml') and ctx.ui.slotSvg, showing a truncated URL preview, and copying the full link to the clipboard.
-Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in challenge:proof drafts, signs digests via HMAC-SHA256 (crypto.subtle), publishes to mesh, and verifies/witnesses incoming peer proofs idempotently in vault_items (kind='proof').
+Exposes the &amp;quot;Share Cohort QR&amp;quot; modal packing signed { cid, key, role, exp, iat, apub, sig } payloads via ctx.share.packLink (aprv included strictly for role: 'admin'), sanitizing the QR SVG through DOMParser('image/svg+xml') and ctx.ui.slotSvg, showing a truncated URL preview, and copying the full link to the clipboard.
+Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; signs challenge:proof drafts via HMAC-SHA256 (crypto.subtle) and verifies/witnesses incoming non-revoked peer proofs idempotently in vault_items (kind='proof').
 Routes incoming peer chat messages (coalesced over a 60s burst window) and cooperative team-goal completions through ctx.notify.send into the grouped cohort-chat channel (cat: 'social'), and navigates to cohort-chat / cohort-board on notify:action.
-Side effects: Writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor keys, schedules a 60s chat coalescing timer, and clears pending notification timers and any open invite modal in dispose().</p>
+Side effects: Writes chat, proof, goal, and role/revocation records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor/cohort keys, schedules a 60s chat coalescing timer, and clears pending notification timers, cached private keys, and any open invite modal in dispose().</p>
         
         
       </article>
 
-      <article class="card" data-search="opt/cv-studio.js  lazy-loaded (defaultbundle: false, opt-in:studio) camera studio uniting an offscreencanvas pose worker, joint-angle voice coach, and headroom-safe opfs form-review recorder.
+      <article class="card" data-search="opt/cv-studio.js  lazy-loaded (defaultbundle: false, opt-in:studio) camera studio uniting an offscreencanvas pose worker, joint-angle voice coach, and headroom-safe opfs form-review recorder with unified entitlement, rbac, and graceful mid-set expiry handling.
 
 requests webcam permissions strictly on explicit user tap or cv:open, sharing one mediastream across live pose estimation and video recording; spawns an inline offscreencanvas web worker transferring zero-copy imagebitmap frames and runs a 3-second luma (16x16 mean 35..235) and landmark margin (0.05..0.95) gate that degrades cleanly to timer-only workout playback on failure.
 evaluates 3-point atan2 joint angles (wired identically to a manual 40–180° test slider) through an eccentric (&amp;lt;95°) / concentric (&amp;gt;160°) schmitt trigger to count reps and tempo (state.cvreps, kine:cv-rep), delivering tone- and voiceuri-configured coaching cues (kv_cfg('kine_cfg')) via ctx.audio.duck + ctx.audio.say with a silent toggle.
 streams mediarecorder webm form clips into opfs cv_clips/ (tmp_&amp;lt;ts&amp;gt;.webm promotable to keep_&amp;lt;ts&amp;gt;.webm), blocking recordings at the 150 mb cap or below 64 mb free origin headroom to protect snap.sqlite opfs mirroring, with live quota bars, playback, download, and purge controls.
+entitlement &amp;amp; rbac: requires ctx.entitle.has('opt-in:studio') &amp;amp;&amp;amp; ctx.can(16) only to start new camera coach or recording sessions (routing unentitled taps through ctx.entitle.gate to the localized paywall sheet with explicit/workout-active metadata). gracefully lets an active set/clip finish before stopping the camera if access lapses mid-session, preserves full owner playback/download/delete sovereignty over existing keep_*.webm clips after downgrade, and locks camera/private clips/writes when ctx.can(16) is denied (coach/clinician_ro).
 side effects: acquires camera hardware, spawns a web worker, writes/deletes opfs cv_clips/ files, persists voiceuri to kv_cfg, and auto-purges unkept tmp_* clips whenever workouts end and inside dispose() alongside full track, recorder, speech, worker, and url teardown.  ">
         <div class="card-header">
           <span class="file-path">opt/cv-studio.js</span>
           
         </div>
-        <p class="desc">Lazy-loaded (defaultBundle: false, opt-in:studio) camera studio uniting an OffscreenCanvas pose Worker, joint-angle voice coach, and headroom-safe OPFS form-review recorder.
+        <p class="desc">Lazy-loaded (defaultBundle: false, opt-in:studio) camera studio uniting an OffscreenCanvas pose Worker, joint-angle voice coach, and headroom-safe OPFS form-review recorder with unified entitlement, RBAC, and graceful mid-set expiry handling.
 
 Requests webcam permissions strictly on explicit user tap or cv:open, sharing one MediaStream across live pose estimation and video recording; spawns an inline OffscreenCanvas Web Worker transferring zero-copy ImageBitmap frames and runs a 3-second luma (16x16 mean 35..235) and landmark margin (0.05..0.95) gate that degrades cleanly to timer-only workout playback on failure.
 Evaluates 3-point atan2 joint angles (wired identically to a manual 40–180° test slider) through an eccentric (&amp;lt;95°) / concentric (&amp;gt;160°) Schmitt trigger to count reps and tempo (state.cvReps, kine:cv-rep), delivering tone- and voiceURI-configured coaching cues (kv_cfg('kine_cfg')) via ctx.audio.duck + ctx.audio.say with a silent toggle.
 Streams MediaRecorder WebM form clips into OPFS cv_clips/ (tmp_&amp;lt;ts&amp;gt;.webm promotable to keep_&amp;lt;ts&amp;gt;.webm), blocking recordings at the 150 MB cap or below 64 MB free origin headroom to protect snap.sqlite OPFS mirroring, with live quota bars, playback, download, and purge controls.
+Entitlement &amp;amp; RBAC: Requires ctx.entitle.has('opt-in:studio') &amp;amp;&amp;amp; ctx.can(16) only to start new camera coach or recording sessions (routing unentitled taps through ctx.entitle.gate to the localized paywall sheet with explicit/workout-active metadata). Gracefully lets an active set/clip finish before stopping the camera if access lapses mid-session, preserves full owner playback/download/delete sovereignty over existing keep_*.webm clips after downgrade, and locks camera/private clips/writes when ctx.can(16) is denied (coach/clinician_ro).
 Side effects: Acquires camera hardware, spawns a Web Worker, writes/deletes OPFS cv_clips/ files, persists voiceURI to kv_cfg, and auto-purges unkept tmp_* clips whenever workouts end and inside dispose() alongside full track, recorder, speech, Worker, and URL teardown.</p>
         
         
@@ -313,9 +321,9 @@ Side effects: Acquires camera hardware, spawns a Web Worker, writes/deletes OPFS
       <article class="card" data-search="opt/hrv-lab.js  lazy-loaded (defaultbundle: false, opt-in:pro-lab) hrv research cartridge for optical camera ppg, interactive beat-override inspection, and 5-minute nonlinear/spectral dsp.
 
 implements tier 4 rear-camera torch optical ppg using a 1x1 offscreencanvas gpu downsampler over requestvideoframecallback, enforcing a pre-timer finger-coverage/sqi gate, 280ms refractory peak extraction, automatic disablement if sustained frame rate drops below 24 fps, and raw r-r persistence to daily_bio (rmssd:ppg) for downstream scoring by features/ingress.js.
-mounts an on-demand hrv:inspect modal sheet plotting raw r-r intervals as clickable svg vertices to toggle artifact flags, previewing live recalculated sqi/rmssd and persisting overrides to daily_bio while invalidating stale nonlinear/spectral caches.
+mounts an on-demand hrv:inspect modal sheet plotting raw r-r intervals as svg vertices; rejected captures open in read-only diagnostic preview on free, while editing/saving artifact overrides requires opt-in:pro-lab and write_own (ctx.can(16)).
 analyzes qualifying stationary captures (durs &amp;gt;= 300 and sqi &amp;gt;= 95) for the active baseline, computing sdnn, pnn50, algebraic poincaré sd1/sd2 with a scatter ellipse svg, dfa alpha-1 (linearly detrended boxes n = 4..16), and 4 hz hann-windowed bounded-dft lf (0.04–0.15 hz) and hf (0.15–0.40 hz) spectral power with psd plotting and ecg/respiratory-confounding disclaimers.
-side effects: requests rear camera/torch mediastream, writes to daily_bio, emits biometrics:daily on passing overrides, and stops all camera tracks, frame callbacks, and active sheets in dispose().  ">
+entitlement &amp;amp; rbac: integrates ctx.entitle (opt-in:pro-lab, { src: 'hrv_lab' }) and ctx.can bitmask (read_bio=1, write_own=16); handles hrv:ppg, hrv:inspect, biometrics:daily, db:changed, and backup:restored; cleans up tracks, callbacks, and sheets in dispose().  ">
         <div class="card-header">
           <span class="file-path">opt/hrv-lab.js</span>
           
@@ -323,71 +331,9 @@ side effects: requests rear camera/torch mediastream, writes to daily_bio, emits
         <p class="desc">Lazy-loaded (defaultBundle: false, opt-in:pro-lab) HRV research cartridge for optical camera PPG, interactive beat-override inspection, and 5-minute nonlinear/spectral DSP.
 
 Implements Tier 4 rear-camera torch optical PPG using a 1x1 OffscreenCanvas GPU downsampler over requestVideoFrameCallback, enforcing a pre-timer finger-coverage/SQI gate, 280ms refractory peak extraction, automatic disablement if sustained frame rate drops below 24 fps, and raw R-R persistence to daily_bio (rmssd:ppg) for downstream scoring by features/ingress.js.
-Mounts an on-demand hrv:inspect modal sheet plotting raw R-R intervals as clickable SVG vertices to toggle artifact flags, previewing live recalculated SQI/RMSSD and persisting overrides to daily_bio while invalidating stale nonlinear/spectral caches.
+Mounts an on-demand hrv:inspect modal sheet plotting raw R-R intervals as SVG vertices; rejected captures open in read-only diagnostic preview on free, while editing/saving artifact overrides requires opt-in:pro-lab and WRITE_OWN (ctx.can(16)).
 Analyzes qualifying stationary captures (durS &amp;gt;= 300 and sqi &amp;gt;= 95) for the active baseline, computing SDNN, pNN50, algebraic Poincaré SD1/SD2 with a scatter ellipse SVG, DFA alpha-1 (linearly detrended boxes n = 4..16), and 4 Hz Hann-windowed bounded-DFT LF (0.04–0.15 Hz) and HF (0.15–0.40 Hz) spectral power with PSD plotting and ECG/respiratory-confounding disclaimers.
-Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits biometrics:daily on passing overrides, and stops all camera tracks, frame callbacks, and active sheets in dispose().</p>
-        
-        
-      </article>
-
-      <article class="card" data-search="web/kernel.js  microkernel substrate, multi-facet cartridge loader, dock shell,
-ui layer, p2p mesh transport, offline sqlite outbox sync, unified cross-platform
-freemium entitlement engine (ctx.entitle, state.entitlement, entitle:changed),
-cryptographic rbac &amp;amp; sqlite boundary guard (ctx.rbac, ctx.can, state.activerole,
-rbac:changed), contextual paywall &amp;amp; 3-tier pricing localization engine (paywall:open),
-flexible scheduling engine (quiet hours enforcement &amp;amp; conflict resolution), 5-channel
-smart notification delivery router, adaptive jitai reminder engine (ctx.jitai),
-oauth/passkey auth boot substrate (ctx.config.auth, state.auth, state.authcallback,
-auth:changed), and guest preview i/o virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
-state.guestmode, guest:changed).
-
-boots from the declarative json manifest inside #app, applies document.title and
-ctx.prefs ui_theme (colorscheme), resolves ctx.config.auth and ctx.config.billing,
-intercepts &amp;amp; scrubs oauth callback params plus #grant= / #role= capability tokens from
-the url, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
-guest_* opfs directories, and bootstraps the canonical 6-table sqlite spine (sessions,
-daily_bio, catalog, schedule, kv_cfg, vault_items).
-verifies offline ed25519 (pck1.) and paired-companion hmac-sha256 (pckh.) grants
-stored in vault_items(kind='grant') with offline grace windows and crdt set union across
-storekit 2, google play billing, and web mor checkouts, while preserving read/export access
-on subscription lapse.
-enforces bitmask rbac (owner, coach, clinician_ro, plus cohort admin/member/guest)
-via self-sovereign ed25519 (pckr.) capability tokens and revocation tombstones in
-vault_items(kind='role'), guarding ctx.db reads/writes and ctx.assets mutations.
-intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
-24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
-(native storekit/play rpc -&amp;gt; cached 7d web mor ppp/vat quote -&amp;gt; offline 12-currency intl ppp).  ">
-        <div class="card-header">
-          <span class="file-path">web/kernel.js</span>
-          
-        </div>
-        <p class="desc">Microkernel substrate, multi-facet cartridge loader, dock shell,
-UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
-Freemium Entitlement Engine (ctx.entitle, state.entitlement, entitle:changed),
-Cryptographic RBAC &amp;amp; SQLite Boundary Guard (ctx.rbac, ctx.can, state.activeRole,
-rbac:changed), Contextual Paywall &amp;amp; 3-Tier Pricing Localization Engine (paywall:open),
-Flexible Scheduling Engine (Quiet Hours Enforcement &amp;amp; Conflict Resolution), 5-channel
-Smart Notification Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai),
-OAuth/Passkey auth boot substrate (ctx.config.auth, state.auth, state.authCallback,
-auth:changed), and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
-state.guestMode, guest:changed).
-
-Boots from the declarative JSON manifest inside #app, applies document.title and
-ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth and ctx.config.billing,
-intercepts &amp;amp; scrubs OAuth callback params plus #grant= / #role= capability tokens from
-the URL, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
-guest_* OPFS directories, and bootstraps the canonical 6-table SQLite spine (sessions,
-daily_bio, catalog, schedule, kv_cfg, vault_items).
-Verifies offline Ed25519 (pck1.) and paired-companion HMAC-SHA256 (pckh.) grants
-stored in vault_items(kind='grant') with offline grace windows and CRDT set union across
-StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
-on subscription lapse.
-Enforces bitmask RBAC (owner, coach, clinician_ro, plus cohort admin/member/guest)
-via self-sovereign Ed25519 (pckr.) capability tokens and revocation tombstones in
-vault_items(kind='role'), guarding ctx.db reads/writes and ctx.assets mutations.
-Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
-24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
-(Native StoreKit/Play RPC -&amp;gt; cached 7d Web MoR PPP/VAT quote -&amp;gt; offline 12-currency Intl PPP).</p>
+Entitlement &amp;amp; RBAC: Integrates ctx.entitle (opt-in:pro-lab, { src: 'hrv_lab' }) and ctx.can bitmask (READ_BIO=1, WRITE_OWN=16); handles hrv:ppg, hrv:inspect, biometrics:daily, db:changed, and backup:restored; cleans up tracks, callbacks, and sheets in dispose().</p>
         
         
       </article>
@@ -453,17 +399,18 @@ Enforces bitmask RBAC (PERM.BIO=1, SESS=2, PLAN=4, MESH=8, OWN=16): permits dele
 Side effects: Writes to sessions, catalog, schedule, kv_cfg, and vault_items (kind='proof'), invokes ctx.sched, ctx.jitai, ctx.notify, and ctx.entitle, emits training:load, cv:open, paywall:open, and challenge:proof, attaches document visibility/blur listeners, and releases timers, rAF loops, wake locks, audio nodes, and cast streams in dispose().
 
 ### features/vault.js
-Vault, Identity, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall &amp;amp; 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation &amp;amp; Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak &amp;amp; 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling &amp;amp; Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+Vault, Identity, Master Profile &amp;amp; Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall &amp;amp; 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation &amp;amp; Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak &amp;amp; 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling &amp;amp; Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
 
+Manages the version-1 Master Profile (kv_cfg('profile'), state.profile, ctx.profile), launches a 2-step (&amp;lt;20s) Day-0 onboarding modal when !state.profile.persona (Persona, Units, optional 60d wearable backfill, skippable birth year + equipment preset with 'day0' provenance and Tanaka 'default' HRmax bootstrap), exposes a collapsible &amp;quot;Master Profile&amp;quot; editor with provenance badges (wearable/passive/manual/jit/day0/default), and monitors 30d+ session history on db:changed (sessions) to trigger ctx.profile.propose('persona', ...) when &amp;gt;35% of recent sessions fall outside the current persona focus.
 Verifies offline cryptographic pck1.&amp;lt;claims&amp;gt;.&amp;lt;sig&amp;gt; capability grants (Ed25519 / ECDSA P-256 against #app entitlementPubKey) and StoreKit 2 / Google Play Billing companion transactions in vault_items(kind='grant'), computes P2P CRDT grant unions with offline grace windows (exp + grace), ingests #grant= / #role= URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
 Enforces bitmask Role-Based Access Control (owner, coach, clinician_ro, member, guest) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed clinician_ro (free) and coach (role:mint gated) delegation links stored in vault_items(kind='role').
 Hosts the non-hostile Contextual Paywall Sheet (paywall:open) with Workout-Active Immunity (cardioActive / kineActive / strWid), 24-hour soft-teaser snoozing (kv_cfg('paywall_snooze')), offline pck1 license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (billing.catalog/purchase/restore with allowExternalLink compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (kv_cfg('price_quote')), and (3) offline deterministic 12-currency Intl timezone/locale PPP estimation.
 Manages offline-verifiable WebAuthn L3 Passkeys (kv_cfg('auth_creds')) with local ECDSA P-256 assertion checks, prf HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google &amp;amp; Sign in with Apple OAuth 2.0 PKCE / native companion.js SSO (kv_cfg('auth_session'/'auth_tokens_enc'), state.auth, auth:changed).
-Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoOfferUnpaired) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
+Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoOfferUnpaired) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, 12-muscle soreness data, and a canonical kv_cfg('profile') row.
 Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, entitlement-aware opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 Embeds collapsible &amp;quot;Smart Reminders (JITAI)&amp;quot;, &amp;quot;Notifications&amp;quot;, and &amp;quot;Quiet Hours &amp;amp; Scheduling&amp;quot; panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, &amp;quot;Send Test Alert&amp;quot; via ctx.notify, Quiet Hours &amp;amp; Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
-Secures progress photos (vault_items kind='photo') behind owner RBAC (VAULT_SEC), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle.
-Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc and rbac_keypair) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
+Secures progress photos (vault_items kind='photo') behind owner RBAC (VAULT_SEC), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle (privacy.photoBackup).
+Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
 Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, ctx.prefs, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside dispose() and on guest:changed.
 
 ### mobile/companion.js
@@ -493,60 +440,34 @@ Apple/Google SSO, barcode/QR scan, and Multi-Channel Smart Notifications (exact 
 and Adaptive JITAI interactive actions with offline daily_bio telemetry persistence).
 
 ### opt/cohort.js
-Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, Passkey/SSO identity binding, and 60s burst-coalesced cohort-chat smart notification delivery.
+Lazy-loaded (defaultBundle: false, opt-in:social, entitle: 'cohort:access') P2P social cartridge providing cursor-paginated Cohort Chat, signed zero-server QR invites, Cohort RBAC (cohort:admin / cohort:member / cohort:guest with ECDSA P-256 revocation tombstones and signed goal updates), Viral Join vs Paid Host entitlement gating (role:mint -&amp;gt; localized paywall:open), cooperative proof-verified leaderboard, Passkey/SSO identity binding, and 60s burst-coalesced cohort-chat smart notification delivery.
 
-Remains hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or opt-in:social is enabled in Vault capabilities.
-Resolves verified state.auth.user (sub and display name) on auth:changed to pre-label cohort chat messages and cryptographically bind challenge:proof HMAC-SHA256 digests to a stable identity when signed in, degrading seamlessly to anonymous local actor IDs when signed out.
+Remains hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or opt-in:social is enabled in ctx.capabilities.
+Enforces Viral Join Asymmetry: joining an existing cohort via a signed QR/link invite (cohort:join or #role=) grants cohort:member or cohort:guest access on the free tier, whereas &amp;quot;Create Cohort&amp;quot; and &amp;quot;Invite as Coach/Admin&amp;quot; gate behind ctx.entitle.gate('role:mint', { src: 'cohort_host' }, ...).
+Enforces Cohort RBAC and kernel ctx.can(mask) boundaries: MESH_POST (8) is denied for cohort:guest and revoked peers across UI, chat, and challenge:proof signing/ingestion; cohort goal edits, admin invite minting, and ECDSA-signed peer revocations are restricted strictly to cohort:admin.
+Resolves verified state.auth.user (sub and display name) on auth:changed to pre-label cohort chat messages and bind challenge:proof HMAC-SHA256 digests to a stable identity when signed in, degrading seamlessly to anonymous local actor IDs when signed out.
 Implements keyset-paginated Cohort Chat (vault_items kind='chat', 50 messages per page via &amp;quot;Load older messages&amp;quot;), real-time Trystero mesh.publish('chat') sync, and a localStorage-backed unread dock badge cleared automatically when viewing chat.
-Exposes the &amp;quot;Share Cohort QR&amp;quot; modal packing { cohortId, key } via ctx.share.packLink, sanitizing the QR SVG through DOMParser('image/svg+xml') and ctx.ui.slotSvg, showing a truncated URL preview, and copying the full link to the clipboard.
-Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in challenge:proof drafts, signs digests via HMAC-SHA256 (crypto.subtle), publishes to mesh, and verifies/witnesses incoming peer proofs idempotently in vault_items (kind='proof').
+Exposes the &amp;quot;Share Cohort QR&amp;quot; modal packing signed { cid, key, role, exp, iat, apub, sig } payloads via ctx.share.packLink (aprv included strictly for role: 'admin'), sanitizing the QR SVG through DOMParser('image/svg+xml') and ctx.ui.slotSvg, showing a truncated URL preview, and copying the full link to the clipboard.
+Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; signs challenge:proof drafts via HMAC-SHA256 (crypto.subtle) and verifies/witnesses incoming non-revoked peer proofs idempotently in vault_items (kind='proof').
 Routes incoming peer chat messages (coalesced over a 60s burst window) and cooperative team-goal completions through ctx.notify.send into the grouped cohort-chat channel (cat: 'social'), and navigates to cohort-chat / cohort-board on notify:action.
-Side effects: Writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor keys, schedules a 60s chat coalescing timer, and clears pending notification timers and any open invite modal in dispose().
+Side effects: Writes chat, proof, goal, and role/revocation records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor/cohort keys, schedules a 60s chat coalescing timer, and clears pending notification timers, cached private keys, and any open invite modal in dispose().
 
 ### opt/cv-studio.js
-Lazy-loaded (defaultBundle: false, opt-in:studio) camera studio uniting an OffscreenCanvas pose Worker, joint-angle voice coach, and headroom-safe OPFS form-review recorder.
+Lazy-loaded (defaultBundle: false, opt-in:studio) camera studio uniting an OffscreenCanvas pose Worker, joint-angle voice coach, and headroom-safe OPFS form-review recorder with unified entitlement, RBAC, and graceful mid-set expiry handling.
 
 Requests webcam permissions strictly on explicit user tap or cv:open, sharing one MediaStream across live pose estimation and video recording; spawns an inline OffscreenCanvas Web Worker transferring zero-copy ImageBitmap frames and runs a 3-second luma (16x16 mean 35..235) and landmark margin (0.05..0.95) gate that degrades cleanly to timer-only workout playback on failure.
 Evaluates 3-point atan2 joint angles (wired identically to a manual 40–180° test slider) through an eccentric (&amp;lt;95°) / concentric (&amp;gt;160°) Schmitt trigger to count reps and tempo (state.cvReps, kine:cv-rep), delivering tone- and voiceURI-configured coaching cues (kv_cfg('kine_cfg')) via ctx.audio.duck + ctx.audio.say with a silent toggle.
 Streams MediaRecorder WebM form clips into OPFS cv_clips/ (tmp_&amp;lt;ts&amp;gt;.webm promotable to keep_&amp;lt;ts&amp;gt;.webm), blocking recordings at the 150 MB cap or below 64 MB free origin headroom to protect snap.sqlite OPFS mirroring, with live quota bars, playback, download, and purge controls.
+Entitlement &amp;amp; RBAC: Requires ctx.entitle.has('opt-in:studio') &amp;amp;&amp;amp; ctx.can(16) only to start new camera coach or recording sessions (routing unentitled taps through ctx.entitle.gate to the localized paywall sheet with explicit/workout-active metadata). Gracefully lets an active set/clip finish before stopping the camera if access lapses mid-session, preserves full owner playback/download/delete sovereignty over existing keep_*.webm clips after downgrade, and locks camera/private clips/writes when ctx.can(16) is denied (coach/clinician_ro).
 Side effects: Acquires camera hardware, spawns a Web Worker, writes/deletes OPFS cv_clips/ files, persists voiceURI to kv_cfg, and auto-purges unkept tmp_* clips whenever workouts end and inside dispose() alongside full track, recorder, speech, Worker, and URL teardown.
 
 ### opt/hrv-lab.js
 Lazy-loaded (defaultBundle: false, opt-in:pro-lab) HRV research cartridge for optical camera PPG, interactive beat-override inspection, and 5-minute nonlinear/spectral DSP.
 
 Implements Tier 4 rear-camera torch optical PPG using a 1x1 OffscreenCanvas GPU downsampler over requestVideoFrameCallback, enforcing a pre-timer finger-coverage/SQI gate, 280ms refractory peak extraction, automatic disablement if sustained frame rate drops below 24 fps, and raw R-R persistence to daily_bio (rmssd:ppg) for downstream scoring by features/ingress.js.
-Mounts an on-demand hrv:inspect modal sheet plotting raw R-R intervals as clickable SVG vertices to toggle artifact flags, previewing live recalculated SQI/RMSSD and persisting overrides to daily_bio while invalidating stale nonlinear/spectral caches.
+Mounts an on-demand hrv:inspect modal sheet plotting raw R-R intervals as SVG vertices; rejected captures open in read-only diagnostic preview on free, while editing/saving artifact overrides requires opt-in:pro-lab and WRITE_OWN (ctx.can(16)).
 Analyzes qualifying stationary captures (durS &amp;gt;= 300 and sqi &amp;gt;= 95) for the active baseline, computing SDNN, pNN50, algebraic Poincaré SD1/SD2 with a scatter ellipse SVG, DFA alpha-1 (linearly detrended boxes n = 4..16), and 4 Hz Hann-windowed bounded-DFT LF (0.04–0.15 Hz) and HF (0.15–0.40 Hz) spectral power with PSD plotting and ECG/respiratory-confounding disclaimers.
-Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits biometrics:daily on passing overrides, and stops all camera tracks, frame callbacks, and active sheets in dispose().
-
-### web/kernel.js
-Microkernel substrate, multi-facet cartridge loader, dock shell,
-UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
-Freemium Entitlement Engine (ctx.entitle, state.entitlement, entitle:changed),
-Cryptographic RBAC &amp;amp; SQLite Boundary Guard (ctx.rbac, ctx.can, state.activeRole,
-rbac:changed), Contextual Paywall &amp;amp; 3-Tier Pricing Localization Engine (paywall:open),
-Flexible Scheduling Engine (Quiet Hours Enforcement &amp;amp; Conflict Resolution), 5-channel
-Smart Notification Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai),
-OAuth/Passkey auth boot substrate (ctx.config.auth, state.auth, state.authCallback,
-auth:changed), and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
-state.guestMode, guest:changed).
-
-Boots from the declarative JSON manifest inside #app, applies document.title and
-ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth and ctx.config.billing,
-intercepts &amp;amp; scrubs OAuth callback params plus #grant= / #role= capability tokens from
-the URL, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
-guest_* OPFS directories, and bootstraps the canonical 6-table SQLite spine (sessions,
-daily_bio, catalog, schedule, kv_cfg, vault_items).
-Verifies offline Ed25519 (pck1.) and paired-companion HMAC-SHA256 (pckh.) grants
-stored in vault_items(kind='grant') with offline grace windows and CRDT set union across
-StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
-on subscription lapse.
-Enforces bitmask RBAC (owner, coach, clinician_ro, plus cohort admin/member/guest)
-via self-sovereign Ed25519 (pckr.) capability tokens and revocation tombstones in
-vault_items(kind='role'), guarding ctx.db reads/writes and ctx.assets mutations.
-Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
-24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
-(Native StoreKit/Play RPC -&amp;gt; cached 7d Web MoR PPP/VAT quote -&amp;gt; offline 12-currency Intl PPP).</textarea>
+Entitlement &amp;amp; RBAC: Integrates ctx.entitle (opt-in:pro-lab, { src: 'hrv_lab' }) and ctx.can bitmask (READ_BIO=1, WRITE_OWN=16); handles hrv:ppg, hrv:inspect, biometrics:daily, db:changed, and backup:restored; cleans up tracks, callbacks, and sheets in dispose().</textarea>
   <script>
     const input = document.getElementById('search');
     const cards = Array.from(document.querySelectorAll('.card'));
