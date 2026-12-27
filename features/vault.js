@@ -1,16 +1,18 @@
 /**
- * @fileoverview Vault configuration drawer, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+ * @fileoverview Vault configuration drawer, Smart Notifications & Quiet Hours preferences, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
  *
  * - Surfaces Trystero room pairing, manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `localStorage.home_widgets`.
+ * - Embeds the collapsible `"Notifications & Quiet Hours"` preferences panel backed by `kv_cfg('notif_cfg')` -> `state.notifCfg`, configuring 5-channel delivery toggles (In-App, Browser/PWA with permission request, Phone/Watch, P2P Relay, optional self-hosted webhook), auto/manual quiet hours, daily nudge cap (`1–6`), 1-tap DND override, and a live `"Send Test Alert"` trigger via `ctx.notify`.
  * - Secures progress photos (`vault_items` `kind='photo'`) behind a SHA-256 PIN (`kv_cfg('pin_hash')`) or native companion biometric Keychain unlock, providing an explicit destructive PIN-reset purge, client-side `createImageBitmap`/`OffscreenCanvas` WebP transcoding (stripping EXIF/GPS metadata), a CSS `clip-path` split-screen comparison slider, and an opt-in backup manifest toggle.
  * - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with tableless bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently (`INSERT OR IGNORE`, `db:changed` + `backup:restored`), and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
- * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, and OPFS `assets`; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside `dispose()`.
+ * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, db, assets, mesh, events, ui, url, defer } = ctx;
+  const { van, state, capabilities, db, assets, mesh, notify, events, ui, url, defer } = ctx;
   const { tags: h, state: vState } = van;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social'];
+  const DEF_NOTIF = { ch: { inapp: 1, web: 1, native: 1, mesh: 1 }, dailyCap: 3, quiet: [1350, 420], autoSleep: 1, dnd: 0, webhook: '' };
   const PERSONAS = {
     Runner: [[], ['readiness', 'cardio-recent', 'steps', 'cardio-load', 'sleep-scs']],
     'Strength Lifter': [[], ['readiness', 'strength-plan', 'muscle-readiness', 'steps', 'cardio-load']],
@@ -26,6 +28,8 @@ export default function init(ctx) {
 
   const sha256 = async txt => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(txt)))].map(b => b.toString(16).padStart(2, '0')).join('');
   const fmtMB = b => `${(b / 1048576).toFixed(1)} MB`;
+  const fmtMin = m => `${String(Math.floor((m ?? 0) / 60) % 24).padStart(2, '0')}:${String((m ?? 0) % 60).padStart(2, '0')}`;
+  const parseMin = hhmm => { const [hr, mn] = String(hhmm || '00:00').split(':').map(Number); return ((hr || 0) * 60 + (mn || 0)) % 1440; };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dlBlob = (blob, name) => { const a = h.a({ href: url(blob), download: name }); a.click(); };
 
@@ -77,11 +81,28 @@ export default function init(ctx) {
   const clearPhotoUrls = () => { photoUrls.forEach(u => URL.revokeObjectURL(u)); photoUrls.clear(); };
   const lockVault = () => { secretBuf = ''; unlocked.val = false; clearPhotoUrls(); photos.val = []; };
 
+  const getNotifCfg = () => ({ ...DEF_NOTIF, ...(state.notifCfg || {}), ch: { ...DEF_NOTIF.ch, ...(state.notifCfg?.ch || {}) } });
+  const saveNotifCfg = async patch => {
+    const cur = getNotifCfg(), next = { ...cur, ...patch, ch: { ...cur.ch, ...(patch.ch || {}) } };
+    state.notifCfg = next;
+    await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('notif_cfg',?)`, [JSON.stringify(next)], ['kv_cfg']);
+  };
+  const toggleNotifCh = async (key, checked) => {
+    if (key === 'web' && checked && globalThis.Notification?.permission === 'default') {
+      const p = await Notification.requestPermission().catch(() => 'denied');
+      if (p !== 'granted') return ui.toast('Browser notifications denied');
+    }
+    await saveNotifCfg({ ch: { [key]: checked ? 1 : 0 } });
+  };
+
   const loadCfg = async () => {
-    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup')`).catch(() => []);
+    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup','notif_cfg')`).catch(() => []);
     const map = Object.fromEntries(rows.map(r => [r.k, r.v]));
     pinHash.val = map.pin_hash || '';
     photoBak.val = map.photo_backup === '1';
+    if (map.notif_cfg) {
+      try { state.notifCfg = { ...DEF_NOTIF, ...JSON.parse(map.notif_cfg) }; } catch {}
+    } else if (!state.notifCfg) state.notifCfg = { ...DEF_NOTIF };
   };
 
   const loadPhotos = async () => {
@@ -230,6 +251,35 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     ui.toast(`Applied ${name} preset`);
   };
 
+  const renderNotifSection = () => h.details({ class: 'pk-card' },
+    h.summary(h.b('Notifications & Quiet Hours')),
+    () => {
+      const c = getNotifCfg();
+      return h.div({ style: 'display:grid;gap:8px;margin-top:8px' },
+        h.label(h.input({ type: 'checkbox', checked: !!c.dnd, onchange: e => saveNotifCfg({ dnd: e.target.checked ? 1 : 0 }) }), ' Do Not Disturb (urgent timers bypass)'),
+        h.div({ style: 'display:flex;gap:8px;flex-wrap:wrap' },
+          ...[['inapp', 'In-App'], ['web', 'Browser/PWA'], ['native', 'Phone/Watch'], ['mesh', 'P2P Relay']].map(([k, lbl]) =>
+            h.label(h.input({ type: 'checkbox', checked: !!c.ch[k], onchange: e => toggleNotifCh(k, e.target.checked) }), ` ${lbl}`)
+          )
+        ),
+        h.label(h.input({ type: 'checkbox', checked: !!c.autoSleep, onchange: e => saveNotifCfg({ autoSleep: e.target.checked ? 1 : 0 }) }), ' Auto-sync Quiet Hours from Sleep'),
+        h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+          h.label('Quiet ', h.input({ type: 'time', value: fmtMin(c.quiet[0]), disabled: !!c.autoSleep, onchange: e => saveNotifCfg({ quiet: [parseMin(e.target.value), c.quiet[1]] }) })),
+          h.label('to ', h.input({ type: 'time', value: fmtMin(c.quiet[1]), disabled: !!c.autoSleep, onchange: e => saveNotifCfg({ quiet: [c.quiet[0], parseMin(e.target.value)] }) }))
+        ),
+        h.label(`Daily Nudge Cap: ${c.dailyCap} `, h.input({ type: 'range', min: 1, max: 6, value: c.dailyCap, oninput: e => saveNotifCfg({ dailyCap: +e.target.value }) })),
+        h.input({ type: 'url', placeholder: 'Self-hosted webhook (e.g. https://ntfy.sh/topic)', value: c.webhook || '', onchange: e => saveNotifCfg({ webhook: e.target.value.trim() }) }),
+        h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+          h.button({
+            type: 'button',
+            onclick: () => notify ? notify.send({ id: `test:${Date.now()}`, cat: 'urgent', prio: 'urgent', title: 'Pocket Hub Test Alert', body: 'Smart multi-channel delivery active.' }) : ui.toast('Notify router unavailable')
+          }, 'Send Test Alert'),
+          h.small('Nudges auto-mute during illness, injury, travel, or race day.')
+        )
+      );
+    }
+  );
+
   const renderDrawer = () => {
     refreshQuota();
     const rIn = h.input({ placeholder: 'Room ID', value: state.roomId || '' });
@@ -261,6 +311,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
           );
         }
       ),
+      renderNotifSection(),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         h.b('Modules, Packs & Personas'),
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...PACKS.map(p => h.button({
