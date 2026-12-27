@@ -49,51 +49,50 @@ sleep_prefs row; fallback kv_cfg('profile')) when promptHrvOnWake is enabled and
 opening the Morning HRV Capture sheet immediately upon waking.
 
 ### features/nutrition.js
-Consolidated Hydration &amp; Progressive Nutrition cartridge (Modes 1–3).
+Consolidated Hydration, Progressive Nutrition &amp; Hybrid Meal-Plan Solver (Modes 1–3).
 
 Owns hydration logging, meal photo/text check-ins, deterministic Vision-Assisted
-food matching, pantry expiry tracking, adaptive TDEE &amp; macro planning, batch-cook
-scheduling, consolidated shopping lists, and precision micronutrient/GI-GL scoring
-behind a single kv_cfg('nutr_cfg') mode switch (1 = Essentials, 2 = Adaptive
-Planner &amp; Macros, 3 = Precision Nutrition).
+food matching, pantry expiry tracking, adaptive TDEE &amp; macro planning, a
+zero-cloud Two-Stage Hybrid Constraint Solver (1–7 day meal plans, EU 14 + US 9
+allergen/diet/equipment bitmasks, batch-cook leftover scheduling, Beam Search +
+bounded 0.5×–2.5× coordinate descent, &lt;300 ms One-Tap Swap, meal/day locking,
+manual dining-out entries, Weekly Calorie Banking re-solve), ISO 4217 grocery
+budgeting, and precision micronutrient/GI-GL scoring behind kv_cfg('nutr_cfg')
+(1 = Essentials, 2 = Adaptive Planner &amp; Macros, 3 = Precision Nutrition).
 Fits into the microkernel as a zero-import, independently mountable ES2026
 cartridge exporting init(ctx). Registers five UI facets via the multi-facet ABI
 (Home nutrition widget at prio 2, Body → nutrition-tab, and quick actions
 act-water, act-meal, act-barcode) with zero direct imports from siblings.
 Integrates passively through the shared 6-table SQLite spine (sessions,
 daily_bio, catalog, schedule, kv_cfg; leaves vault_items untouched):
-reads sessions duration to bump hydration targets (+500 ml/hr) and flag training
-days (&gt;=20 min) for macro splits; reads daily_bio body weights (7d median) for
-Mifflin-St Jeor and Day-21+ damped adaptive TDEE (±150 kcal/wk clamp, requiring
-
-=21 intake days &gt;=500 kcal and &gt;=10 weight days); reads daily_bio sleep rows
-for 7d median bedtime; delegates barcode scans to mobile/companion.js via
-ctx.mesh.rpc('scan', 'barcodeScan', []) with web BarcodeDetector/prompt
-fallback; and exposes OPFS-backed meal photos and daily_bio rows automatically
-to vault.js backups and clinician summaries.
-
-
+reads sessions and schedule (cardio/strength) to bump hydration targets
+(+500 ml/hr), flag training days (&gt;=20 min) per date for macro splits, and
+anchor optional pre/post-workout snacks; reads daily_bio body weights (7d
+median) for Mifflin-St Jeor and Day-21+ damped adaptive TDEE (±150 kcal/wk);
+reads daily_bio sleep rows for 7d median bedtime; delegates barcode scans to
+mobile/companion.js via ctx.mesh.rpc('scan', 'barcodeScan', []) with web
+BarcodeDetector/prompt fallback; exposes OPFS photos and daily_bio rows to
+vault.js backups and clinician summaries automatically.
 Architectural notes: deterministic zero-cloud pipeline—food matching uses a
 32×32 OffscreenCanvas HSV hue-bin profile weighted by pantry stock and recent
-meals; EXIF/GPS metadata is stripped by re-encoding photos through
-createImageBitmap → OffscreenCanvas WebP (max 1024px, q=0.82) before storage;
-Mode 2 binds chips to visual portion anchors (palm 120g, fist 150g, cupped 80g,
-thumb 20g) or exact grams; Mode 3 packs sex-stratified EFSA (PRI/AI), USDA (RDA/AI),
-and UL thresholds for 18 nutrients into Float32Arrays to compute an NRF9.3-style
+meals; EXIF/GPS metadata is stripped via createImageBitmap → OffscreenCanvas
+WebP (max 1024px, q=0.82); transitive sub-ingredient closure propagates EU 14 +
+US 9 allergens onto 28 seeded foods, 6 curated recipes, and 240+ procedurally
+assembled canonical recipes whose macros/cost derive strictly from ingredient
+grams; Mode 2 binds chips to visual anchors (palm 120g, fist 150g, cupped 80g,
+thumb 20g) or exact grams; Mode 3 packs sex-stratified EFSA (PRI/AI), USDA
+(RDA/AI), and UL thresholds for 18 nutrients into Float32Arrays for NRF9.3-style
 Nutrient Density Score (0–100) and optional GI/GL tags (nutr_cfg.giOn).
-Side effects &amp; lifecycle: idempotently seeds 14 foods and 6 recipes into catalog
-(INSERT OR IGNORE) on boot; mutates daily_bio (water, meal, tdee),
-catalog (food, pantry), schedule (meal_plan, batch_cook), and kv_cfg
-(nutr_cfg); auto-deducts logged food grams from matching pantry rows; auto
-cross-tags meals logged 0–3h before typical bedtime as daily_bio
-('factor', 'meal') for downstream sleep/HRV annotation; writes EXIF-stripped
-WebP blobs via ctx.assets.put; updates state.nutritionToday; emits
-biometrics:daily (water/meal writes) and coalesced db:changed tags via
-ctx.db; subscribes to db:changed to refresh UI state; invokes ui.toast
-(with −250 ml undo callback on positive water taps) and native prompt() only
-for web barcode/new-item fallback. Relies on the scoped ctx AbortController
-proxy to revoke ctx.url() previews and unsubscribe listeners, and clears the
-local photoUrls map in dispose() / defer().
+Side effects &amp; lifecycle: idempotently seeds 28 foods and 6 curated recipes into
+catalog (INSERT OR IGNORE) on boot; mutates daily_bio (water, meal,
+tdee, nutrition), catalog (food, pantry), schedule (meal_plan,
+batch_cook), and kv_cfg (nutr_cfg); auto-deducts logged food grams from
+matching pantry rows; auto cross-tags meals logged 0–3h before typical bedtime
+as daily_bio('factor', 'meal'); writes EXIF-stripped WebP blobs via
+ctx.assets.put; updates state.nutritionToday; emits biometrics:daily,
+nutrition:plan, and coalesced db:changed tags via ctx.db; subscribes to
+db:changed; uses ui.toast (with −250 ml undo) and prompt() only for web
+barcode fallback; clears local photoUrls map in dispose() / defer().
 
 ### features/physiology.js
 Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, Energy/Macro/Hydration Target Engine (Bootstrap + Adaptive TDEE Loop), Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
