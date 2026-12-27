@@ -1,14 +1,14 @@
 /**
- * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, mesocycles, and 1RM analytics.
+ * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, mesocycles, 1RM analytics, and Smart Notification Delivery.
  *
  * - Synthesizes 1,020+ resistance exercises from a biomechanical grammar (`12 Implements x 7 Angles x 16 Roots`) alongside 19 core Kine movements and custom user lifts (`catalog` `kind='custom'` with canonical 12-muscle keys and opt-in mesh publishing), applying live `state.athleteConstraints` (`kv_cfg('kine_cfg')`) equipment/injury swap flags and inline 5–10RM calibration onboarding.
- * - Runs active strength sessions (`state.strWid`, `state.strUnit`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, `cv:open` camera triggers, and `ctx.clock` Worker rest countdowns synchronized with audio ducking, haptics, `liveActivity`, and `native:action` skips.
+ * - Runs active strength sessions (`state.strWid`, `state.strUnit`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, `cv:open` camera triggers, and `ctx.clock` Worker rest countdowns synchronized with `liveActivity` and urgent multi-channel `ctx.notify.send` alerts (`NEXT`/`+30s`) + `notify:action` tap-backs.
  * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates, driving interval playback (`state.kineActive`), visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
- * - Supports workout template snapshotting (`catalog` `kind='tpl'`), multi-week deload mesocycle scheduling (`schedule`), readiness-aware double-progression overload advising (`state.strDeload`), and clamped 1–12 rep Epley/Brzycki/Lombardi 1RM + Horner-polynomial DOTS/Wilks scoring with PR sparklines and opt-in `challenge:proof` drafts.
- * - Side effects: Writes to `sessions`, `catalog`, `schedule`, and `kv_cfg`, emits `training:load`, `cv:open`, and `challenge:proof`, attaches document visibility/blur listeners, and releases timers, `rAF` loops, wake locks, audio nodes, and cast streams in `dispose()`.
+ * - Supports workout template snapshotting (`catalog` `kind='tpl'`), multi-week deload mesocycle scheduling (`schedule` + `ctx.notify.schedule` block reminders with `OPEN`/`SNOOZE` actions), readiness-aware double-progression overload advising (`state.strDeload`), and clamped 1–12 rep Epley/Brzycki/Lombardi 1RM + Horner-polynomial DOTS/Wilks scoring with PR sparklines and opt-in `challenge:proof` drafts.
+ * - Side effects: Writes to `sessions`, `catalog`, `schedule`, and `kv_cfg`, emits `training:load`, `cv:open`, and `challenge:proof`, dispatches `ctx.notify` alerts/schedules, attaches document visibility/blur listeners, and releases timers, `rAF` loops, wake locks, audio nodes, and cast streams in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, db, mesh, audio, ui, clock, events, signal, url, wake, defer } = ctx;
+  const { van, state, db, mesh, audio, ui, clock, events, notify, signal, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
@@ -118,7 +118,9 @@ export default function init(ctx) {
   state.strUnit = state.strUnit || 'kg';
   const activeSets = vState([]), strStarted = vState(0), restRem = vState(0), restDur = vState(90);
   const overloadTips = vState([]), rmStats = vState({ bw: 75, lifts: [], hist: [] });
-  let restEndTs = 0, restClockOff = null, dragExId = null, prevPrMap = {};
+  let restEndTs = 0, restClockOff = null, dragExId = null, prevPrMap = {}, lastNotifAct = '';
+
+  const nextPendingSet = () => activeSets.val.find(s => !s.done);
 
   const startRest = (sec = restDur.val) => {
     restClockOff?.(); restEndTs = Date.now() + sec * 1e3; restRem.val = sec;
@@ -126,18 +128,34 @@ export default function init(ctx) {
     restClockOff = clock(now => {
       const rem = Math.max(0, Math.ceil((restEndTs - now) / 1e3));
       restRem.val = rem;
+      const nxt = nextPendingSet();
       if (now - lastPush >= 5000 || rem === 0) {
         lastPush = now;
-        mesh.rpc('notify', 'liveActivity', [{ title: rem ? `Rest ${rem}s` : 'Rest Complete', body: 'Tap for next set', actions: ['skip', 'done'] }]).catch(() => {});
+        mesh.rpc('notify', 'liveActivity', [{
+          title: rem ? `Rest ${rem}s` : 'Rest Complete',
+          body: nxt ? `Next: ${nxt.name} (${nxt.w}${nxt.unit} × ${nxt.reps})` : 'Tap for next set',
+          actions: ['NEXT', '+30s'], setId: nxt?.uid
+        }]).catch(() => {});
       }
       if (rem <= 0) {
         restClockOff?.(); restClockOff = null;
-        audio.duck(900); audio.beep(1046, 160); audio.say('Rest complete, next set');
-        mesh.rpc('haptics', 'impact', ['MEDIUM']).catch(() => {});
+        if (notify) {
+          notify.send({
+            id: `rest:${nxt?.uid || Date.now()}`, cat: 'urgent', prio: 'urgent',
+            title: 'Rest Complete',
+            body: nxt ? `Next up: ${nxt.name} (${nxt.w}${nxt.unit} × ${nxt.reps})` : 'Ready for next set',
+            actions: ['NEXT', '+30s'], data: { setId: nxt?.uid }
+          });
+          if (!document.hidden) audio.say('Rest complete, next set');
+        } else {
+          audio.duck(900); audio.beep(1046, 160); audio.say('Rest complete, next set');
+          mesh.rpc('haptics', 'impact', ['MEDIUM']).catch(() => {});
+        }
       }
     });
   };
   const stopRest = () => { restClockOff?.(); restClockOff = null; restRem.val = 0; };
+  const extendRest = (addSec = 30) => startRest((restRem.val || 0) + addSec);
 
   const addExSet = (ex, init = {}) => {
     if (!state.strWid) { state.strWid = `str_${Date.now()}`; strStarted.val = Date.now(); }
@@ -158,6 +176,36 @@ export default function init(ctx) {
       n.clamp = n.reps > 12 ? 'ENDURANCE_SET' : '';
       return n;
     });
+  };
+
+  const markNextSetDone = setId => {
+    const target = (setId && activeSets.val.find(s => s.uid === setId && !s.done)) || nextPendingSet();
+    if (!target) return stopRest();
+    updateSet(target.uid, { done: true });
+    startRest(restDur.val);
+  };
+
+  const loadTemplate = tpl => {
+    if (!tpl) return;
+    for (const [exId, sc, rp] of jParse(tpl.spec, {}).sets || []) {
+      const ex = findEx(exId); if (ex) for (let i = 0; i < sc; i++) addExSet(ex, { reps: rp });
+    }
+    state.activeView = 'str-log';
+  };
+
+  const scheduleBlockNotifications = sessionsList => {
+    if (!notify) return;
+    for (const s of sessionsList) {
+      const at = new Date(`${s.day}T08:00:00`).getTime();
+      if (at > Date.now()) {
+        notify.schedule({
+          id: `str-plan:${s.id}`, cat: 'nudge', prio: 'normal', at,
+          title: s.deload ? 'Deload Strength Session' : `Planned: ${s.title}`,
+          body: s.deload ? 'Reduced volume week — focus on crisp bar speed.' : `${s.exCount} exercises scheduled today.`,
+          actions: ['OPEN', 'SNOOZE'], data: { planId: s.id, tplId: s.tplId }
+        });
+      }
+    }
   };
 
   const openPlatesSheet = setRow => {
@@ -382,6 +430,7 @@ export default function init(ctx) {
       h.b({ style: 'margin-right:auto' }, 'Active Strength Session'),
       h.button({ onclick: () => { state.strUnit = state.strUnit === 'kg' ? 'lb' : 'kg'; } }, () => state.strUnit.toUpperCase()),
       h.button({ onclick: () => startRest(restDur.val) }, () => restRem.val ? `Rest ${restRem.val}s` : `Rest ${restDur.val}s`),
+      () => restRem.val ? h.button({ onclick: () => extendRest(30) }, '+30s') : null,
       () => restRem.val ? h.button({ onclick: stopRest }, 'Skip') : null,
       h.button({ 'data-on': 'true', onclick: finishStrength }, 'Finish Workout')
     ),
@@ -598,24 +647,19 @@ export default function init(ctx) {
             'data-on': 'true',
             onclick: async () => {
               const tpl = templates.val[0]; if (!tpl) return ui.toast('Save a template first');
-              const stmts = [];
+              const stmts = [], planned = [], exCount = (jParse(tpl.spec, {}).sets || []).length;
               for (let w = 0; w < weeks.val; w++) {
-                const deload = w === weeks.val - 1, d = isoDay(Date.now() + w * 7 * 864e5);
-                stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,'strength',?,?)`, [`meso_${tpl.id}_w${w + 1}`, d, tpl.id, JSON.stringify({ week: w + 1, deload })]]);
+                const deload = w === weeks.val - 1, d = isoDay(Date.now() + w * 7 * 864e5), sid = `meso_${tpl.id}_w${w + 1}`;
+                stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,'strength',?,?)`, [sid, d, tpl.id, JSON.stringify({ week: w + 1, deload })]]);
+                planned.push({ id: sid, day: d, deload, title: tpl.name, exCount, tplId: tpl.id });
               }
               await db.batch(stmts, ['schedule']);
+              scheduleBlockNotifications(planned);
               ui.toast(`Scheduled ${weeks.val}-wk block (Wk ${weeks.val} deload)`);
             }
           }, 'Schedule Block')
         ),
-        () => h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...templates.val.map(t => h.button({
-          onclick: () => {
-            for (const [exId, sc, rp] of jParse(t.spec, {}).sets || []) {
-              const ex = findEx(exId); if (ex) for (let i = 0; i < sc; i++) addExSet(ex, { reps: rp });
-            }
-            state.activeView = 'str-log';
-          }
-        }, `Load ${t.name}`))),
+        () => h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...templates.val.map(t => h.button({ onclick: () => loadTemplate(t) }, `Load ${t.name}`))),
         () => h.small(schedules.val.slice(0, 6).map(s => `${s.day}${jParse(s.spec, {}).deload ? ' [Deload]' : ''}`).join(' · '))
       ),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
@@ -674,7 +718,30 @@ export default function init(ctx) {
   const onVis = () => { if (document.hidden && state.kineActive && !kinePaused.val) { kinePaused.val = true; if (kineRaf) { cancelAnimationFrame(kineRaf); kineRaf = 0; } } };
   document.addEventListener('visibilitychange', onVis, { signal });
   window.addEventListener('blur', onVis, { signal });
-  events.on('mesh:native:action', a => { if (/skip|done/i.test(String(a?.actionId || a))) stopRest(); });
+
+  const onNotifAction = raw => {
+    const { id = '', actionId = '', data = {} } = raw?.detail || raw || {};
+    const act = String(actionId || (typeof raw === 'string' ? raw : '')), sid = String(id);
+    const sig = `${sid}:${act}:${Math.floor(Date.now() / 300)}`;
+    if (!act || sig === lastNotifAct) return;
+    lastNotifAct = sig;
+    if (sid.startsWith('rest:') || sid === 'live:active' || /skip/i.test(act)) {
+      if (/^\+30s|snooze$/i.test(act)) extendRest(30);
+      else if (/^next$/i.test(act)) markNextSetDone(data?.setId);
+      else if (/skip|done/i.test(act)) stopRest();
+    } else if (sid.startsWith('str-plan:')) {
+      if (/^open$/i.test(act)) {
+        const tpl = templates.val.find(t => t.id === data?.tplId);
+        if (tpl && !activeSets.val.length) loadTemplate(tpl);
+        else state.activeView = 'str-log';
+      } else if (/^snooze$/i.test(act)) {
+        notify?.schedule({ id: sid, cat: 'nudge', prio: 'normal', at: Date.now() + 3600e3, title: 'Strength Session Reminder', body: 'Ready when you are.', actions: ['OPEN'], data });
+      }
+    }
+  };
+  events.on('notify:action', onNotifAction);
+  events.on('mesh:native:action', onNotifAction);
+
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('sessions') || tags.includes('daily_bio')) loadAnalytics();
     if (tags.includes('*') || tags.includes('catalog')) refreshCatalog();
