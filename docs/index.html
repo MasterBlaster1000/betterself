@@ -132,22 +132,24 @@ Side effects: Writes to sessions, catalog, schedule, and kv_cfg, emits training:
         
       </article>
 
-      <article class="card" data-search="features/vault.js  vault configuration drawer, opfs storage telemetry, pin/biometric exif-stripped photo gallery, zero-cloud store-zip backup/restore, and clinician summary exporter.
+      <article class="card" data-search="features/vault.js  vault configuration drawer, smart notifications &amp;amp; quiet hours preferences, opfs storage telemetry, pin/biometric exif-stripped photo gallery, zero-cloud store-zip backup/restore, and clinician summary exporter.
 
 surfaces trystero room pairing, manual outbox flushing with dead-letter quarantine badge (state.deadletters), colorscheme theme switching, live opfs quota bars comparing snap.sqlite mirror usage against media assets, opt-in pack toggles (window.pocketplug.togglepack), and 4 one-tap athlete persona presets updating packs and localstorage.home_widgets.
+embeds the collapsible &amp;quot;notifications &amp;amp; quiet hours&amp;quot; preferences panel backed by kv_cfg('notif_cfg') -&amp;gt; state.notifcfg, configuring 5-channel delivery toggles (in-app, browser/pwa with permission request, phone/watch, p2p relay, optional self-hosted webhook), auto/manual quiet hours, daily nudge cap (1–6), 1-tap dnd override, and a live &amp;quot;send test alert&amp;quot; trigger via ctx.notify.
 secures progress photos (vault_items kind='photo') behind a sha-256 pin (kv_cfg('pin_hash')) or native companion biometric keychain unlock, providing an explicit destructive pin-reset purge, client-side createimagebitmap/offscreencanvas webp transcoding (stripping exif/gps metadata), a css clip-path split-screen comparison slider, and an opt-in backup manifest toggle.
 discovers all user tables dynamically via sqlite_master (fk-safe order) to bundle json dumps and opfs media into a zero-dependency method-0 store .zip archive with tableless bitwise crc32, downloads raw snap.sqlite binaries via companion rpc, restores .zip/.json backups idempotently (insert or ignore, db:changed + backup:restored), and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; pdf printouts.
-side effects: reads/writes kv_cfg, vault_items, all discovered tables, and opfs assets; zeroes unlocked pin buffers, revokes photo object urls, and locks the gallery inside dispose().  ">
+side effects: reads/writes kv_cfg, vault_items, all discovered tables, and opfs assets; requests optional notification permission; zeroes unlocked pin buffers, revokes photo object urls, and locks the gallery inside dispose().  ">
         <div class="card-header">
           <span class="file-path">features/vault.js</span>
           
         </div>
-        <p class="desc">Vault configuration drawer, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+        <p class="desc">Vault configuration drawer, Smart Notifications &amp;amp; Quiet Hours preferences, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
 
 Surfaces Trystero room pairing, manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and localStorage.home_widgets.
+Embeds the collapsible &amp;quot;Notifications &amp;amp; Quiet Hours&amp;quot; preferences panel backed by kv_cfg('notif_cfg') -&amp;gt; state.notifCfg, configuring 5-channel delivery toggles (In-App, Browser/PWA with permission request, Phone/Watch, P2P Relay, optional self-hosted webhook), auto/manual quiet hours, daily nudge cap (1–6), 1-tap DND override, and a live &amp;quot;Send Test Alert&amp;quot; trigger via ctx.notify.
 Secures progress photos (vault_items kind='photo') behind a SHA-256 PIN (kv_cfg('pin_hash')) or native companion biometric Keychain unlock, providing an explicit destructive PIN-reset purge, client-side createImageBitmap/OffscreenCanvas WebP transcoding (stripping EXIF/GPS metadata), a CSS clip-path split-screen comparison slider, and an opt-in backup manifest toggle.
 Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps and OPFS media into a zero-dependency Method-0 STORE .zip archive with tableless bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently (INSERT OR IGNORE, db:changed + backup:restored), and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
-Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, and OPFS assets; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside dispose().</p>
+Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside dispose().</p>
         
         
       </article>
@@ -156,8 +158,9 @@ Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, and OPFS 
 
 operates as the physical mobile runtime boundary (pocket-companion), opening an encrypted local sqlite database (pocket.db) via fastsql, bootstrapping the 6-table spine, and hosting a password-protected trystero peer room with a strict allowlist rpc dispatcher (db, haptics, geo, health, notify, auth, scan/barcode/qr).
 executes parameterized sql queries, begin immediate transactional batches, fk-safe table restores, and 64 kb chunked raw snap.sqlite binary exports for web opfs mirroring and vault backups.
-bridges native hardware capabilities: haptics, foreground/background geolocation watchers (backgroundgeolocation with standard geolocation fallback) streaming geo frames, single-pass 30–60d healthkit/health connect/wearos/pedometer backfill preserving strict rmssd vs healthkit sdnn isolation, local notifications and live activity updates forwarding native:action taps, biometric keychain/keystore secret unlock, and unified barcode/qr scanning.
-side effects: holds native geolocation watchers, notification listeners, and encrypted sqlite/trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().  ">
+bridges native hardware capabilities: haptics, foreground/background geolocation watchers (backgroundgeolocation with standard geolocation fallback) streaming geo frames, single-pass 30–60d healthkit/health connect/wearos/pedometer backfill preserving strict rmssd vs healthkit sdnn isolation, biometric keychain/keystore secret unlock, and unified barcode/qr scanning.
+implements native multi-channel smart notification delivery (notify.deliver, notify.schedule, notify.cancel, notify.liveactivity) across 4 semantic os channels (workout-live, coach-urgent, daily-nudge, cohort-chat) with ios interruption levels, automatic apple watch / wear os / garmin mirroring, native dnd checks, interactive action types (rest: next/+30s; default: done/snooze/open), and normalized native:action tap-backs.
+side effects: registers os notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted sqlite/trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().  ">
         <div class="card-header">
           <span class="file-path">mobile/companion.js</span>
           
@@ -166,8 +169,9 @@ side effects: holds native geolocation watchers, notification listeners, and enc
 
 Operates as the physical mobile runtime boundary (pocket-companion), opening an encrypted local SQLite database (pocket.db) via FastSQL, bootstrapping the 6-table spine, and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (db, haptics, geo, health, notify, auth, scan/barcode/qr).
 Executes parameterized SQL queries, BEGIN IMMEDIATE transactional batches, FK-safe table restores, and 64 KB chunked raw snap.sqlite binary exports for web OPFS mirroring and vault backups.
-Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, local notifications and Live Activity updates forwarding native:action taps, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
-Side effects: Holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().</p>
+Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
+Implements native Multi-Channel Smart Notification Delivery (notify.deliver, notify.schedule, notify.cancel, notify.liveActivity) across 4 semantic OS channels (workout-live, coach-urgent, daily-nudge, cohort-chat) with iOS interruption levels, automatic Apple Watch / Wear OS / Garmin mirroring, native DND checks, interactive action types (REST: NEXT/+30s; DEFAULT: DONE/SNOOZE/OPEN), and normalized native:action tap-backs.
+Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().</p>
         
         
       </article>
@@ -234,24 +238,60 @@ Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits
         
       </article>
 
-      <article class="card" data-search="web/kernel.js  microkernel substrate, multi-facet cartridge loader, dock shell, ui layer, p2p mesh transport, and offline sqlite outbox sync.
+      <article class="card" data-search="web/kernel.js  web/kernel.js — microkernel substrate, multi-facet cartridge loader, dock shell,
+ui layer, p2p mesh transport, offline sqlite outbox sync, and 5-channel smart notification delivery router.
 
-boots the application from the declarative json manifest inside #app, applies document.title and localstorage.ui_theme (colorscheme), ingests ?view= and #share= url payloads, and initializes the canonical 6-table sqlite spine (sessions, daily_bio, catalog, schedule, kv_cfg, vault_items).
-exposes a frozen ctx abi across all sibling cartridges featuring an auto-vivifying vanjs state proxy, reactive capabilities pack registry, microtask-coalesced db:changed eventtarget bus, and per-cartridge abortcontroller scoping (events.on, timer, url, wake, defer) plus lazy trigger-stub mounting via window.pocketplug.
-renders the 5-pillar navigation dock (home, train, sleep, recovery, body/more), enforces the max-6 home widget budget persisted in localstorage.home_widgets, and provides focus-restoring &amp;lt;dialog&amp;gt; modals/sheets, a deduplicated max-2 undo toast stack, and domparser/treewalker svg sanitization.
-owns shared runtime primitives: sha-256 content-addressed opfs assets with sqlite-mirror vs media quota(), deflate-raw base64url share-link and inline qr svg codecs, an inline blob web worker 250ms clock, screen wake lock, and a shared web audio master gainnode (duck, beep, say).
-side effects: mutates dom/css and history.replacestate, opens indexeddb (pocket_idb cache and outbox), joins the configured trystero webrtc room (falling back to pocket:// deep links on mobile), streams incoming snap.sqlite snapshots to opfs (mesh:sync-progress), and drains offline sql batches with exponential backoff and 5-failure dead-letter quarantining (state.deadletters).  ">
+boots the application from the declarative json manifest inside #app, applies document.title
+and localstorage.ui_theme (colorscheme), ingests ?view=, ?act=, and #share= url payloads,
+and initializes the canonical 6-table sqlite spine (sessions, daily_bio, catalog, schedule,
+kv_cfg, vault_items).
+exposes a frozen ctx abi across all sibling cartridges featuring an auto-vivifying vanjs state
+proxy, reactive capabilities pack registry, microtask-coalesced db:changed eventtarget bus,
+per-cartridge abortcontroller scoping (events.on, timer, url, wake, defer), lazy
+trigger-stub mounting via window.pocketplug, and unified ctx.notify (send, schedule,
+cancel, flushqueue).
+renders the 5-pillar navigation dock (home, train, sleep, recovery, body/more), enforces
+the max-6 home widget budget persisted in localstorage.home_widgets, and provides focus-restoring
+&amp;lt;dialog&amp;gt; modals/sheets, a deduplicated max-2 undo toast stack, and domparser/treewalker svg
+sanitization.
+owns shared runtime primitives: sha-256 content-addressed opfs assets with sqlite-mirror vs media
+quota(), deflate-raw base64url share-link and inline qr svg codecs, an inline blob web worker
+250ms clock, screen wake lock, shared web audio master gainnode (duck, beep, say), and
+smart notification policy gate (dedup, daily nudge cap, readiness life-context suppression,
+circadian quiet-hour morning digest deferral, 5-channel waterfall, app badge, and notify:action).
+side effects: mutates dom/css and history.replacestate, opens indexeddb (pocket_idb cache
+and outbox), joins the configured trystero webrtc room (falling back to pocket:// deep links
+on mobile), streams incoming snap.sqlite snapshots to opfs (mesh:sync-progress), and drains
+offline sql batches with exponential backoff and 5-failure dead-letter quarantining (state.deadletters).  ">
         <div class="card-header">
           <span class="file-path">web/kernel.js</span>
           
         </div>
-        <p class="desc">Microkernel substrate, multi-facet cartridge loader, dock shell, UI layer, P2P mesh transport, and offline SQLite outbox sync.
+        <p class="desc">web/kernel.js — Microkernel substrate, multi-facet cartridge loader, dock shell,
+UI layer, P2P mesh transport, offline SQLite outbox sync, and 5-channel Smart Notification Delivery router.
 
-Boots the application from the declarative JSON manifest inside #app, applies document.title and localStorage.ui_theme (colorScheme), ingests ?view= and #share= URL payloads, and initializes the canonical 6-table SQLite spine (sessions, daily_bio, catalog, schedule, kv_cfg, vault_items).
-Exposes a frozen ctx ABI across all sibling cartridges featuring an auto-vivifying VanJS state Proxy, reactive capabilities pack registry, microtask-coalesced db:changed EventTarget bus, and per-cartridge AbortController scoping (events.on, timer, url, wake, defer) plus lazy trigger-stub mounting via window.pocketPlug.
-Renders the 5-pillar navigation dock (Home, Train, Sleep, Recovery, Body/More), enforces the max-6 Home widget budget persisted in localStorage.home_widgets, and provides focus-restoring &amp;lt;dialog&amp;gt; modals/sheets, a deduplicated max-2 Undo toast stack, and DOMParser/TreeWalker SVG sanitization.
-Owns shared runtime primitives: SHA-256 content-addressed OPFS assets with SQLite-mirror vs media quota(), deflate-raw Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker 250ms clock, Screen Wake Lock, and a shared Web Audio master GainNode (duck, beep, say).
-Side effects: Mutates DOM/CSS and history.replaceState, opens IndexedDB (pocket_idb cache and outbox), joins the configured Trystero WebRTC room (falling back to pocket:// deep links on mobile), streams incoming snap.sqlite snapshots to OPFS (mesh:sync-progress), and drains offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (state.deadLetters).</p>
+Boots the application from the declarative JSON manifest inside #app, applies document.title
+and localStorage.ui_theme (colorScheme), ingests ?view=, ?act=, and #share= URL payloads,
+and initializes the canonical 6-table SQLite spine (sessions, daily_bio, catalog, schedule,
+kv_cfg, vault_items).
+Exposes a frozen ctx ABI across all sibling cartridges featuring an auto-vivifying VanJS state
+Proxy, reactive capabilities pack registry, microtask-coalesced db:changed EventTarget bus,
+per-cartridge AbortController scoping (events.on, timer, url, wake, defer), lazy
+trigger-stub mounting via window.pocketPlug, and unified ctx.notify (send, schedule,
+cancel, flushQueue).
+Renders the 5-pillar navigation dock (Home, Train, Sleep, Recovery, Body/More), enforces
+the max-6 Home widget budget persisted in localStorage.home_widgets, and provides focus-restoring
+&amp;lt;dialog&amp;gt; modals/sheets, a deduplicated max-2 Undo toast stack, and DOMParser/TreeWalker SVG
+sanitization.
+Owns shared runtime primitives: SHA-256 content-addressed OPFS assets with SQLite-mirror vs media
+quota(), deflate-raw Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
+250ms clock, Screen Wake Lock, shared Web Audio master GainNode (duck, beep, say), and
+Smart Notification Policy Gate (dedup, daily nudge cap, readiness life-context suppression,
+circadian quiet-hour morning digest deferral, 5-channel waterfall, App Badge, and notify:action).
+Side effects: Mutates DOM/CSS and history.replaceState, opens IndexedDB (pocket_idb cache
+and outbox), joins the configured Trystero WebRTC room (falling back to pocket:// deep links
+on mobile), streams incoming snap.sqlite snapshots to OPFS (mesh:sync-progress), and drains
+offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (state.deadLetters).</p>
         
         
       </article>
@@ -295,20 +335,22 @@ Supports workout template snapshotting (catalog kind='tpl'), multi-week deload m
 Side effects: Writes to sessions, catalog, schedule, and kv_cfg, emits training:load, cv:open, and challenge:proof, attaches document visibility/blur listeners, and releases timers, rAF loops, wake locks, audio nodes, and cast streams in dispose().
 
 ### features/vault.js
-Vault configuration drawer, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+Vault configuration drawer, Smart Notifications &amp;amp; Quiet Hours preferences, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
 
 Surfaces Trystero room pairing, manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and localStorage.home_widgets.
+Embeds the collapsible &amp;quot;Notifications &amp;amp; Quiet Hours&amp;quot; preferences panel backed by kv_cfg('notif_cfg') -&amp;gt; state.notifCfg, configuring 5-channel delivery toggles (In-App, Browser/PWA with permission request, Phone/Watch, P2P Relay, optional self-hosted webhook), auto/manual quiet hours, daily nudge cap (1–6), 1-tap DND override, and a live &amp;quot;Send Test Alert&amp;quot; trigger via ctx.notify.
 Secures progress photos (vault_items kind='photo') behind a SHA-256 PIN (kv_cfg('pin_hash')) or native companion biometric Keychain unlock, providing an explicit destructive PIN-reset purge, client-side createImageBitmap/OffscreenCanvas WebP transcoding (stripping EXIF/GPS metadata), a CSS clip-path split-screen comparison slider, and an opt-in backup manifest toggle.
 Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps and OPFS media into a zero-dependency Method-0 STORE .zip archive with tableless bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently (INSERT OR IGNORE, db:changed + backup:restored), and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
-Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, and OPFS assets; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside dispose().
+Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside dispose().
 
 ### mobile/companion.js
 Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQLite and native device plugins over Trystero WebRTC.
 
 Operates as the physical mobile runtime boundary (pocket-companion), opening an encrypted local SQLite database (pocket.db) via FastSQL, bootstrapping the 6-table spine, and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (db, haptics, geo, health, notify, auth, scan/barcode/qr).
 Executes parameterized SQL queries, BEGIN IMMEDIATE transactional batches, FK-safe table restores, and 64 KB chunked raw snap.sqlite binary exports for web OPFS mirroring and vault backups.
-Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, local notifications and Live Activity updates forwarding native:action taps, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
-Side effects: Holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
+Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
+Implements native Multi-Channel Smart Notification Delivery (notify.deliver, notify.schedule, notify.cancel, notify.liveActivity) across 4 semantic OS channels (workout-live, coach-urgent, daily-nudge, cohort-chat) with iOS interruption levels, automatic Apple Watch / Wear OS / Garmin mirroring, native DND checks, interactive action types (REST: NEXT/+30s; DEFAULT: DONE/SNOOZE/OPEN), and normalized native:action tap-backs.
+Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
 
 ### opt/cohort.js
 Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, and a cooperative proof-verified leaderboard.
@@ -336,13 +378,31 @@ Analyzes qualifying stationary captures (durS &amp;gt;= 300 and sqi &amp;gt;= 95
 Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits biometrics:daily on passing overrides, and stops all camera tracks, frame callbacks, and active sheets in dispose().
 
 ### web/kernel.js
-Microkernel substrate, multi-facet cartridge loader, dock shell, UI layer, P2P mesh transport, and offline SQLite outbox sync.
+web/kernel.js — Microkernel substrate, multi-facet cartridge loader, dock shell,
+UI layer, P2P mesh transport, offline SQLite outbox sync, and 5-channel Smart Notification Delivery router.
 
-Boots the application from the declarative JSON manifest inside #app, applies document.title and localStorage.ui_theme (colorScheme), ingests ?view= and #share= URL payloads, and initializes the canonical 6-table SQLite spine (sessions, daily_bio, catalog, schedule, kv_cfg, vault_items).
-Exposes a frozen ctx ABI across all sibling cartridges featuring an auto-vivifying VanJS state Proxy, reactive capabilities pack registry, microtask-coalesced db:changed EventTarget bus, and per-cartridge AbortController scoping (events.on, timer, url, wake, defer) plus lazy trigger-stub mounting via window.pocketPlug.
-Renders the 5-pillar navigation dock (Home, Train, Sleep, Recovery, Body/More), enforces the max-6 Home widget budget persisted in localStorage.home_widgets, and provides focus-restoring &amp;lt;dialog&amp;gt; modals/sheets, a deduplicated max-2 Undo toast stack, and DOMParser/TreeWalker SVG sanitization.
-Owns shared runtime primitives: SHA-256 content-addressed OPFS assets with SQLite-mirror vs media quota(), deflate-raw Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker 250ms clock, Screen Wake Lock, and a shared Web Audio master GainNode (duck, beep, say).
-Side effects: Mutates DOM/CSS and history.replaceState, opens IndexedDB (pocket_idb cache and outbox), joins the configured Trystero WebRTC room (falling back to pocket:// deep links on mobile), streams incoming snap.sqlite snapshots to OPFS (mesh:sync-progress), and drains offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (state.deadLetters).</textarea>
+Boots the application from the declarative JSON manifest inside #app, applies document.title
+and localStorage.ui_theme (colorScheme), ingests ?view=, ?act=, and #share= URL payloads,
+and initializes the canonical 6-table SQLite spine (sessions, daily_bio, catalog, schedule,
+kv_cfg, vault_items).
+Exposes a frozen ctx ABI across all sibling cartridges featuring an auto-vivifying VanJS state
+Proxy, reactive capabilities pack registry, microtask-coalesced db:changed EventTarget bus,
+per-cartridge AbortController scoping (events.on, timer, url, wake, defer), lazy
+trigger-stub mounting via window.pocketPlug, and unified ctx.notify (send, schedule,
+cancel, flushQueue).
+Renders the 5-pillar navigation dock (Home, Train, Sleep, Recovery, Body/More), enforces
+the max-6 Home widget budget persisted in localStorage.home_widgets, and provides focus-restoring
+&amp;lt;dialog&amp;gt; modals/sheets, a deduplicated max-2 Undo toast stack, and DOMParser/TreeWalker SVG
+sanitization.
+Owns shared runtime primitives: SHA-256 content-addressed OPFS assets with SQLite-mirror vs media
+quota(), deflate-raw Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
+250ms clock, Screen Wake Lock, shared Web Audio master GainNode (duck, beep, say), and
+Smart Notification Policy Gate (dedup, daily nudge cap, readiness life-context suppression,
+circadian quiet-hour morning digest deferral, 5-channel waterfall, App Badge, and notify:action).
+Side effects: Mutates DOM/CSS and history.replaceState, opens IndexedDB (pocket_idb cache
+and outbox), joins the configured Trystero WebRTC room (falling back to pocket:// deep links
+on mobile), streams incoming snap.sqlite snapshots to OPFS (mesh:sync-progress), and drains
+offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (state.deadLetters).</textarea>
   <script>
     const input = document.getElementById('search');
     const cards = Array.from(document.querySelectorAll('.card'));
