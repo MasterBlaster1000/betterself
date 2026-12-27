@@ -3,7 +3,7 @@
  *
  * - Operates as the physical mobile runtime boundary (`pocket-companion`), opening an encrypted local SQLite database (`pocket.db`) via `FastSQL`, bootstrapping/migrating the 6-table spine (including Flexible Scheduling columns `start_m`, `dur_m`, `prio` on `schedule`), and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (`db`, `haptics`, `geo`, `health`, `notify`, `auth`, `scan`/`barcode`/`qr`).
  * - Executes parameterized SQL queries, `BEGIN IMMEDIATE` transactional batches, FK-safe table restores, and 64 KB chunked raw `snap.sqlite` binary exports for web OPFS mirroring and vault backups.
- * - Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (`BackgroundGeolocation` with standard `Geolocation` fallback) streaming `geo` frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
+ * - Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (`BackgroundGeolocation` with standard `Geolocation` fallback) streaming `geo` frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, biometric Keychain/Keystore secret unlock, native WebAuthn Level 3 passkeys (`auth.passkey` with `prf` extension output) & native Google/Apple OAuth 2.0 SSO (`auth.sso`), and unified barcode/QR scanning.
  * - Implements native Multi-Channel Smart Notification Delivery (`notify.deliver`, `notify.schedule`, `notify.cancel`, `notify.liveActivity`, `notify.alarmSync`) across semantic OS channels (`workout-live`, `coach-urgent`, `alarm-soft`, `daily-nudge`, `silent-nudge`, `cohort-chat`) honoring Flexible Scheduling options (`{ at, atMin, silent, channel, bypassQuiet }`), iOS interruption levels (`UNNotificationRequest`), native DND checks, wildcard prefix cancellation (`jitai:*`, `jitai_*`, `pocket_alarm_*`), exact OS-level wake-window & hard-deadline alarm scheduling (`AlarmManager` exact / iOS time-sensitive `UNCalendarNotificationTrigger` with staged pre-window alerts), Adaptive JITAI interactive notification actions (`DONE`, `SNOOZE` +15m with native offline snooze rescheduling & `daily_bio` telemetry persistence when peers are disconnected, `DISMISS`), plus `REST`, `ALARM`, `ALARM_STRICT`, and `DEFAULT` action types relaying normalized `native:action` callbacks (`{ kind: 'jitai', id, act, snoozeMin, ts }` and `alarm:dismiss`/`alarm:snooze`).
  * - Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside `dispose()`.
  */
@@ -170,7 +170,30 @@ export default async function init(cfg = {}) {
       liveActivity: s => P.LiveActivity?.update?.(s) || nf(mkN({ id: 'live:active', cat: 'live', prio: 'low', title: s?.title || 'Active', body: s?.body || '', actions: s?.actions, data: s }, false))
     },
     auth: {
-      unlock: async (key, value) => { await P.NativeBiometric?.verifyIdentity({ reason: 'Unlock' }); const S = P.SecureStoragePlugin || P.Keychain; return value === undefined ? (await S?.get({ key }))?.value ?? true : (await S?.set({ key, value }), true); }
+      unlock: async (key, value) => { await P.NativeBiometric?.verifyIdentity({ reason: 'Unlock' }); const S = P.SecureStoragePlugin || P.Keychain; return value === undefined ? (await S?.get({ key }))?.value ?? true : (await S?.set({ key, value }), true); },
+      passkey: async (mode, jsonOpts = {}) => {
+        if (mode !== 'create' && mode !== 'get') throw new Error('invalid mode');
+        const K = P.Passkeys || P.Passkey || P.CredentialManager || P.WebAuthn;
+        const fn = K && (mode === 'create' ? (K.create || K.createPasskey || K.register) : (K.get || K.getPasskey || K.authenticate));
+        if (!fn) throw new Error('passkey unavailable');
+        const res = await fn.call(K, jsonOpts);
+        return res?.credential || res;
+      },
+      sso: async (provider, scopes = []) => {
+        if (provider === 'apple') {
+          if (!P.SignInWithApple?.authorize) throw new Error('apple sso unavailable');
+          const res = await P.SignInWithApple.authorize({ scopes: Array.isArray(scopes) && scopes.length ? scopes.join(' ') : 'email name' });
+          const u = res?.response || res || {}, name = [u.givenName, u.familyName].filter(Boolean).join(' ') || u.name || null;
+          return { provider: 'apple', idToken: u.identityToken || u.idToken || null, accessToken: u.authorizationCode || u.accessToken || null, refreshToken: null, user: { sub: u.user || u.sub || null, email: u.email || null, name } };
+        }
+        if (provider === 'google') {
+          const G = P.GoogleAuth || P.GoogleSignIn;
+          if (!G?.signIn) throw new Error('google sso unavailable');
+          const res = await G.signIn({ scopes: Array.isArray(scopes) ? scopes : [] }), a = res?.authentication || res || {};
+          return { provider: 'google', idToken: a.idToken || res?.idToken || null, accessToken: a.accessToken || res?.accessToken || null, refreshToken: a.refreshToken || null, user: { sub: res?.id || res?.sub || null, email: res?.email || null, name: res?.name || res?.displayName || null } };
+        }
+        throw new Error('unsupported provider');
+      }
     },
     scan: { barcodeScan: sc, 'barcode.scan': sc, 'qr.scan': sc, scan: sc }, barcode: { scan: sc }, qr: { scan: sc }
   };
