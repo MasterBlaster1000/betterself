@@ -1,18 +1,19 @@
 /**
- * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, and Adaptive JITAI reminder integration.
+ * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, Adaptive JITAI reminders, Unified Cross-Platform Entitlements, Contextual Paywalls, and Cryptographic RBAC.
  *
+ * - Enforces kernel RBAC bitmasks (`ctx.can`: `READ_SESS=2`, `WRITE_PLAN=4`, `MESH_POST=8`, `WRITE_OWN=16`) across all UI facets, SQLite mutations, and background alarms: owners (`WRITE_OWN`) control live recording, imports, profile calibration, and session CRUD; delegated coaches (`WRITE_PLAN`) can author and schedule interval workouts into `catalog`/`schedule` without mutating personal history or triggering local device alarms; read-only clinicians (`READ_SESS`) inspect telemetry, routes, PBs, and free session summaries with zero write surface.
+ * - Integrates with the Unified Entitlement Engine (`ctx.entitle.gate` / `ctx.capabilities`) and Contextual Paywall Placement: keeps live recording, BLE/GPS, PBs, OSM map editing, FIT/GPX/TCX import, and single-session basic summary export on the `free` tier, while gating single/active/date-range `.GPX 1.1` (`gpxtpx` HR/cadence/power) and `.TCX` (lap splits) export behind `opt-in:pro-lab` (`src: 'batch_export'`) with active-workout paywall immunity (`state.cardioActive` / `state.cardioLive`).
  * - Manages HR zone calibration inside the Cardio settings drawer (`kv_cfg('cardio_prof')` -> `state.cardioProf`) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges routed through `ctx.jitai.propose` (with `ctx.notify` fallback).
- * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, scheduled via `ctx.sched.plan` into `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`) with automatic schedule reconciliation (`done` marking or `ctx.sched.rippleMissed`). Active-session execution timers and cues bypass JITAI while publishing `state.cardioLive` for contextual suppression.
- * - Routes scheduled daily cardio workout reminders through `ctx.jitai.propose({ id: 'workout', ... })` with readiness-modulated copy (swapping high-intensity prompts to mobility/Z1 recovery when `state.dailyReadiness?.tier === 'low'`), auto-fulfills pending workout reminders via `ctx.jitai.record('workout', 'acted')` on workout completion, and relays `notify:action` / `native:action` outcomes (`OPEN`/`DONE`/`SNOOZE`/`DISMISS`) back into JITAI behavioral telemetry.
- * - Pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, and 8-second deferred Undo deletion flushed deterministically on `dispose()`.
- * - Renders paired SVG route and elevation plots with `share.packLink` / `share:join` community sync and an on-demand zero-library Web Mercator OSM slippy-tile map editor (CSS offline-grid fallback, pan/zoom/fit, start/end trimming, `>12 m/s` spike removal).
- * - Computes GPS-verified running PBs (`1K`–`FM`, rejecting `acc > 25m` or speed `>12 m/s` via O(N) sliding-window Haversine) alongside cycling/rowing/swim PBs with `kv_cfg('pb_excl')` runner-up promotion and opt-in `challenge:proof` emission; provides zero-dependency binary `.FIT` (`DataView` Msg 18/20) and `.GPX`/`.TCX` import (60s/5% dedup) plus `opt-in:pro-lab` batch `.GPX 1.1` / `.TCX` export archived to `ctx.assets`.
- * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and OPFS `assets`, invokes `ctx.sched` (`plan`, `rippleMissed`, `notify`) and `ctx.jitai` (`propose`, `record`), emits `training:load`, `cardio:track`, and `challenge:proof`, dispatches urgent `ctx.notify` checkpoint alerts, and flushes pending deletions, checkpoints, timers, and wake locks in `dispose()`.
+ * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, scheduled via `ctx.sched.plan` into `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`) with automatic schedule reconciliation (`done` marking or `ctx.sched.rippleMissed`).
+ * - Routes scheduled daily cardio workout reminders through `ctx.jitai.propose({ id: 'workout', ... })` with readiness-modulated copy (swapping high-intensity prompts to mobility/Z1 recovery when `state.dailyReadiness?.tier === 'low'`), auto-fulfills pending workout reminders via `ctx.jitai.record('workout', 'acted')` on completion, and relays `notify:action` / `native:action` outcomes back into JITAI telemetry.
+ * - Pairs a 2-tap quick workout logger with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, 8-second deferred Undo deletion flushed deterministically on `dispose()`, paired SVG route/elevation plots, zero-library Web Mercator OSM slippy-tile map editing, sliding-window Haversine running & multi-sport PBs (`challenge:proof` gated on `MESH_POST`), and zero-dependency `.FIT`/`.GPX`/`.TCX` I/O.
  */
 export default function init(ctx) {
-  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, sched, jitai, events, url, wake, defer } = ctx;
+  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, sched, jitai, entitle, capabilities, events, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
 
+  const PERM = { READ_BIO: 1, READ_SESS: 2, WRITE_PLAN: 4, MESH_POST: 8, WRITE_OWN: 16, VAULT_SEC: 32 };
+  const PRO_CAP = 'opt-in:pro-lab';
   const SPORTS = ['run', 'cycle', 'swim', 'row', 'walk'];
   const FIT_SPORT = { 1: 'run', 2: 'cycle', 5: 'swim', 11: 'walk', 15: 'row' };
   const TALK = ['Easy nose breathing', 'Full sentences', 'Short phrases', 'Few words', 'All-out'];
@@ -22,6 +23,16 @@ export default function init(ctx) {
     ['tpl_vo2', 'VO2 8x1m', '8x(60@5:VO2,60@1:Jog)'],
     ['tpl_base', 'Aerobic 30m', '1x(1800@2:Base)']
   ];
+
+  const authRev = vState(0);
+  const can = mask => (authRev.val, state.activeRole, ctx.can ? Boolean(ctx.can(mask)) : true);
+  const hasCap = cap => (authRev.val, entitle?.has ? entitle.has(cap) : (capabilities?.has ? capabilities.has(cap) : true));
+  const gate = (cap, meta, fn) => {
+    const payload = { cap, activeWorkout: Boolean(state.cardioLive || state.cardioActive), ...meta };
+    if (entitle?.gate) return entitle.gate(cap, payload, fn);
+    if (capabilities?.has && !capabilities.has(cap)) return events.emit('paywall:open', payload);
+    return fn();
+  };
 
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const fmtT = s => { const a = Math.max(0, Math.round(s)), m = (a / 60) | 0; return m >= 60 ? `${(m / 60) | 0}:${String(m % 60).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}` : `${m}:${String(a % 60).padStart(2, '0')}`; };
@@ -38,8 +49,14 @@ export default function init(ctx) {
   const lowReadiness = () => state.dailyReadiness?.tier === 'low';
   let lastProposedSch = '', lastCalKey = '';
 
+  const queryDaySchedule = async day => db.query(
+    `SELECT id,day,start_m,tpl_id,spec FROM schedule WHERE day=? AND kind='cardio' ORDER BY start_m ASC`, [day]
+  ).catch(() => db.query(`SELECT id,day,tpl_id,spec FROM schedule WHERE day=? AND kind='cardio'`, [day]).catch(() => []));
+
   const proposeWorkout = (placed, name, steps) => {
-    const m0 = placed.start_m ?? 450, low = lowReadiness();
+    if (!can(PERM.WRITE_OWN)) return;
+    const sp = jParse(placed.spec, placed.spec || {});
+    const m0 = placed.start_m ?? sp.start_m ?? 450, low = lowReadiness();
     const title = low ? 'Recovery Swap: Easy Mobility / Z1 Walk' : `Interval Workout: ${name}`;
     const body = low
       ? `Readiness is low — consider swapping "${name}" for light aerobic recovery.`
@@ -61,8 +78,8 @@ export default function init(ctx) {
   };
 
   const syncTodaySchedule = async () => {
-    const day = isoDay();
-    const rows = await db.query(`SELECT id,day,start_m,tpl_id,spec FROM schedule WHERE day=? AND kind='cardio' ORDER BY start_m ASC`, [day]).catch(() => []);
+    if (!can(PERM.WRITE_OWN)) return;
+    const day = isoDay(), rows = await queryDaySchedule(day);
     const open = rows.find(r => jParse(r.spec, {}).status !== 'done');
     if (!open) return;
     const key = `${day}:${open.id}:${lowReadiness()}`;
@@ -73,16 +90,17 @@ export default function init(ctx) {
   };
 
   const reconcileSchedule = async (day, sport) => {
-    const rows = await db.query(`SELECT id,spec FROM schedule WHERE day=? AND kind='cardio' ORDER BY start_m ASC`, [day]).catch(() => []);
+    if (!can(PERM.WRITE_OWN) && !can(PERM.WRITE_PLAN)) return;
+    const rows = await queryDaySchedule(day);
     const open = rows.find(r => jParse(r.spec, {}).status !== 'done');
     if (open) {
       const sp = { ...jParse(open.spec, {}), status: 'done', completedSport: sport };
       await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify(sp), open.id], ['schedule']).catch(() => {});
       notify?.cancel(`intv:${open.id}`);
-    } else {
+    } else if (can(PERM.WRITE_OWN)) {
       await sched?.rippleMissed?.(day);
     }
-    if (day === isoDay()) jitai?.record?.('workout', 'acted', { sport, auto: true });
+    if (day === isoDay() && can(PERM.WRITE_OWN)) jitai?.record?.('workout', 'acted', { sport, auto: true });
   };
 
   // --- 1. ZONES & PROFILE ---
@@ -103,6 +121,7 @@ export default function init(ctx) {
     return 4;
   };
   const saveProf = async next => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only profile');
     const merged = { ...prof.val, ...next };
     if (!next.hrMax && next.age) merged.hrMax = Math.round(208 - 0.7 * merged.age);
     const raw = JSON.stringify(merged);
@@ -115,30 +134,30 @@ export default function init(ctx) {
   const loadProf = async () => {
     const [cfg] = await db.query(`SELECT v FROM kv_cfg WHERE k='cardio_prof'`).catch(() => []);
     const p = { age: 30, model: 'tanaka', hrMax: 187, rhr: 58, lthr: 168, manual: null, ...jParse(cfg?.v, {}) };
-    const rhrRows = await db.query(`SELECT val FROM daily_bio WHERE kind='rhr' AND val>0 ORDER BY day DESC LIMIT 14`).catch(() => []);
-    if (rhrRows.length) {
-      const s = rhrRows.map(r => r.val).sort((a, b) => a - b);
-      p.rhr = Math.round(s[s.length >> 1]);
+    if (can(PERM.READ_BIO)) {
+      const rhrRows = await db.query(`SELECT val FROM daily_bio WHERE kind='rhr' AND val>0 ORDER BY day DESC LIMIT 14`).catch(() => []);
+      if (rhrRows.length) {
+        const s = rhrRows.map(r => r.val).sort((a, b) => a - b);
+        p.rhr = Math.round(s[s.length >> 1]);
+      }
     }
     lastProfJson = JSON.stringify(p);
     prof.val = p;
     state.cardioProf = { ...p, zones: zoneBounds(p) };
+    if (!can(PERM.READ_SESS)) return;
     const [peak] = await db.query(`SELECT MAX(CAST(json_extract(metrics,'$.hrMax') AS REAL)) m, MAX(CASE WHEN dur_s>=1200 THEN CAST(json_extract(metrics,'$.hrAvg') AS REAL) END) l FROM sessions WHERE kind='cardio'`).catch(() => []);
     if (peak?.m > p.hrMax + 2) calNudge.val = { field: 'hrMax', val: Math.round(peak.m), msg: `Peak HR ${Math.round(peak.m)} exceeds profile max (${p.hrMax})` };
     else if (peak?.l > p.lthr + 2) calNudge.val = { field: 'lthr', val: Math.round(peak.l), msg: `20m+ HR avg ${Math.round(peak.l)} exceeds LTHR (${p.lthr})` };
     else calNudge.val = null;
-    if (calNudge.val) {
+    if (calNudge.val && can(PERM.WRITE_OWN)) {
       const { field, val } = calNudge.val, day = isoDay(), ck = `${day}:${field}:${val}`;
       if (ck !== lastCalKey) {
         lastCalKey = ck;
         const title = `New ${field === 'hrMax' ? 'HRmax' : 'LTHR'} Detected (${val} bpm)`;
         const body = `Observed above your ${p[field]} bpm baseline. Tap to review HR Zones.`;
         const data = { kind: 'zone-cal', field, val };
-        if (jitai?.propose) {
-          jitai.propose({ id: 'cardio_cal', prio: 3, title, body, data });
-        } else {
-          notify?.send({ id: `cal:${field}:${day}`, dedupKey: `cal:${field}:${day}`, cat: 'nudge', prio: 'normal', title, body, actions: ['OPEN'], data });
-        }
+        if (jitai?.propose) jitai.propose({ id: 'cardio_cal', prio: 3, title, body, data });
+        else notify?.send({ id: `cal:${field}:${day}`, dedupKey: `cal:${field}:${day}`, cat: 'nudge', prio: 'normal', title, body, actions: ['OPEN'], data });
       }
     }
   };
@@ -167,17 +186,18 @@ export default function init(ctx) {
   let liveZones = new Uint32Array(5), liveTrack = [], liveHrSum = 0, liveHrN = 0, liveSteps = [], wakeHandle = null, clockOff = null;
 
   const trimpFromZones = z => +[0, 1, 2, 3, 4].reduce((a, i) => a + (z[i] / 60) * (i + 1), 0).toFixed(1);
+  const ivStepsSpec = () => liveSteps.length ? ivSpec.val : '';
 
-  const saveCkpt = () => db.exec(
+  const saveCkpt = () => !can(PERM.WRITE_OWN) ? Promise.resolve() : db.exec(
     `INSERT OR REPLACE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES('ckpt_active',?,?,?,'ckpt',?,NULL,?,?,?,?,'live')`,
     [isoDay(liveT0), liveT0, liveSec.val, liveSport.val, trimpFromZones(liveZones),
       JSON.stringify({ distM: liveDist.val, eleGainM: liveEle.val, zones: [...liveZones], pausedMs, hrSum: liveHrSum, hrN: liveHrN }),
       JSON.stringify({ splits: liveSplits.val, spec: ivStepsSpec() }), JSON.stringify(liveTrack)],
     ['sessions']
   ).catch(() => {});
-  const ivStepsSpec = () => liveSteps.length ? ivSpec.val : '';
 
   const startLive = async (useIv = false, restore = null) => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only role cannot record live sessions');
     if (liveOn.val) return;
     liveSteps = useIv ? parseSpec(restore?.details?.spec || ivSpec.val) : [];
     if (restore) {
@@ -260,6 +280,7 @@ export default function init(ctx) {
   };
 
   const commitLiveRpe = async rpe => {
+    if (!can(PERM.WRITE_OWN)) return;
     const p = rpePrompt.val; if (!p) return;
     const srpe = +(rpe * (p.dur_s / 60)).toFixed(1);
     p.metrics.rpe = rpe;
@@ -284,11 +305,13 @@ export default function init(ctx) {
     const ids = [...pendingDel.keys()];
     for (const t of pendingDel.values()) clearTimeout(t);
     pendingDel.clear();
+    if (!can(PERM.WRITE_OWN)) return;
     await db.batch(ids.map(id => [`DELETE FROM sessions WHERE id=?`, [id]]), ['sessions']);
     ids.forEach(id => events.emit('training:load', { id, deleted: true }));
   };
 
   const loadActivity = async () => {
+    if (!can(PERM.READ_SESS)) { actRows.val = []; recentRows.val = []; return; }
     const cond = [`kind='cardio'`], p = [];
     if (actSport.val !== 'all') { cond.push(`sport=?`); p.push(actSport.val); }
     if (actRange.val > 0) { cond.push(`ts>=?`); p.push(Date.now() - actRange.val * 864e5); }
@@ -301,10 +324,12 @@ export default function init(ctx) {
   };
 
   const deleteDeferred = id => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only role cannot delete sessions');
     actRows.val = actRows.val.filter(r => r.id !== id);
     recentRows.val = recentRows.val.filter(r => r.id !== id);
     const tid = setTimeout(async () => {
       pendingDel.delete(id);
+      if (!can(PERM.WRITE_OWN)) return;
       await db.exec(`DELETE FROM sessions WHERE id=?`, [id], ['sessions']);
       events.emit('training:load', { id, deleted: true });
     }, 8000);
@@ -312,12 +337,29 @@ export default function init(ctx) {
     ui.toast('Session deleted', () => { clearTimeout(pendingDel.get(id)); pendingDel.delete(id); loadActivity(); }, 8000);
   };
 
+  const exportBasicSummary = row => {
+    if (!can(PERM.READ_SESS)) return;
+    const m = jParse(row.metrics, {}), d = jParse(row.details, {});
+    const summary = {
+      id: row.id, day: row.day, sport: row.sport, durationSec: row.dur_s,
+      srpe: row.srpe ?? null, trimp: row.trimp ?? null,
+      distKm: m.distM ? +(m.distM / 1e3).toFixed(2) : null,
+      eleGainM: m.eleGainM ?? null, hrAvg: m.hrAvg ?? null, wattsAvg: m.wattsAvg ?? null,
+      splits: d.splits?.length || 0, source: row.src || 'live'
+    };
+    const blob = new Blob([JSON.stringify(summary, null, 2)], { type: 'application/json' });
+    h.a({ href: url(blob), download: `summary-${row.day}-${row.sport}.json` }).click();
+    ui.toast('Downloaded basic session summary');
+  };
+
   const openEditSheet = row => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only role cannot edit sessions');
     const m = jParse(row.metrics, {}), d = jParse(row.details, {});
     const f = h.form({
       style: 'display:grid;gap:8px',
       onsubmit: async e => {
         e.preventDefault();
+        if (!can(PERM.WRITE_OWN)) return;
         const fd = Object.fromEntries(new FormData(f)), dur = Math.max(60, (+fd.min || 0) * 60), rpe = fd.rpe ? +fd.rpe : null;
         const nm = { ...m, distM: fd.km ? +fd.km * 1e3 : m.distM, hrAvg: fd.hr ? +fd.hr : m.hrAvg, rpe };
         const srpe = rpe != null ? +(rpe * dur / 60).toFixed(1) : row.srpe;
@@ -342,6 +384,7 @@ export default function init(ctx) {
   // --- 4. PAIRED SVG ROUTES & ZERO-LIB OSM SLIPPY-TILE MAP SHEET ---
   const routeRows = vState([]);
   const loadRoutes = async () => {
+    if (!can(PERM.READ_SESS)) { routeRows.val = []; return; }
     routeRows.val = await db.query(`SELECT id,day,sport,dur_s,metrics,track FROM sessions WHERE kind='cardio' AND track IS NOT NULL ORDER BY ts DESC LIMIT 30`).catch(() => []);
   };
 
@@ -359,7 +402,8 @@ export default function init(ctx) {
   };
 
   const openMapSheet = async (id, initialTrack) => {
-    let row = id ? (await db.query(`SELECT id,sport,dur_s,metrics,track FROM sessions WHERE id=?`, [id]))[0] : null;
+    if (!can(PERM.READ_SESS)) return;
+    const row = id ? (await db.query(`SELECT id,day,ts,sport,dur_s,metrics,details,track FROM sessions WHERE id=?`, [id]).catch(() => []))[0] : null;
     const rawPts = initialTrack || jParse(row?.track, []);
     if (!rawPts?.length) return ui.toast('No GPS track points');
     const pts = vState(rawPts), trimA = vState(0), trimB = vState(rawPts.length - 1);
@@ -383,6 +427,7 @@ export default function init(ctx) {
     let drag = null;
 
     const filterSpikes = () => {
+      if (!can(PERM.WRITE_OWN)) return;
       const cur = pts.val, out = [cur[0]];
       for (let i = 1; i < cur.length; i++) {
         const prev = out[out.length - 1], dt = Math.max(0.5, ((cur[i][3] || 0) - (prev[3] || 0)) / 1e3);
@@ -393,6 +438,7 @@ export default function init(ctx) {
     };
 
     const saveTrack = async () => {
+      if (!can(PERM.WRITE_OWN)) return;
       const sub = pts.val.slice(trimA.val, trimB.val + 1);
       if (sub.length < 2 || !row) return sh.close();
       let dist = 0, eg = 0;
@@ -411,7 +457,7 @@ export default function init(ctx) {
 
     const view = h.div({ style: 'display:grid;gap:8px' },
       h.div({ style: 'display:flex;gap:6px;align-items:center' },
-        h.b({ style: 'margin-right:auto' }, 'Inspect / Edit Track'),
+        h.b({ style: 'margin-right:auto' }, () => can(PERM.WRITE_OWN) ? 'Inspect / Edit Track' : 'Inspect Track (Read-Only)'),
         h.button({ onclick: () => { cam.val = { ...cam.val, z: Math.min(18, cam.val.z + 1), cx: cam.val.cx * 2, cy: cam.val.cy * 2 }; } }, '+'),
         h.button({ onclick: () => { cam.val = { ...cam.val, z: Math.max(2, cam.val.z - 1), cx: cam.val.cx / 2, cy: cam.val.cy / 2 }; } }, '−'),
         h.button({ onclick: () => { cam.val = fitView(pts.val.slice(trimA.val, trimB.val + 1)); } }, 'Fit')
@@ -442,9 +488,10 @@ export default function init(ctx) {
       },
       h.label('Start trim ', h.input({ type: 'range', min: 0, max: () => Math.max(0, pts.val.length - 2), value: trimA, oninput: e => { trimA.val = Math.min(+e.target.value, trimB.val - 1); } })),
       h.label('End trim ', h.input({ type: 'range', min: 1, max: () => Math.max(1, pts.val.length - 1), value: trimB, oninput: e => { trimB.val = Math.max(+e.target.value, trimA.val + 1); } })),
-      h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
-        h.button({ onclick: filterSpikes }, 'Filter >12m/s Spikes'),
-        row ? h.button({ 'data-on': 'true', onclick: saveTrack }, 'Save Track') : null
+      () => h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+        can(PERM.WRITE_OWN) ? h.button({ onclick: filterSpikes }, 'Filter >12m/s Spikes') : null,
+        can(PERM.WRITE_OWN) && row ? h.button({ 'data-on': 'true', onclick: saveTrack }, 'Save Track') : null,
+        row ? h.button({ onclick: () => runExport('gpx', null, null, [row]) }, hasCap(PRO_CAP) ? 'Export .GPX' : 'Export .GPX (Pro)') : null
       )
     );
     const sh = ui.sheet(view);
@@ -455,6 +502,7 @@ export default function init(ctx) {
   let prevPbSnap = {};
 
   const computePbs = async () => {
+    if (!can(PERM.READ_SESS)) { runPbs.val = {}; multiPbs.val = {}; return; }
     const [exCfg] = await db.query(`SELECT v FROM kv_cfg WHERE k='pb_excl'`).catch(() => []);
     const excl = new Set(jParse(exCfg?.v, []));
     const rows = await db.query(`SELECT id,day,sport,dur_s,metrics,track FROM sessions WHERE kind='cardio' ORDER BY ts DESC`).catch(() => []);
@@ -510,7 +558,7 @@ export default function init(ctx) {
       }
     }
 
-    if (state.cohortShare && Object.keys(prevPbSnap).length) {
+    if (state.cohortShare && can(PERM.MESH_POST) && Object.keys(prevPbSnap).length) {
       for (const [k, rec] of [...Object.entries(rBest), ...Object.entries(mBest)]) {
         const old = prevPbSnap[k];
         if (!old || (rec.lower ? rec.val < old.val : rec.val > old.val))
@@ -522,6 +570,7 @@ export default function init(ctx) {
   };
 
   const excludePb = async (id, metric) => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only role cannot modify PBs');
     const [exCfg] = await db.query(`SELECT v FROM kv_cfg WHERE k='pb_excl'`).catch(() => []);
     const arr = [...new Set([...jParse(exCfg?.v, []), `${id}:${metric}`])];
     await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('pb_excl',?)`, [JSON.stringify(arr)], ['kv_cfg']);
@@ -542,7 +591,25 @@ export default function init(ctx) {
         o += d.size; continue;
       }
       const lmt = rh & 15;
-      if (rh & 0x40) {
+      if (rh & 40 || rh & 0x40) {
+        if (!(rh & 0x40)) {
+          const d = defs[lmt]; if (!d) break;
+          let rec = {}, p = o;
+          for (const [fn, sz, bt] of d.fields) { if (d.gmn === 18 || d.gmn === 20) rec[fn] = readV(bt, p, d.le); p += sz; }
+          o += d.size;
+          if (d.gmn === 18 && FIT_SPORT[rec[5]]) sport = FIT_SPORT[rec[5]];
+          if (d.gmn === 20) {
+            if (rec[253] && rec[253] !== 0xffffffff) lastTs = rec[253];
+            const la = rec[0] != null && rec[0] !== 0x7fffffff ? rec[0] * 180 / 2 ** 31 : null;
+            const lo = rec[1] != null && rec[1] !== 0x7fffffff ? rec[1] * 180 / 2 ** 31 : null;
+            const ele = rec[2] != null && rec[2] !== 0xffff ? rec[2] / 5 - 500 : 0;
+            const hr = rec[3] > 0 && rec[3] < 255 ? rec[3] : null;
+            const cad = rec[4] != null && rec[4] < 255 ? rec[4] : null;
+            const w = rec[7] != null && rec[7] < 65535 ? rec[7] : null;
+            if (la != null && lo != null) pts.push([la, lo, ele, (lastTs + 631065600) * 1e3, hr, cad, w, 5]);
+          }
+          continue;
+        }
         o++; const arch = dv.getUint8(o++), le = arch === 0, gmn = dv.getUint16(o, le); o += 2;
         const nf = dv.getUint8(o++), fields = []; let size = 0;
         for (let i = 0; i < nf; i++) { const fn = dv.getUint8(o++), sz = dv.getUint8(o++), bt = dv.getUint8(o++) & 31; fields.push([fn, sz, bt]); size += sz; }
@@ -589,6 +656,7 @@ export default function init(ctx) {
   };
 
   const importFile = async file => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only role cannot import workouts');
     if (!file) return;
     const { sport, pts } = /\.fit$/i.test(file.name) ? parseFit(await file.arrayBuffer()) : parseXmlTrack(await file.text());
     if (pts.length < 2) return ui.toast('No valid trackpoints found');
@@ -621,7 +689,8 @@ export default function init(ctx) {
 
   const toGpx = sessList => {
     const trks = sessList.map(s => {
-      const pts = jParse(s.track, []).map(p => {
+      const trk = Array.isArray(s.track) ? s.track : jParse(s.track, []);
+      const pts = trk.map(p => {
         const ext = [p[4] ? `<gpxtpx:hr>${Math.round(p[4])}</gpxtpx:hr>` : '', p[5] ? `<gpxtpx:cad>${Math.round(p[5])}</gpxtpx:cad>` : '', p[6] ? `<gpxtpx:power>${Math.round(p[6])}</gpxtpx:power>` : ''].filter(Boolean).join('');
         return `<trkpt lat="${p[0]}" lon="${p[1]}"><ele>${p[2] || 0}</ele><time>${new Date(p[3]).toISOString()}</time>${ext ? `<extensions><gpxtpx:TrackPointExtension>${ext}</gpxtpx:TrackPointExtension></extensions>` : ''}</trkpt>`;
       }).join('');
@@ -632,7 +701,9 @@ export default function init(ctx) {
 
   const toTcx = sessList => {
     const acts = sessList.map(s => {
-      const pts = jParse(s.track, []), d = jParse(s.details, {}), m = jParse(s.metrics, {});
+      const pts = Array.isArray(s.track) ? s.track : jParse(s.track, []);
+      const d = typeof s.details === 'object' && s.details ? s.details : jParse(s.details, {});
+      const m = typeof s.metrics === 'object' && s.metrics ? s.metrics : jParse(s.metrics, {});
       const splits = d.splits?.length ? d.splits : [{ ts: s.ts, dur: s.dur_s, distM: m.distM || 0 }];
       const laps = splits.map((sp, i) => {
         const t0 = i ? splits[i - 1].ts : s.ts, t1 = i === splits.length - 1 ? Infinity : sp.ts;
@@ -646,23 +717,94 @@ export default function init(ctx) {
     return `<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities>${acts}</Activities></TrainingCenterDatabase>`;
   };
 
-  const runExport = async (fmt, fromDay, toDay) => {
-    const rows = await db.query(`SELECT id,day,ts,dur_s,sport,metrics,details,track FROM sessions WHERE kind='cardio' AND day>=? AND day<=? ORDER BY ts DESC`, [fromDay, toDay]);
-    if (!rows.length) return ui.toast('No sessions in date range');
-    const xml = fmt === 'tcx' ? toTcx(rows) : toGpx(rows);
-    const blob = new Blob([xml], { type: 'application/xml' });
-    await assets.put(blob).catch(() => {});
-    h.a({ href: url(blob), download: `cardio-${fromDay}-${toDay}.${fmt}` }).click();
-    ui.toast(`Exported ${rows.length} session(s) as .${fmt.toUpperCase()}`);
-  };
+  const runExport = (fmt, fromDay, toDay, explicitRows = null) => gate(
+    PRO_CAP,
+    { src: 'batch_export', feature: 'Pro-Lab GPX 1.1 & TCX Split Export' },
+    async () => {
+      if (!can(PERM.READ_SESS)) return;
+      const rows = explicitRows || await db.query(
+        `SELECT id,day,ts,dur_s,sport,metrics,details,track FROM sessions WHERE kind='cardio' AND day>=? AND day<=? ORDER BY ts DESC`,
+        [fromDay, toDay]
+      );
+      if (!rows.length) return ui.toast('No sessions in selection');
+      const xml = fmt === 'tcx' ? toTcx(rows) : toGpx(rows);
+      const blob = new Blob([xml], { type: 'application/xml' });
+      if (can(PERM.WRITE_OWN)) await assets.put(blob).catch(() => {});
+      const tag = explicitRows?.length === 1 ? explicitRows[0].day : `${fromDay}-${toDay}`;
+      h.a({ href: url(blob), download: `cardio-${tag}.${fmt}` }).click();
+      ui.toast(`Exported ${rows.length} session(s) as .${fmt.toUpperCase()}`);
+    }
+  );
+
+  const openExportSheet = () => gate(
+    PRO_CAP,
+    { src: 'batch_export', feature: 'Pro-Lab GPX 1.1 & TCX Split Export' },
+    () => ui.sheet(renderExportDrawer())
+  );
 
   // --- VIEWS & FACETS ---
+  const renderIntervalBuilder = () => {
+    const schDay = h.input({ type: 'date', value: isoDay() });
+    const schTime = h.input({ type: 'time', value: '07:30' });
+    return h.div({ style: 'display:grid;gap:6px;margin-top:6px' },
+      () => h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...[...TPLS, ...ivPlans.val.map(p => [p.id, p.name, jParse(p.spec, {}).steps])].map(([, n, sp]) =>
+        h.button({ type: 'button', onclick: () => { ivName.val = n; ivSpec.val = sp; } }, n)
+      )),
+      h.input({ value: ivName, oninput: e => { ivName.val = e.target.value; }, placeholder: 'Plan name' }),
+      h.input({ value: ivSpec, oninput: e => { ivSpec.val = e.target.value; }, placeholder: '6x(180@4:Work,90@2:Rest)' }),
+      () => can(PERM.WRITE_PLAN) || can(PERM.WRITE_OWN)
+        ? h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
+          h.button({
+            type: 'button',
+            onclick: async () => {
+              const id = `iv_${Date.now()}`;
+              await db.exec(`INSERT OR REPLACE INTO catalog(id,kind,name,spec) VALUES(?,'interval',?,?)`, [id, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['catalog']);
+              ui.toast('Interval saved');
+            }
+          }, 'Save Plan'),
+          schDay,
+          schTime,
+          h.button({
+            type: 'button',
+            onclick: async () => {
+              const sid = `sch_${schDay.value}_${Date.now()}`;
+              const [hh = 7, mm = 30] = (schTime.value || '07:30').split(':').map(Number);
+              const start_m = hh * 60 + mm, dur_m = specDurMin(ivSpec.val);
+              const item = {
+                id: sid, day: schDay.value, start_m, dur_m, prio: 2, kind: 'cardio', tpl_id: ivName.val,
+                spec: { title: ivName.val, steps: ivSpec.val, start_m, dur_m, status: 'planned', flex: { shiftD: 2, readinessMin: 45 } }
+              };
+              const res = sched?.plan
+                ? await sched.plan(item)
+                : (await db.exec(
+                  `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`,
+                  [item.id, item.day, item.start_m, item.dur_m, item.prio, item.kind, item.tpl_id, JSON.stringify(item.spec)], ['schedule']
+                ).catch(() => db.exec(
+                  `INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`,
+                  [item.id, item.day, item.kind, item.tpl_id, JSON.stringify(item.spec)], ['schedule']
+                )), { status: 'placed', item });
+              const placed = res?.item || item;
+              if (res?.status !== 'prompted') {
+                const m0 = placed.start_m ?? start_m;
+                await proposeWorkout(placed, ivName.val, ivSpec.val);
+                ui.toast(res?.status === 'shifted'
+                  ? `Shifted to ${placed.day} ${fmtM(m0)} (conflict/quiet resolved)`
+                  : `Scheduled ${placed.day} ${fmtM(m0)}`);
+              }
+            }
+          }, 'Schedule')
+        )
+        : h.small('Read-only view — interval scheduling disabled')
+    );
+  };
+
   const renderMain = () => {
     const qSport = vState('run'), qMin = vState(30), qRpe = vState(5);
     const qForm = h.form({
       class: 'pk-card', style: 'display:grid;gap:8px',
       onsubmit: async e => {
         e.preventDefault();
+        if (!can(PERM.WRITE_OWN)) return;
         const fd = Object.fromEntries(new FormData(qForm)), dur = Math.max(60, qMin.val * 60), ts = Date.now(), day = isoDay(ts), id = `qk_${ts}`;
         const rpe = qRpe.val, srpe = +(rpe * qMin.val).toFixed(1), hr = fd.hr ? +fd.hr : null;
         const trimp = hr ? +(qMin.val * (hrZone(hr) + 1)).toFixed(1) : +(srpe * 0.5).toFixed(1);
@@ -699,103 +841,75 @@ export default function init(ctx) {
     );
 
     const impIn = h.input({ type: 'file', accept: '.fit,.gpx,.tcx', style: 'display:none', onchange: e => importFile(e.target.files[0]) });
-    const schDay = h.input({ type: 'date', value: isoDay() });
-    const schTime = h.input({ type: 'time', value: '07:30' });
 
     return h.div({ style: 'display:grid;gap:12px' },
-      () => ckptAvail.val && !liveOn.val ? h.div({ class: 'pk-card', style: 'border-color:#f59e0b;display:flex;gap:8px;align-items:center' },
+      () => !can(PERM.READ_SESS) ? h.div({ class: 'pk-card' }, h.small('Session history restricted for current role.')) : h.span(),
+      () => !can(PERM.WRITE_OWN) && can(PERM.READ_SESS)
+        ? h.div({ class: 'pk-card', style: 'display:flex;justify-content:space-between;align-items:center' },
+          h.small(can(PERM.WRITE_PLAN) ? 'Coach Mode: Interval authoring & scheduling enabled' : 'Clinician Read-Only View: Personal mutations disabled')
+        )
+        : h.span(),
+      () => can(PERM.WRITE_OWN) && ckptAvail.val && !liveOn.val ? h.div({ class: 'pk-card', style: 'border-color:#f59e0b;display:flex;gap:8px;align-items:center' },
         h.span(`Recover crashed ${ckptAvail.val.sport} (${fmtT(ckptAvail.val.dur_s)})`),
         h.button({ 'data-on': 'true', onclick: () => startLive(false, ckptAvail.val) }, 'Resume'),
         h.button({ onclick: async () => { await db.exec(`DELETE FROM sessions WHERE id='ckpt_active'`, [], ['sessions']); ckptAvail.val = null; notify?.cancel('cardio:ckpt'); } }, 'Discard')
       ) : h.span(),
-      h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
-        h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
-          h.b('Live & Intervals'),
-          h.select({ onchange: e => { liveSport.val = e.target.value; } }, ...SPORTS.map(s => h.option({ value: s, selected: liveSport.val === s }, s))),
-          h.button({ style: 'margin-left:auto', onclick: () => impIn.click() }, 'Import .FIT/.GPX/.TCX'), impIn
-        ),
-        () => liveOn.val
-          ? h.div({ style: 'display:grid;gap:6px' },
-            h.div({ style: 'font-size:22px;font-weight:700' }, `${fmtT(liveSec.val)} · ${(liveDist.val / 1e3).toFixed(2)}km · ${state.bleHr?.bpm || liveHr.val || '--'} bpm`),
-            ivStepLabel.val ? h.div(h.b(ivStepLabel.val)) : null,
-            h.small(`Ele +${liveEle.val.toFixed(0)}m · TRIMP ${trimpFromZones(liveZones)} · Laps ${liveSplits.val.length}`),
-            h.div({ style: 'display:flex;gap:6px' },
-              h.button({ onclick: togglePause }, livePaused.val ? 'Resume' : 'Pause'),
-              h.button({ onclick: () => addLap() }, 'Lap'),
-              h.button({ 'data-on': 'true', onclick: finishLive }, 'Finish')
-            )
-          )
-          : h.div({ style: 'display:grid;gap:6px' },
-            h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
-              h.button({ 'data-on': 'true', onclick: () => startLive(false) }, 'Start Free Session'),
-              h.button({ onclick: () => startLive(true) }, 'Run Interval Plan')
-            ),
-            h.details(h.summary('Interval Builder & Scheduler'),
-              h.div({ style: 'display:grid;gap:6px;margin-top:6px' },
-                h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...[...TPLS, ...ivPlans.val.map(p => [p.id, p.name, jParse(p.spec, {}).steps])].map(([, n, sp]) =>
-                  h.button({ onclick: () => { ivName.val = n; ivSpec.val = sp; } }, n)
-                )),
-                h.input({ value: ivName, oninput: e => { ivName.val = e.target.value; }, placeholder: 'Plan name' }),
-                h.input({ value: ivSpec, oninput: e => { ivSpec.val = e.target.value; }, placeholder: '6x(180@4:Work,90@2:Rest)' }),
-                h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
-                  h.button({ onclick: async () => { const id = `iv_${Date.now()}`; await db.exec(`INSERT OR REPLACE INTO catalog(id,kind,name,spec) VALUES(?,'interval',?,?)`, [id, ivName.val, JSON.stringify({ steps: ivSpec.val })], ['catalog']); ui.toast('Interval saved'); } }, 'Save Plan'),
-                  schDay,
-                  schTime,
-                  h.button({
-                    onclick: async () => {
-                      const sid = `sch_${schDay.value}_${Date.now()}`;
-                      const [hh = 7, mm = 30] = (schTime.value || '07:30').split(':').map(Number);
-                      const start_m = hh * 60 + mm, dur_m = specDurMin(ivSpec.val);
-                      const item = {
-                        id: sid, day: schDay.value, start_m, dur_m, prio: 2, kind: 'cardio', tpl_id: ivName.val,
-                        spec: { title: ivName.val, steps: ivSpec.val, status: 'planned', flex: { shiftD: 2, readinessMin: 45 } }
-                      };
-                      const res = sched?.plan
-                        ? await sched.plan(item)
-                        : (await db.exec(
-                          `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`,
-                          [item.id, item.day, item.start_m, item.dur_m, item.prio, item.kind, item.tpl_id, JSON.stringify(item.spec)], ['schedule']
-                        ), { status: 'placed', item });
-                      const placed = res?.item || item;
-                      if (res?.status !== 'prompted') {
-                        const m0 = placed.start_m ?? start_m;
-                        await proposeWorkout(placed, ivName.val, ivSpec.val);
-                        ui.toast(res?.status === 'shifted'
-                          ? `Shifted to ${placed.day} ${fmtM(m0)} (conflict/quiet resolved)`
-                          : `Scheduled ${placed.day} ${fmtM(m0)}`);
-                      }
-                    }
-                  }, 'Schedule')
-                )
+      () => can(PERM.WRITE_OWN)
+        ? h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+          h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+            h.b('Live & Intervals'),
+            h.select({ onchange: e => { liveSport.val = e.target.value; } }, ...SPORTS.map(s => h.option({ value: s, selected: liveSport.val === s }, s))),
+            h.button({ style: 'margin-left:auto', onclick: () => impIn.click() }, 'Import .FIT/.GPX/.TCX'), impIn
+          ),
+          () => liveOn.val
+            ? h.div({ style: 'display:grid;gap:6px' },
+              h.div({ style: 'font-size:22px;font-weight:700' }, `${fmtT(liveSec.val)} · ${(liveDist.val / 1e3).toFixed(2)}km · ${state.bleHr?.bpm || liveHr.val || '--'} bpm`),
+              ivStepLabel.val ? h.div(h.b(ivStepLabel.val)) : null,
+              h.small(`Ele +${liveEle.val.toFixed(0)}m · TRIMP ${trimpFromZones(liveZones)} · Laps ${liveSplits.val.length}`),
+              h.div({ style: 'display:flex;gap:6px' },
+                h.button({ onclick: togglePause }, livePaused.val ? 'Resume' : 'Pause'),
+                h.button({ onclick: () => addLap() }, 'Lap'),
+                h.button({ 'data-on': 'true', onclick: finishLive }, 'Finish')
               )
             )
-          ),
-        () => rpePrompt.val ? h.div({ class: 'pk-card' },
-          h.b('Session RPE (CR-10): '),
-          h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px' }, ...Array.from({ length: 11 }, (_, i) => h.button({ onclick: () => commitLiveRpe(i) }, String(i))))
-        ) : null
-      ),
-      qForm,
-      h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+            : h.div({ style: 'display:grid;gap:6px' },
+              h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+                h.button({ 'data-on': 'true', onclick: () => startLive(false) }, 'Start Free Session'),
+                h.button({ onclick: () => startLive(true) }, 'Run Interval Plan')
+              ),
+              h.details(h.summary('Interval Builder & Scheduler'), renderIntervalBuilder())
+            ),
+          () => rpePrompt.val ? h.div({ class: 'pk-card' },
+            h.b('Session RPE (CR-10): '),
+            h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px' }, ...Array.from({ length: 11 }, (_, i) => h.button({ onclick: () => commitLiveRpe(i) }, String(i))))
+          ) : null
+        )
+        : (can(PERM.WRITE_PLAN)
+          ? h.div({ class: 'pk-card', style: 'display:grid;gap:6px' }, h.b('Coach Interval Builder & Scheduler'), renderIntervalBuilder())
+          : h.span()),
+      () => can(PERM.WRITE_OWN) ? qForm : h.span(),
+      () => can(PERM.READ_SESS) ? h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
           h.b('Activity Log'),
           ...['all', ...SPORTS].map(s => h.button({ 'data-on': () => actSport.val === s, onclick: () => { actSport.val = s; actPage.val = 0; loadActivity(); } }, s)),
-          ...[7, 30, 90, 0].map(d => h.button({ 'data-on': () => actRange.val === d, onclick: () => { actRange.val = d; actPage.val = 0; loadActivity(); } }, d ? `${d}d` : 'All'))
+          ...[7, 30, 90, 0].map(d => h.button({ 'data-on': () => actRange.val === d, onclick: () => { actRange.val = d; actPage.val = 0; loadActivity(); } }, d ? `${d}d` : 'All')),
+          h.button({ style: 'margin-left:auto', onclick: openExportSheet }, () => hasCap(PRO_CAP) ? 'Batch GPX/TCX' : 'Batch GPX/TCX (Pro)')
         ),
         () => h.div({ style: 'display:grid;gap:6px' }, ...actRows.val.map(r => {
           const m = jParse(r.metrics, {});
           return h.div({ style: 'display:flex;gap:6px;align-items:center;border-top:1px solid #8883;padding-top:6px;flex-wrap:wrap' },
             h.span({ style: 'margin-right:auto' }, h.b(`${r.day} ${r.sport}`), ` · ${fmtT(r.dur_s)}${m.distM ? ` · ${(m.distM / 1e3).toFixed(2)}km` : ''} `, h.small(`[${r.src || 'live'}]`)),
             r.hasTrack ? h.button({ onclick: () => openMapSheet(r.id) }, 'Map') : null,
-            h.button({ onclick: () => openEditSheet(r) }, 'Edit'),
-            h.button({ onclick: () => deleteDeferred(r.id) }, 'Del')
+            h.button({ onclick: () => exportBasicSummary(r) }, 'Summary'),
+            can(PERM.WRITE_OWN) ? h.button({ onclick: () => openEditSheet(r) }, 'Edit') : null,
+            can(PERM.WRITE_OWN) ? h.button({ onclick: () => deleteDeferred(r.id) }, 'Del') : null
           );
         })),
         h.div({ style: 'display:flex;gap:6px' },
           h.button({ onclick: () => { if (actPage.val > 0) { actPage.val--; loadActivity(); } } }, 'Prev'),
           h.button({ onclick: () => { if (actRows.val.length === 25) { actPage.val++; loadActivity(); } } }, 'Next')
         )
-      )
+      ) : h.span()
     );
   };
 
@@ -805,18 +919,21 @@ export default function init(ctx) {
       () => h.div({ style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px' },
         ...[...Object.entries(runPbs.val), ...Object.entries(multiPbs.val)].map(([k, v]) => h.div({ class: 'pk-card', style: 'padding:8px' },
           h.small(k.replace('_', ' ').toUpperCase()), h.div(h.b(v.disp)), h.small(v.day), ' ',
-          h.button({ style: 'padding:2px 6px;font-size:11px', onclick: () => excludePb(v.id, k) }, '×')
+          can(PERM.WRITE_OWN) ? h.button({ style: 'padding:2px 6px;font-size:11px', onclick: () => excludePb(v.id, k) }, '×') : null
         ))
       )
     ),
     h.div({ class: 'pk-card', style: 'display:grid;gap:10px' },
-      h.b('Saved GPS Routes'),
+      h.div({ style: 'display:flex;justify-content:space-between;align-items:center' },
+        h.b('Saved GPS Routes'),
+        h.button({ onclick: openExportSheet }, () => hasCap(PRO_CAP) ? 'Batch GPX/TCX' : 'Batch GPX/TCX (Pro)')
+      ),
       () => h.div({ style: 'display:grid;gap:10px' }, ...routeRows.val.map(r => {
         const trk = jParse(r.track, []), m = jParse(r.metrics, {});
         return h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
-          h.div({ style: 'display:flex;gap:6px;align-items:center' },
+          h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
             h.b({ style: 'margin-right:auto' }, `${r.day} ${r.sport} · ${((m.distM || 0) / 1e3).toFixed(2)}km`),
-            h.button({ onclick: () => openMapSheet(r.id) }, 'Inspect / Edit Track'),
+            h.button({ onclick: () => openMapSheet(r.id) }, () => can(PERM.WRITE_OWN) ? 'Inspect / Edit Track' : 'Inspect Track'),
             h.button({
               onclick: async () => {
                 const step = Math.max(1, Math.ceil(trk.length / 120));
@@ -825,7 +942,7 @@ export default function init(ctx) {
                 ui.toast('Route share link copied');
               }
             }, 'Share'),
-            h.button({ onclick: () => { if (confirm('Delete route?')) deleteDeferred(r.id); } }, 'Delete')
+            can(PERM.WRITE_OWN) ? h.button({ onclick: () => { if (confirm('Delete route?')) deleteDeferred(r.id); } }, 'Delete') : null
           ),
           routeSvgs(trk)
         );
@@ -833,46 +950,56 @@ export default function init(ctx) {
     )
   );
 
-  const renderZoneDrawer = () => {
-    const p = prof.val, bounds = zoneBounds(p);
-    return h.div({ style: 'display:grid;gap:10px' },
-      h.h3({ style: 'margin:0' }, 'Heart-Rate Zones'),
-      () => calNudge.val ? h.div({ class: 'pk-card', style: 'border-color:#10b981' },
-        calNudge.val.msg, ' ',
-        h.button({
-          'data-on': 'true',
-          onclick: () => {
-            const { field, val } = calNudge.val;
-            saveProf({ [field]: val });
-            calNudge.val = null;
-            jitai?.record?.('cardio_cal', 'acted', { field, val });
-          }
-        }, 'Apply')
-      ) : h.span(),
-      h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
-        h.label('Age ', h.input({ type: 'number', value: p.age, style: 'width:60px', onchange: e => saveProf({ age: +e.target.value }) })),
-        h.select({ onchange: e => saveProf({ model: e.target.value }) }, ...[['tanaka', 'Tanaka'], ['hrr', 'Karvonen HRR'], ['lthr', 'LTHR']].map(([v, l]) => h.option({ value: v, selected: p.model === v }, l))),
+  const renderZoneDrawer = () => h.div({ style: 'display:grid;gap:10px' },
+    h.h3({ style: 'margin:0' }, 'Heart-Rate Zones'),
+    () => calNudge.val && can(PERM.WRITE_OWN) ? h.div({ class: 'pk-card', style: 'border-color:#10b981' },
+      calNudge.val.msg, ' ',
+      h.button({
+        'data-on': 'true',
+        onclick: () => {
+          const { field, val } = calNudge.val;
+          saveProf({ [field]: val });
+          calNudge.val = null;
+          jitai?.record?.('cardio_cal', 'acted', { field, val });
+        }
+      }, 'Apply')
+    ) : h.span(),
+    () => {
+      const p = prof.val, ro = !can(PERM.WRITE_OWN);
+      return h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
+        h.label('Age ', h.input({ type: 'number', value: p.age, disabled: ro, style: 'width:60px', onchange: e => saveProf({ age: +e.target.value }) })),
+        h.select({ disabled: ro, onchange: e => saveProf({ model: e.target.value }) }, ...[['tanaka', 'Tanaka'], ['hrr', 'Karvonen HRR'], ['lthr', 'LTHR']].map(([v, l]) => h.option({ value: v, selected: p.model === v }, l))),
         h.small(`Max ${p.hrMax} · RHR ${p.rhr} · LTHR ${p.lthr}`)
-      ),
-      () => h.div({ style: 'display:grid;gap:4px' }, ...zoneBounds().map((hi, i, arr) => h.div({ style: 'display:flex;justify-content:space-between' }, h.b(`Z${i + 1}: ${i ? arr[i - 1] + 1 : 0}–${hi} bpm`), h.small(TALK[i])))),
-      h.details(h.summary('Manual Zone Overrides'),
-        h.div({ style: 'display:flex;gap:4px;margin-top:6px' }, ...bounds.map((v, i) => h.input({
-          type: 'number', value: v, style: 'width:58px',
-          onchange: e => { const m = [...zoneBounds()]; m[i] = +e.target.value; saveProf({ manual: m }); }
-        }))),
-        h.button({ style: 'margin-top:6px', onclick: () => saveProf({ manual: null }) }, 'Reset Auto')
-      )
-    );
-  };
+      );
+    },
+    () => h.div({ style: 'display:grid;gap:4px' }, ...zoneBounds().map((hi, i, arr) => h.div({ style: 'display:flex;justify-content:space-between' }, h.b(`Z${i + 1}: ${i ? arr[i - 1] + 1 : 0}–${hi} bpm`), h.small(TALK[i])))),
+    () => can(PERM.WRITE_OWN) ? h.details(h.summary('Manual Zone Overrides'),
+      h.div({ style: 'display:flex;gap:4px;margin-top:6px' }, ...zoneBounds().map((v, i) => h.input({
+        type: 'number', value: v, style: 'width:58px',
+        onchange: e => { const m = [...zoneBounds()]; m[i] = +e.target.value; saveProf({ manual: m }); }
+      }))),
+      h.button({ style: 'margin-top:6px', onclick: () => saveProf({ manual: null }) }, 'Reset Auto')
+    ) : h.span()
+  );
 
   const renderExportDrawer = () => {
     const fDay = h.input({ type: 'date', value: isoDay(Date.now() - 30 * 864e5) }), tDay = h.input({ type: 'date', value: isoDay() });
+    const exportActive = fmt => {
+      if (!liveTrack.length) return ui.toast('No active live GPS track');
+      runExport(fmt, null, null, [{
+        id: `live_${liveT0}`, day: isoDay(liveT0 || Date.now()), ts: liveT0 || Date.now(),
+        dur_s: Math.max(1, liveSec.val), sport: liveSport.val,
+        metrics: { distM: liveDist.val, eleGainM: liveEle.val },
+        details: { splits: liveSplits.val }, track: liveTrack
+      }]);
+    };
     return h.div({ style: 'display:grid;gap:10px' },
       h.h3({ style: 'margin:0' }, 'Pro-Lab GPX / TCX Export'),
       h.div({ style: 'display:flex;gap:6px;align-items:center' }, fDay, '→', tDay),
-      h.div({ style: 'display:flex;gap:6px' },
-        h.button({ 'data-on': 'true', onclick: () => runExport('gpx', fDay.value, tDay.value) }, 'Export .GPX 1.1'),
-        h.button({ onclick: () => runExport('tcx', fDay.value, tDay.value) }, 'Export .TCX (Splits)')
+      h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+        h.button({ 'data-on': 'true', onclick: () => runExport('gpx', fDay.value, tDay.value) }, 'Batch .GPX 1.1'),
+        h.button({ onclick: () => runExport('tcx', fDay.value, tDay.value) }, 'Batch .TCX (Splits)'),
+        () => liveTrack.length ? h.button({ onclick: () => exportActive('gpx') }, 'Active Track .GPX') : null
       )
     );
   };
@@ -889,6 +1016,7 @@ export default function init(ctx) {
 
   // --- EVENTS & BOOTSTRAP ---
   const handleNotifAction = a => {
+    if (!can(PERM.WRITE_OWN)) return;
     const d = a?.detail || a || {};
     const id = String(d.id || ''), act = String(d.actionId || d.act || '').toUpperCase(), data = d.data || {};
     if (id === 'workout' || id.startsWith('intv:')) {
@@ -928,12 +1056,14 @@ export default function init(ctx) {
   });
   events.on('share:join', async p => {
     if (p?.type !== 'route' || !p.track?.length) return;
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only role cannot import shared routes');
     const ts = Date.now(), id = `shr_${ts}`;
     await db.exec(`INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,metrics,details,track,src) VALUES(?,?,?,0,'cardio',?,'{}','{}',?,'share')`,
       [id, p.day || isoDay(ts), ts, p.sport || 'run', JSON.stringify(p.track)], ['sessions']);
     ui.toast('Community route saved');
   });
   events.on('db:changed', tags => {
+    if (tags.includes('*') || tags.includes('vault_items')) { authRev.val++; loadActivity(); loadRoutes(); computePbs(); }
     if (tags.includes('*') || tags.includes('sessions')) { loadActivity(); loadRoutes(); computePbs(); }
     if (tags.includes('*') || tags.includes('kv_cfg') || tags.includes('daily_bio')) { loadProf(); syncTodaySchedule(); }
     if (tags.includes('*') || tags.includes('schedule')) syncTodaySchedule();
@@ -951,6 +1081,7 @@ export default function init(ctx) {
   (async () => {
     await Promise.all([loadProf(), loadActivity(), loadRoutes(), computePbs(), syncTodaySchedule()]);
     ivPlans.val = await db.query(`SELECT id,name,spec FROM catalog WHERE kind='interval'`).catch(() => []);
+    if (!can(PERM.WRITE_OWN)) return;
     const [ck] = await db.query(`SELECT ts,dur_s,sport,metrics,details,track FROM sessions WHERE id='ckpt_active'`).catch(() => []);
     if (ck) {
       const parsedCk = { ...ck, metrics: jParse(ck.metrics, {}), details: jParse(ck.details, {}), track: jParse(ck.track, []) };
@@ -970,8 +1101,8 @@ export default function init(ctx) {
       { kind: 'tab', id: 'cardio-routes', pillar: 'Train', title: 'Routes & PBs', render: renderRoutesPbs },
       { kind: 'widget', id: 'cardio-recent', title: 'Recent Cardio', prio: 20, render: renderWidget },
       { kind: 'drawer', id: 'cardio-zones', title: 'HR Zones', render: renderZoneDrawer },
-      { kind: 'action', id: 'cardio-quick', title: 'Start Cardio', run: () => { state.activeView = 'cardio-live'; if (!liveOn.val) startLive(); } },
-      { kind: 'drawer', id: 'cardio-export', title: 'Export GPX/TCX', tier: 'opt-in:pro-lab', render: renderExportDrawer }
+      { kind: 'action', id: 'cardio-quick', title: 'Start Cardio', run: () => { if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only role'); state.activeView = 'cardio-live'; if (!liveOn.val) startLive(); } },
+      { kind: 'drawer', id: 'cardio-export', title: 'Export GPX/TCX', tier: PRO_CAP, entitle: PRO_CAP, render: renderExportDrawer }
     ],
     dispose
   };
