@@ -1,14 +1,14 @@
 /**
  * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, body composition, steps, and 12-muscle recovery cartridge.
  *
- * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (`state.dailyReadiness` with illness/injury/travel/taper/race overrides and `+0.35 SD` luteal phase adjustment), 3-tier cross-modality load (`state.cardioLoad`: weekly/WHO, 7d/28d EWMA, `opt-in:pro-lab` 60d z-score SVG & raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
+ * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (`state.dailyReadiness` with illness/injury/travel/taper/race overrides feeding the Smart Notification Policy Gate and `+0.35 SD` luteal phase adjustment), 3-tier cross-modality load (`state.cardioLoad`: weekly/WHO, 7d/28d EWMA, `opt-in:pro-lab` 60d z-score SVG & raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
  * - Provides manual and CSV raw-R-R/summary HRV logging (`state.hrvMeta`) paired with a 60-day context-annotated baseline SVG and `hrv:inspect` triggers on rejected captures.
- * - Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps `<240m`), pre-sleep factors with automatic 3h late-workout cross-tagging, circular `atan2` Sleep Consistency Score (`state.sleepScs`) and Social Jetlag (`>45m` toast nudge), circadian reminder scheduling, dynamic CBT-I guidance, and a bitmask bedroom checklist (`kv_cfg('sleep_prefs')`).
+ * - Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps `<240m`), pre-sleep factors with automatic 3h late-workout cross-tagging, circular `atan2` Sleep Consistency Score (`state.sleepScs`), quiet-hours `state.sleepWindow` publishing, deduplicated Social Jetlag (`>45m`) and circadian wind-down/wake delivery via `ctx.notify`, dynamic CBT-I guidance, and a bitmask bedroom checklist (`kv_cfg('sleep_prefs')`).
  * - Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS `conic-gradient` step ring and detail sheet (`kv_cfg('step_cfg')`), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (`state.muscleReadiness`) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
- * - Side effects: Reads/writes `daily_bio`, `sessions`, and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, and `biometrics:daily`, schedules companion notifications, and cancels active cooldown timers in `dispose()`.
+ * - Side effects: Reads/writes `daily_bio`, `sessions`, and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, and `biometrics:daily`, routes circadian/jetlag alerts via `ctx.notify` (`notify:action`), and cancels active cooldown timers in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, db, mesh, audio, ui, clock, events, defer } = ctx;
+  const { van, state, capabilities, db, notify, audio, ui, clock, events, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
@@ -36,6 +36,12 @@ export default function init(ctx) {
   const dayOff = n => isoDay(Date.now() - n * 864e5);
   const toMin = hhmm => { const [a, b] = String(hhmm || '00:00').split(':').map(Number); return ((a || 0) * 60 + (b || 0)) % 1440; };
   const fmtMin = m => `${String(((Math.round(m) % 1440 + 1440) % 1440 / 60) | 0).padStart(2, '0')}:${String(((Math.round(m) % 1440 + 1440) % 1440) % 60).padStart(2, '0')}`;
+  const nextTs = minOfDay => {
+    const m = ((Math.round(minOfDay) % 1440) + 1440) % 1440, d = new Date();
+    d.setHours((m / 60) | 0, m % 60, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  };
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
   const sd = a => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
   const med = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
@@ -65,7 +71,24 @@ export default function init(ctx) {
   const musSnap = vState({ now: {}, cal7: [], sore: {}, latestSess: null });
   const coolRem = vState(0), coolStep = vState('');
 
-  let coolClockOff = null, jetlagNudged = '', reportMute = false, computing = false;
+  let coolClockOff = null, reportMute = false, computing = false;
+
+  const syncCircadianNotifs = p => {
+    if (p.rem) {
+      notify?.schedule({
+        id: 'sleep:winddown', cat: 'nudge', prio: 'normal', at: nextTs(toMin(p.wind)),
+        title: 'Wind-Down Window', body: `Bedtime prep (${p.wind}) — dim screens and cool room.`,
+        actions: ['SNOOZE', 'DONE'], data: { view: 'sleep-suite' }
+      });
+      notify?.schedule({
+        id: 'sleep:wake', cat: 'nudge', prio: 'normal', at: nextTs(toMin(p.wake)),
+        title: 'Consistent Wake Target', body: `Target ${p.wake} — morning light locks circadian alignment.`,
+        actions: ['OPEN'], data: { view: 'sleep-suite' }
+      });
+    } else {
+      notify?.cancel(['sleep:winddown', 'sleep:wake']);
+    }
+  };
 
   const evalRecoveryAt = (tMs, sessions, soreRows, sysScore) => {
     const sysMul = sysScore < 55 ? 1.25 : sysScore > 80 ? 0.88 : 1;
@@ -149,7 +172,7 @@ export default function init(ctx) {
       hrvSnap.val = hrvObj; state.hrvReadiness = hrvObj;
       events.emit('hrv:baseline-updated', hrvObj);
 
-      // --- Sleep SCS, Social Jetlag & Auto Late-Workout Cross-Tag ---
+      // --- Sleep SCS, Circadian Quiet Window, Social Jetlag & Auto Late-Workout Cross-Tag ---
       const slpRows = bio.filter(b => b.kind === 'sleep').map(r => ({ ...r, meta: jParse(r.meta, {}) }));
       const mainSlp = slpRows.filter(r => !r.meta.nap && r.val >= 240);
       const slp14 = mainSlp.filter(r => r.day >= dayOff(13));
@@ -162,6 +185,11 @@ export default function init(ctx) {
       const scs = mids.length >= 2 ? Math.round(csAll.R * 100) : 0;
       const wdM = mids.filter(x => !x.wknd).map(x => x.mid), weM = mids.filter(x => x.wknd).map(x => x.mid);
       const jetlag = wdM.length && weM.length ? Math.round(circDiff(circStats(wdM).mid, circStats(weM).mid)) : 0;
+      const bedMins = slp14.filter(r => r.meta.bedMin != null).map(r => r.meta.bedMin);
+      const wakeMins = slp14.filter(r => r.meta.wakeMin != null).map(r => r.meta.wakeMin);
+      const avgBedMin = bedMins.length ? circStats(bedMins).mid : toMin(sPrefs.wind);
+      const avgWakeMin = wakeMins.length ? circStats(wakeMins).mid : toMin(sPrefs.wake);
+      state.sleepWindow = [Math.round(avgBedMin) % 1440, Math.round(avgWakeMin) % 1440];
       const slp7 = mainSlp.filter(r => r.day >= dayOff(6));
       const avgH = slp7.length ? +(mean(slp7.map(r => r.val)) / 60).toFixed(1) : 0;
       const avgLat = slp7.length ? Math.round(mean(slp7.map(r => r.meta.latMin || 0))) : 0;
@@ -169,7 +197,6 @@ export default function init(ctx) {
       const scsObj = { scs, socialJetlagMin: jetlag, avgH, avgLat };
       state.sleepScs = scsObj;
       sleepSnap.val = { list: [...slpRows].reverse().slice(0, 21), scs, jetlag, avgH, avgLat, factors, prefs: sPrefs };
-      if (jetlag > 45 && jetlagNudged !== `${today}:${jetlag}`) { jetlagNudged = `${today}:${jetlag}`; ui.toast(`Social Jetlag ${jetlag}m — keep wake time steady`); }
 
       // Cross-tag late workouts within 3h before bedtime
       const lateStmts = [];
@@ -238,6 +265,15 @@ export default function init(ctx) {
       else if (ctxFlags.includes('travel')) text = 'Travel logged — prioritize sleep consistency';
       const rdObj = { score, text, ctx: ctxFlags, subj: todayRd?.val ?? null, lutealAdj };
       readySnap.val = rdObj; state.dailyReadiness = rdObj;
+
+      if (jetlag > 45) {
+        notify?.send({
+          id: `jetlag:${today}`, dedupKey: `jetlag:${today}`, cat: 'nudge', prio: 'normal',
+          title: `Social Jetlag: ${jetlag}m`,
+          body: 'Anchor tomorrow’s wake time within 30m of your weekday target.',
+          actions: ['OPEN'], data: { view: 'sleep-suite' }
+        });
+      }
 
       // --- AR(1) Prewhitened + BH-FDR Insights (n >= 28) ---
       const pairs = [['HRV (lnRMSSD)', hrvMap], ['Resting HR', rhrMap], ['Sleep Duration', slpMap], ['Subjective Feel', new Map([...rdMap].map(([k, v]) => [k, v.val]))]];
@@ -433,10 +469,7 @@ export default function init(ctx) {
         const savePrefs = async next => {
           const merged = { ...p, ...next };
           await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('sleep_prefs',?)`, [JSON.stringify(merged)], ['kv_cfg']);
-          if (next.rem != null) {
-            if (merged.rem) mesh.rpc('notify', 'schedule', [[{ id: 31, title: 'Wind-down', body: `Bedtime prep (${merged.wind})` }, { id: 32, title: 'Consistent Wake', body: `Target ${merged.wake}` }]]).catch(() => {});
-            else mesh.rpc('notify', 'cancel', [[31, 32]]).catch(() => {});
-          }
+          if ('rem' in next || (merged.rem && ('wind' in next || 'wake' in next))) syncCircadianNotifs(merged);
         };
         return h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
           h.div({ style: 'display:flex;justify-content:space-between;flex-wrap:wrap' },
@@ -679,6 +712,11 @@ export default function init(ctx) {
   events.on('training:load', async d => {
     await recompute();
     if (d?.id && !d.deleted && !d.updated && !reportMute) openReportSheet(d.id);
+  });
+  events.on('notify:action', a => {
+    if (!/^(sleep|jetlag):/.test(String(a?.id || ''))) return;
+    if (a.actionId === 'OPEN') state.activeView = 'sleep-suite';
+    else if (a.actionId === 'SNOOZE') notify?.schedule({ id: a.id, cat: 'nudge', prio: 'normal', title: 'Sleep Reminder (Snoozed)', body: 'Ready to wind down.', at: Date.now() + 9e5, actions: ['OPEN', 'DONE'], data: { view: 'sleep-suite' } });
   });
 
   const dispose = () => { coolClockOff?.(); coolClockOff = null; };
