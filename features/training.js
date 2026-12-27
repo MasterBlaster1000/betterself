@@ -1,9 +1,9 @@
 /**
- * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, Master Profile (`state.profile`, `ctx.profile`), Staged JIT capture (`ensure`), Adaptive Refresh checks (`propose`), Flexible Scheduling (`ctx.sched`), Adaptive JITAI Reminder Engine (`ctx.jitai`), Calendar Deep-Launch (`state.pendingLaunch` / `nav:change`), 1RM analytics, Smart Notification Delivery, Unified Cross-Platform Entitlements (`ctx.entitle`), Cryptographic RBAC (`ctx.can`), Workout-Active Immunity Paywall Placement, and Localized Pricing cues (`state.priceQuote`).
+ * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, Master Profile (`state.profile`, `ctx.profile`), Staged JIT capture (`ensure`), Adaptive Refresh checks (`propose`), Flexible Scheduling (`ctx.sched`), Adaptive JITAI Reminder Engine (`ctx.jitai`), Calendar Deep-Launch (`state.pendingLaunch` / `nav:change`), 1RM analytics, Smart Notification Delivery, Unified Cross-Platform Entitlements (`ctx.entitle`), Cryptographic RBAC (`ctx.can`), Workout-Active Immunity Paywall Placement, Localized Pricing cues (`state.priceQuote`), and read-only `state.energyTarget` Fuel & Fluid header badges.
  *
  * - Synthesizes 1,020+ resistance exercises from a biomechanical grammar (`12 Implements x 7 Angles x 16 Roots`) alongside 19 core Kine movements and custom user lifts (`catalog` `kind='custom'` with canonical 12-muscle keys and RBAC-guarded opt-in mesh publishing), reading all settings exclusively from `state.profile` (`kv_cfg('profile')`, never `kine_cfg`) with live `state.athleteConstraints` equipment/injury swap flags and staged JIT calibration onboarding.
- * - Runs active strength sessions (`state.strWid`, `state.strUnit`, `state.trainingActive`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, entitlement-gated `cv:open` Form Review triggers (`opt-in:studio` with compact mid-workout sheet immunity), and `ctx.clock` Worker rest countdowns synchronized with `liveActivity` and urgent multi-channel `ctx.notify.send` alerts (`NEXT`/`+30s`) + `notify:action` tap-backs.
- * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates (hydrating 7d median `daily_bio` weight before prompting `bio.kg`), flexible `prio: 3` scheduling via `ctx.sched.plan`, interval playback (`state.kineActive`) with live skip/swap & `kine:cv-rep` sync, visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
+ * - Runs active strength sessions (`state.strWid`, `state.strUnit`, `state.trainingActive`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, entitlement-gated `cv:open` Form Review triggers (`opt-in:studio` with compact mid-workout sheet immunity), null-safe read-only `state.energyTarget` carb-periodization & direct beverage hydration pills (zero import/write coupling to `physiology.js`), and `ctx.clock` Worker rest countdowns synchronized with `liveActivity` and urgent multi-channel `ctx.notify.send` alerts (`NEXT`/`+30s`) + `notify:action` tap-backs.
+ * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs session kcal estimates (hydrating 7d median `daily_bio` weight before prompting `bio.kg`; anti-double-count: session estimates are never added onto TDEE), flexible `prio: 3` scheduling via `ctx.sched.plan`, interval playback (`state.kineActive`) with live skip/swap & `kine:cv-rep` sync, visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
  * - Handles Unified Calendar deep-launches via `nav:change` / `state.pendingLaunch` (`{ kind:'strength'|'kine', tpl_id, sched_id, spec }`), hydrating scheduled templates/plans with optional `spec.loadMul` scaling and stamping the matching `schedule` row `status:'done'` (`sessionId`) on workout save.
  * - Enforces bitmask RBAC (`PERM.BIO=1`, `SESS=2`, `PLAN=4`, `MESH=8`, `OWN=16`, `SEC=32`): permits delegated `'coach'` (`ctx.can(4)`) to author templates (`catalog` `kind='tpl'`) and schedule/ripple mesocycles (`schedule`), locks `'clinician_ro'` (`ctx.can(3)`) to read-only analytics, gates active set/session deletion, workout completion, and profile/injury edits on `'owner'` (`ctx.can(16)`), and gates Camera Studio (`opt-in:studio`) and team cohort program publishing (`role:mint`) with localized pricing metadata.
  * - Proposes adaptive profile refreshes via `ctx.profile.propose` for 21d active injury staleness (prio 1), 1RM / 8+ week overload tier progression (prio 2), and >40% 14d exercise swap rate or 90d equipment staleness (prio 3).
@@ -46,6 +46,27 @@ export default function init(ctx) {
     gateCap('opt-in:studio', { skuHint: 'pro_y', feature: 'CV Pose Coach & Video Form Review', ...meta }, () => events.emit('cv:open', meta));
   };
   const syncActiveFlag = () => { state.trainingActive = Boolean(state.strWid || state.kineActive); };
+  const fuelBadge = () => {
+    const et = state.energyTarget;
+    if (!et || (et.fluidMl == null && et.c == null && et.kcal == null)) return '';
+    const carbTag = et.carbDay === 'high' ? 'High-Carb Day' : et.carbDay === 'rest' ? 'Rest-Day' : 'Base';
+    const parts = [carbTag];
+    if (et.c != null && Number.isFinite(+et.c) && +et.c >= 0) parts.push(`${Math.round(+et.c)}g C`);
+    if (et.fluidMl != null && Number.isFinite(+et.fluidMl) && +et.fluidMl > 0) parts.push(`${Math.round(+et.fluidMl)} ml`);
+    const macroTip = [
+      et.kcal != null && Number.isFinite(+et.kcal) ? `${Math.round(+et.kcal)} kcal` : '',
+      et.p != null && Number.isFinite(+et.p) ? `${Math.round(+et.p)}P` : '',
+      et.f != null && Number.isFinite(+et.f) ? `${Math.round(+et.f)}F` : '',
+      et.c != null && Number.isFinite(+et.c) ? `${Math.round(+et.c)}C` : '',
+      et.fiber != null && Number.isFinite(+et.fiber) ? `${Math.round(+et.fiber)}g fiber` : ''
+    ].filter(Boolean).join(' · ');
+    const tip = [et.fluidLabel || 'Direct Fluid / Beverage Target (excludes ~20% water from food)', macroTip].filter(Boolean).join(' | ');
+    return h.small({
+      class: 'pk-fuel',
+      title: tip,
+      style: 'padding:2px 7px;border-radius:999px;border:1px solid #2563eb66;background:#2563eb14;font-size:11px;white-space:nowrap'
+    }, parts.join(' · '));
+  };
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
   const EQUIPS = ['bodyweight', 'barbell', 'dumbbell', 'kettlebell', 'cable', 'machine', 'band', 'smith', 'suspension'];
@@ -930,6 +951,7 @@ export default function init(ctx) {
     roleBanner,
     h.div({ class: 'pk-card', style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
       h.b({ style: 'margin-right:auto' }, () => can(PERM.OWN) ? 'Active Strength Session' : can(PERM.PLAN) ? 'Coach Template Builder' : 'Strength Session (Read-Only)'),
+      fuelBadge,
       h.button({ onclick: () => { state.strUnit = state.strUnit === 'kg' ? 'lb' : 'kg'; } }, () => state.strUnit.toUpperCase()),
       h.button({ onclick: () => startRest(restDur.val) }, () => restRem.val ? `Rest ${restRem.val}s` : `Rest ${restDur.val}s`),
       () => restRem.val ? h.button({ onclick: () => extendRest(30) }, '+30s') : null,
@@ -1012,10 +1034,13 @@ export default function init(ctx) {
     const cv = h.canvas({ width: 220, height: 150, style: 'margin:0 auto;display:block;border:1px solid #8883;border-radius:10px' });
     kineCanvas = cv;
     const playerBox = h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
-      () => h.div({ style: 'text-align:center;font-weight:700;font-size:18px' },
-        state.kineActive
-          ? `${state.kineActive.name} · ${kinePhase.val.toUpperCase()} ${kineRem.val}s${cvReps.val ? ` · CV ${cvReps.val} reps` : ''}`
-          : 'Ready'
+      h.div({ style: 'display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap' },
+        () => h.span({ style: 'font-weight:700;font-size:18px' },
+          state.kineActive
+            ? `${state.kineActive.name} · ${kinePhase.val.toUpperCase()} ${kineRem.val}s${cvReps.val ? ` · CV ${cvReps.val} reps` : ''}`
+            : 'Ready'
+        ),
+        fuelBadge
       ),
       cv
     );
@@ -1067,7 +1092,7 @@ export default function init(ctx) {
           const kp = kinePlan.val;
           if (!kp) return h.span();
           return h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
-            h.small(`${kp.mins}m · ${kp.kcal != null ? `~${kp.kcal} kcal` : 'kcal needs weight'} · ${kp.work}s/${kp.rest}s · ${kp.readinessMod}`),
+            h.small({ title: 'Session MET estimate only (not added onto TDEE)' }, `${kp.mins}m · ${kp.kcal != null ? `~${kp.kcal} kcal` : 'kcal needs weight'} · ${kp.work}s/${kp.rest}s · ${kp.readinessMod}`),
             (kp.kcal == null && can(PERM.OWN)) ? h.button({ onclick: async () => { if (await ensureMissing(['bio.kg'], 'Needed for accurate Kine MET calorie estimates')) await buildKinePlan(kp.arch); } }, 'Set BW') : null
           );
         },
