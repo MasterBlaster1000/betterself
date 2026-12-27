@@ -1,18 +1,49 @@
 /**
- * @fileoverview Vault & Identity configuration drawer, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+ * @fileoverview Vault, Identity, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+ * - Verifies offline cryptographic `pck1.<claims>.<sig>` capability grants (`Ed25519` / `ECDSA P-256` against `#app` `entitlementPubKey`) and StoreKit 2 / Google Play Billing companion transactions in `vault_items(kind='grant')`, computes P2P CRDT grant unions with offline grace windows (`exp + grace`), ingests `#grant=` / `#role=` URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
+ * - Enforces bitmask Role-Based Access Control (`owner`, `coach`, `clinician_ro`, `member`, `guest`) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed `clinician_ro` (free) and `coach` (`role:mint` gated) delegation links stored in `vault_items(kind='role')`.
+ * - Hosts the non-hostile Contextual Paywall Sheet (`paywall:open`) with Workout-Active Immunity (`cardioActive` / `kineActive` / `strWid`), 24-hour soft-teaser snoozing (`kv_cfg('paywall_snooze')`), offline `pck1` license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (`billing.catalog`/`purchase`/`restore` with `allowExternalLink` compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (`kv_cfg('price_quote')`), and (3) offline deterministic 12-currency `Intl` timezone/locale PPP estimation.
  * - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
- * - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF secrets and photo object URLs on transition, cloaks the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
- * - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
+ * - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
+ * - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
  * - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
- * - Secures progress photos (`vault_items` `kind='photo'`) behind Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle.
- * - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
- * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF secrets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
+ * - Secures progress photos (`vault_items` `kind='photo'`) behind owner RBAC (`VAULT_SEC`), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle.
+ * - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc` and `rbac_keypair`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+ * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, config, db, assets, mesh, prefs, guest, notify, sched, jitai, events, ui, url, defer } = ctx;
+  const { van, state, capabilities, config, db, assets, mesh, share, entitle, can: ctxCan, prefs, guest, notify, sched, jitai, events, ui, url, defer } = ctx;
   const { tags: h, state: vState } = van;
   const enc = new TextEncoder(), dec = new TextDecoder();
+
   const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social'];
+  const PERM = { READ_BIO: 1, READ_SESS: 2, WRITE_PLAN: 4, MESH_POST: 8, WRITE_OWN: 16, VAULT_SEC: 32 };
+  const ROLE_MASK = { owner: 255, coach: 7, clinician_ro: 3, member: 9, guest: 1 };
+  const DEF_SKUS = {
+    pro_y: { tier: 'pro', label: 'Pro Annual', baseUsd: 49.99, period: 'yr', trialDays: 14, caps: ['opt-in:pro-lab', 'opt-in:studio'] },
+    pro_m: { tier: 'pro', label: 'Pro Monthly', baseUsd: 6.99, period: 'mo', caps: ['opt-in:pro-lab', 'opt-in:studio'] },
+    coach_y: { tier: 'coach', label: 'Coach & Team', baseUsd: 99.99, period: 'yr', caps: ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social', 'role:mint'] }
+  };
+  const PPP_BANDS = [
+    ['INR', 35, 0, /^Asia\/(Kolkata|Calcutta)|-IN$/i],
+    ['BRL', 2.8, 2, /^America\/(Sao_Paulo|Fortaleza|Recife|Manaus)|-BR$/i],
+    ['MXN', 9.5, 0, /^America\/(Mexico_City|Monterrey|Cancun|Tijuana)|-MX$/i],
+    ['PLN', 2.6, 2, /^Europe\/Warsaw|-PL$/i],
+    ['KRW', 950, 0, /^Asia\/Seoul|-KR$/i],
+    ['JPY', 110, 0, /^Asia\/Tokyo|-JP$/i],
+    ['GBP', 0.82, 2, /^Europe\/London|-GB$/i],
+    ['CHF', 0.95, 2, /^Europe\/Zurich|-CH$/i],
+    ['CAD', 1.35, 2, /^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax)|-CA$/i],
+    ['AUD', 1.35, 2, /^Australia\/|-AU$/i],
+    ['EUR', 0.95, 2, /^Europe\/(Berlin|Paris|Madrid|Rome|Amsterdam|Brussels|Vienna|Dublin|Lisbon|Helsinki|Athens)|-(DE|FR|ES|IT|NL|BE|AT|IE|PT|FI|GR)$/i],
+    ['USD', 1, 2, /.*/]
+  ];
+  const PAYWALL_COPY = {
+    'opt-in:pro-lab': ['Unlock Pro Lab Analytics & Research DSP', 'Full 28-day AR(1)/FDR personal load-recovery correlations, 60-day rolling Z-Score & raw Bio-Ledger, 5-minute Poincare/DFA a1/Spectral HRV Lab, rear-camera PPG, and batch .GPX/.TCX exports.'],
+    'opt-in:studio': ['Unlock Camera Coach & Form Studio', 'Zero-cloud on-device Pose Worker rep & tempo voice coaching plus 150 MB headroom-safe OPFS video form review.'],
+    'role:mint': ['Unlock Coach Hosting & Delegation', 'Create private P2P cohorts, mint signed Coach write-plan access links, and host cooperative team leaderboards. (Joining an invited cohort is free.)'],
+    'opt-in:social': ['Unlock Cohort Social Pack', 'Host P2P cohort rooms, shared team schedules, and cooperative consistency leagues.']
+  };
   const DEF_NOTIF = { ch: { inapp: 1, web: 1, native: 1, mesh: 1 }, dailyCap: 3, quiet: [1320, 420], autoSleep: 1, dnd: 0, webhook: '' };
   const DEF_QUIET = { startM: 1320, endM: 420, syncSleep: true, bufferM: 15, autoShift: true, allow: ['wake_alarm', 'race'] };
   const DEF_JITAI = { capDay: 2, minGapMin: 180, quietStart: 1320, quietEnd: 420, paused: false, fired: { day: '', n: 0, ts: 0 } };
@@ -49,18 +80,36 @@ export default function init(ctx) {
     };
   };
 
+  const billingCfg = () => {
+    const b = config?.billing || {};
+    return {
+      pubKey: config?.entitlementPubKey || b.pubKey || '',
+      channel: b.channel || 'auto',
+      quoteUrl: b.quoteUrl || '',
+      checkoutUrl: b.checkoutUrl || '',
+      skus: { ...DEF_SKUS, ...(b.skus || {}) }
+    };
+  };
+
   const quota = vState({ sqliteBytes: 0, mediaBytes: 0, usage: 0, quota: 1 });
   const jitaiCfg = vState({ ...DEF_JITAI }), jitaiMem = vState({});
   const authCreds = vState([]), authCaps = vState({}), authSess = vState(null), hasPrfRoom = vState(false);
   const pinHash = vState(''), photoBak = vState(false), unlocked = vState(false);
   const photos = vState([]), cmpA = vState(''), cmpB = vState(''), split = vState(50), summaryDays = vState(30);
   const pickedPersona = vState(defPersona()), welcomeDismissed = vState(false);
+
+  const entitledSet = vState(new Set()), planTier = vState('free'), planMeta = vState({ exp: 0, inGrace: false, count: 0 });
+  const activeRole = vState('owner'), roleSess = vState(null), issuedRoles = vState([]), roleDays = vState(30);
+  const priceState = vState({ currency: 'USD', tierSrc: 'intl_est', allowExternalLink: true, vatIncluded: false, pppBadge: '', items: {} });
+  const paywallSnooze = vState({});
+
   const photoUrls = new Map();
-  let secretBuf = '', vaultKey = null, prfRoomSecret = '', encTokensRaw = '', condAbort = null;
+  let secretBuf = '', vaultKey = null, prfRoomSecret = '', encTokensRaw = '', rbacKeyRaw = '', condAbort = null;
+  let paywallDlg = null, roleDlg = null, pairDlg = null;
 
   const rand = n => crypto.getRandomValues(new Uint8Array(n));
   const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf instanceof ArrayBuffer ? buf : buf.buffer ? buf.subarray?.(0) || buf : buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const ub64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), c => c.charCodeAt(0));
+  const ub64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(String(s).length / 4) * 4, '=')), c => c.charCodeAt(0));
   const sha256Buf = buf => crypto.subtle.digest('SHA-256', typeof buf === 'string' ? enc.encode(buf) : buf);
   const sha256 = async txt => [...new Uint8Array(await sha256Buf(txt))].map(b => b.toString(16).padStart(2, '0')).join('');
   const fmtMB = b => `${(b / 1048576).toFixed(1)} MB`;
@@ -68,6 +117,501 @@ export default function init(ctx) {
   const parseMin = hhmm => { const [hr, mn] = String(hhmm || '00:00').split(':').map(Number); return ((hr || 0) * 60 + (mn || 0)) % 1440; };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dlBlob = (blob, name) => { const a = h.a({ href: url(blob), download: name }); a.click(); };
+
+  const can = mask => {
+    if (typeof ctxCan === 'function') return !!ctxCan(mask);
+    const s = roleSess.val;
+    if (s?.exp && Date.now() / 1000 > s.exp) return false;
+    return ((ROLE_MASK[activeRole.val] ?? 255) & mask) === mask;
+  };
+
+  const derToRawP256 = der => {
+    const u = new Uint8Array(der);
+    if (u.length === 64 && u[0] !== 0x30) return u;
+    const rLen = u[3], rStart = 4, sOff = rStart + rLen + 2, sLen = u[sOff - 1];
+    const pad = (src, out, off) => { const s = src.length > 32 ? src.subarray(src.length - 32) : src; out.set(s, off + (32 - s.length)); };
+    const raw = new Uint8Array(64);
+    pad(u.subarray(rStart, rStart + rLen), raw, 0);
+    pad(u.subarray(sOff, sOff + sLen), raw, 32);
+    return raw;
+  };
+
+  const verifyPck1 = async (tok, pubSpkiB64) => {
+    try {
+      const [ver, b64P, b64S] = String(tok || '').trim().split('.');
+      if (ver !== 'pck1' || !b64P || !b64S || !pubSpkiB64) return null;
+      const spki = ub64u(pubSpkiB64), sig = ub64u(b64S), data = enc.encode(`pck1.${b64P}`);
+      let ok = false;
+      try {
+        const kEd = await crypto.subtle.importKey('spki', spki, { name: 'Ed25519' }, false, ['verify']);
+        ok = await crypto.subtle.verify('Ed25519', kEd, sig, data);
+      } catch {
+        const kEc = await crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+        ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, kEc, derToRawP256(sig), data);
+      }
+      if (!ok) return null;
+      return JSON.parse(dec.decode(ub64u(b64P)));
+    } catch { return null; }
+  };
+
+  const ensureRbacKeypair = async () => {
+    if (rbacKeyRaw) {
+      const parsed = JSON.parse(rbacKeyRaw);
+      const priv = await crypto.subtle.importKey('jwk', parsed.privJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+      return { priv, pubSpki: parsed.pubSpki };
+    }
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const privJwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    const pubSpki = b64u(await crypto.subtle.exportKey('spki', kp.publicKey));
+    rbacKeyRaw = JSON.stringify({ privJwk, pubSpki });
+    await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('rbac_keypair',?)`, [rbacKeyRaw], ['kv_cfg']);
+    return { priv: kp.privateKey, pubSpki };
+  };
+
+  const signPck1 = async (claims, privKey) => {
+    const b64P = b64u(enc.encode(JSON.stringify(claims)));
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privKey, enc.encode(`pck1.${b64P}`));
+    return `pck1.${b64P}.${b64u(sig)}`;
+  };
+
+  const offlinePppPrice = (baseUsd, period) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const loc = navigator.language || 'en-US';
+    const tag = `${tz}|${loc}`;
+    const [currency, mult, frac] = PPP_BANDS.find(([, , , re]) => re.test(tag)) || PPP_BANDS[PPP_BANDS.length - 1];
+    const raw = baseUsd * mult;
+    const amt = frac === 0 ? Math.max(1, Math.round(raw / 10) * 10) : Math.max(0.99, Math.floor(raw) + 0.99);
+    let displayPrice;
+    try {
+      displayPrice = new Intl.NumberFormat(loc, { style: 'currency', currency, minimumFractionDigits: frac, maximumFractionDigits: frac }).format(amt);
+    } catch { displayPrice = `${currency} ${amt.toFixed(frac)}`; }
+    return { currency, displayPrice, period, pppBadge: mult !== 1 ? `Regional PPP (${currency})` : '' };
+  };
+
+  const buildOfflineCatalog = () => {
+    const { skus } = billingCfg(), items = {};
+    let currency = 'USD', pppBadge = '';
+    for (const [sku, def] of Object.entries(skus)) {
+      const p = offlinePppPrice(def.baseUsd, def.period);
+      currency = p.currency;
+      if (p.pppBadge) pppBadge = p.pppBadge;
+      items[sku] = { ...def, sku, displayPrice: p.displayPrice, introEligible: !!def.trialDays };
+    }
+    return { currency, tierSrc: 'intl_est', allowExternalLink: true, vatIncluded: false, pppBadge, items };
+  };
+
+  const resolvePricing = async (force = false) => {
+    const bCfg = billingCfg(), skuKeys = Object.keys(bCfg.skus);
+    if (state.phoneId && bCfg.channel !== 'web') {
+      try {
+        const nat = await mesh.rpc('billing', 'catalog', [skuKeys]);
+        if (nat?.items?.length) {
+          const items = {};
+          for (const [k, def] of Object.entries(bCfg.skus)) {
+            const m = nat.items.find(x => x.sku === k);
+            items[k] = { ...def, sku: k, displayPrice: m?.displayPrice || offlinePppPrice(def.baseUsd, def.period).displayPrice, introEligible: m?.introEligible ?? !!def.trialDays };
+          }
+          priceState.val = {
+            currency: nat.currency || 'USD',
+            tierSrc: 'native',
+            storefront: nat.storefront || '',
+            allowExternalLink: nat.allowExternalLink === true,
+            vatIncluded: true,
+            pppBadge: nat.storefront ? `Storefront (${nat.storefront})` : 'App Store / Play',
+            items
+          };
+          return priceState.val;
+        }
+      } catch {}
+    }
+    if (!force) {
+      const cached = await db.query(`SELECT v FROM kv_cfg WHERE k='price_quote'`).catch(() => []);
+      if (cached[0]?.v) {
+        try {
+          const q = JSON.parse(cached[0].v);
+          if (q?.ts && Date.now() - q.ts < 7 * 864e5 && q.items) {
+            priceState.val = q;
+            return q;
+          }
+        } catch {}
+      }
+    }
+    if (navigator.onLine && bCfg.quoteUrl) {
+      try {
+        const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 3500);
+        const r = await fetch(`${bCfg.quoteUrl}?skus=${encodeURIComponent(skuKeys.join(','))}`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (r.ok) {
+          const q = await r.json(), items = {};
+          for (const [k, def] of Object.entries(bCfg.skus)) {
+            const m = q.items?.[k] || (Array.isArray(q.items) ? q.items.find(x => x.sku === k) : null);
+            items[k] = { ...def, sku: k, displayPrice: m?.displayPrice || offlinePppPrice(def.baseUsd, def.period).displayPrice, introEligible: m?.introEligible ?? !!def.trialDays };
+          }
+          const next = {
+            currency: q.currency || 'USD',
+            tierSrc: 'mor_quote',
+            allowExternalLink: true,
+            vatIncluded: !!q.vatIncluded,
+            pppBadge: q.pppBadge || '',
+            ts: Date.now(),
+            items
+          };
+          priceState.val = next;
+          if (!isGuest() && can(PERM.WRITE_OWN)) {
+            await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('price_quote',?)`, [JSON.stringify(next)], ['kv_cfg']).catch(() => {});
+          }
+          return next;
+        }
+      } catch {}
+    }
+    const est = buildOfflineCatalog();
+    priceState.val = est;
+    return est;
+  };
+
+  const skuCapsFor = claims => {
+    const { skus } = billingCfg(), set = new Set(Array.isArray(claims.caps) ? claims.caps : []);
+    if (claims.sku && skus[claims.sku]?.caps) skus[claims.sku].caps.forEach(c => set.add(c));
+    const tiers = Array.isArray(claims.tiers) ? claims.tiers : claims.tier ? [claims.tier] : [];
+    for (const t of tiers) {
+      if (t === 'pro' || t === 'pro-lab') set.add('opt-in:pro-lab');
+      if (t === 'pro' || t === 'studio') set.add('opt-in:studio');
+      if (t === 'coach') { set.add('opt-in:pro-lab'); set.add('opt-in:studio'); set.add('opt-in:social'); set.add('role:mint'); }
+      if (t === 'social') set.add('opt-in:social');
+      if (t.startsWith('opt-in:') || t === 'role:mint') set.add(t);
+    }
+    return [...set];
+  };
+
+  const loadEntitlementsAndRoles = async () => {
+    if (isGuest()) {
+      entitledSet.val = new Set(PACKS);
+      planTier.val = 'guest-preview';
+      planMeta.val = { exp: 0, inGrace: false, count: 0 };
+      activeRole.val = 'owner';
+      roleSess.val = null;
+      issuedRoles.val = [];
+      return;
+    }
+    const [vRows, kRows] = await Promise.all([
+      db.query(`SELECT id,kind,ts,hash,meta FROM vault_items WHERE kind IN ('grant','role') ORDER BY ts DESC`).catch(() => []),
+      db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('active_role_sess','paywall_snooze','rbac_keypair')`).catch(() => [])
+    ]);
+    const kMap = Object.fromEntries(kRows.map(r => [r.k, r.v]));
+    rbacKeyRaw = kMap.rbac_keypair || '';
+    try { paywallSnooze.val = kMap.paywall_snooze ? JSON.parse(kMap.paywall_snooze) : {}; } catch { paywallSnooze.val = {}; }
+
+    const nowSec = Date.now() / 1000, { pubKey } = billingCfg();
+    const caps = new Set(), revokedRoles = new Set(), rolesOut = [];
+    let tierRank = 0, maxExp = 0, graceUsed = false, validCount = 0;
+
+    for (const r of vRows) {
+      let m = {};
+      try { m = JSON.parse(r.meta || '{}'); } catch {}
+      if (r.kind === 'role') {
+        if (m.revoked) revokedRoles.add(m.rid || r.id);
+        rolesOut.push({ id: r.id, rid: m.rid || r.id, role: m.role || 'clinician_ro', exp: m.exp || 0, revoked: !!m.revoked, label: m.label || '' });
+        continue;
+      }
+      let claims = null;
+      if (m.tok) claims = await verifyPck1(m.tok, pubKey);
+      else if (m.nativeVerified && (m.src === 'sk2' || m.src === 'gpb')) claims = m;
+      if (!claims || claims.rev) continue;
+      const exp = Number(claims.exp || 0), grace = Number(claims.grace ?? 1209600);
+      const live = exp === 0 || nowSec <= exp;
+      const inG = !live && !navigator.onLine && nowSec <= exp + grace;
+      if (!live && !inG) continue;
+      validCount++;
+      if (inG) graceUsed = true;
+      if (exp > maxExp) maxExp = exp;
+      const cList = skuCapsFor(claims);
+      cList.forEach(c => caps.add(c));
+      if (cList.includes('role:mint') || claims.tier === 'coach') tierRank = Math.max(tierRank, 2);
+      else if (cList.length) tierRank = Math.max(tierRank, 1);
+    }
+
+    issuedRoles.val = rolesOut;
+    entitledSet.val = caps;
+    planTier.val = tierRank === 2 ? 'coach' : tierRank === 1 ? 'pro' : 'free';
+    planMeta.val = { exp: maxExp, inGrace: graceUsed, count: validCount };
+    state.entitlements = { tier: planTier.val, caps: [...caps], exp: maxExp, inGrace: graceUsed, count: validCount };
+
+    for (const p of PACKS) {
+      if (capabilities.has(p) && !caps.has(p) && !(p === 'opt-in:social' && state.cohortId)) {
+        await window.pocketPlug?.togglePack?.(p, false);
+        capabilities.delete?.(p);
+      }
+    }
+
+    let rSess = null;
+    if (kMap.active_role_sess) {
+      try {
+        const parsed = JSON.parse(kMap.active_role_sess);
+        const verified = parsed?.tok && parsed?.pubSpki ? await verifyPck1(parsed.tok, parsed.pubSpki) : null;
+        if (verified && (!verified.exp || nowSec <= verified.exp) && !revokedRoles.has(verified.rid)) {
+          rSess = { ...verified, tok: parsed.tok, pubSpki: parsed.pubSpki };
+        }
+      } catch {}
+    }
+    roleSess.val = rSess;
+    activeRole.val = rSess?.role || 'owner';
+    state.activeRole = activeRole.val;
+    if (rSess && unlocked.val && !can(PERM.VAULT_SEC)) lockVault();
+  };
+
+  const hasCap = cap => {
+    if (!cap || cap === 'core') return true;
+    if (isGuest()) return cap !== 'role:mint';
+    if (cap === 'cohort:access' && (state.cohortId || entitledSet.val.has('opt-in:social') || entitledSet.val.has('role:mint'))) return true;
+    return entitledSet.val.has(cap);
+  };
+
+  const importGrantToken = async (rawTok, onPass = null, broadcast = true) => {
+    if (isGuest()) return ui.toast('Exit Guest Preview to activate licenses');
+    if (!can(PERM.VAULT_SEC)) return ui.toast('Only the vault owner can modify licenses');
+    const tok = String(rawTok || '').trim();
+    const claims = await verifyPck1(tok, billingCfg().pubKey);
+    if (!claims) return ui.toast('Invalid or unverified pck1 license signature');
+    const nowSec = Date.now() / 1000;
+    if (claims.exp && nowSec > claims.exp + Number(claims.grace ?? 0)) return ui.toast('License token has expired');
+    const gid = `grant_${claims.gid || (await sha256(tok)).slice(0, 16)}`;
+    const meta = JSON.stringify({ gid: claims.gid || gid, tok, tier: claims.tier || 'pro', exp: claims.exp || 0, grace: claims.grace ?? 1209600, src: claims.src || 'web' });
+    await db.exec(`INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`, [gid, 'grant', Date.now(), '', meta], ['vault_items']);
+    if (broadcast) mesh.publish?.('vault:grant', { id: gid, tok });
+    await loadEntitlementsAndRoles();
+    for (const c of skuCapsFor(claims)) {
+      if (PACKS.includes(c)) await window.pocketPlug?.togglePack?.(c, true);
+    }
+    paywallDlg?.close?.(); paywallDlg = null;
+    ui.toast(`Activated ${String(claims.tier || 'Pro').toUpperCase()} entitlement`);
+    onPass?.();
+    return true;
+  };
+
+  const purchaseNative = async (sku, onPass = null) => {
+    try {
+      const res = await mesh.rpc('billing', 'purchase', [sku]);
+      if (!res) return;
+      const list = Array.isArray(res) ? res : [res];
+      const stmts = [];
+      for (const g of list) {
+        if (g.tok) { await importGrantToken(g.tok, null); continue; }
+        const id = `grant_${g.gid || sku}`;
+        stmts.push([`INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`, [id, 'grant', Date.now(), '', JSON.stringify({ ...g, sku, nativeVerified: true })]]);
+      }
+      if (stmts.length) await db.batch(stmts, ['vault_items']);
+      await loadEntitlementsAndRoles();
+      for (const c of billingCfg().skus[sku]?.caps || []) {
+        if (PACKS.includes(c)) await window.pocketPlug?.togglePack?.(c, true);
+      }
+      paywallDlg?.close?.(); paywallDlg = null;
+      ui.toast('Subscription active & synced across mesh');
+      onPass?.();
+    } catch (e) { ui.toast(`Purchase cancelled or unavailable: ${e?.message || 'error'}`); }
+  };
+
+  const restorePurchases = async (onPass = null) => {
+    if (isGuest()) return ui.toast('Exit Guest Preview to restore purchases');
+    let restored = 0;
+    if (state.phoneId) {
+      try {
+        const res = await mesh.rpc('billing', 'restore', []);
+        const list = Array.isArray(res) ? res : res ? [res] : [];
+        const stmts = [];
+        for (const g of list) {
+          if (g.tok) { if (await importGrantToken(g.tok, null)) restored++; }
+          else if (g.gid || g.sku) {
+            const id = `grant_${g.gid || g.sku}`;
+            stmts.push([`INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`, [id, 'grant', Date.now(), '', JSON.stringify({ ...g, nativeVerified: true })]]);
+            restored++;
+          }
+        }
+        if (stmts.length) await db.batch(stmts, ['vault_items']);
+      } catch {}
+    }
+    await loadEntitlementsAndRoles();
+    if (planTier.val !== 'free') {
+      paywallDlg?.close?.(); paywallDlg = null;
+      onPass?.();
+      ui.toast(`Active ${planTier.val.toUpperCase()} entitlement verified`);
+    } else ui.toast(restored ? 'Restored grants' : 'No active native or P2P grants found');
+  };
+
+  const snoozePaywall = async (src = 'global') => {
+    const next = { ...paywallSnooze.val, [src]: Date.now() + 864e5 };
+    paywallSnooze.val = next;
+    if (!isGuest() && can(PERM.WRITE_OWN)) {
+      await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('paywall_snooze',?)`, [JSON.stringify(next)], ['kv_cfg']).catch(() => {});
+    }
+    paywallDlg?.close?.(); paywallDlg = null;
+    ui.toast('Reminders snoozed for 24h');
+  };
+
+  const openPaywall = ({ cap = 'opt-in:pro-lab', src = 'direct', soft = false, onPass = null } = {}) => {
+    if (hasCap(cap)) { onPass?.(); return; }
+    const inWorkout = !!(state.cardioActive || state.kineActive || state.strWid);
+    const isSoft = soft || src === 'ar1_aha' || src === 'teaser';
+    if (inWorkout && isSoft) return;
+    if (isSoft && (paywallSnooze.val[src] > Date.now() || paywallSnooze.val.global > Date.now())) return;
+
+    resolvePricing();
+    paywallDlg?.close?.();
+    const [headline, desc] = PAYWALL_COPY[cap] || PAYWALL_COPY['opt-in:pro-lab'];
+    const licIn = h.input({ placeholder: 'pck1.eyJ...', style: 'width:100%' });
+    const bCfg = billingCfg();
+
+    const node = h.div({ style: 'display:grid;gap:10px;max-width:460px' },
+      h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' },
+        h.b(headline),
+        h.button({ type: 'button', onclick: () => { paywallDlg?.close?.(); paywallDlg = null; } }, inWorkout ? 'Back to Workout' : 'Not Now')
+      ),
+      h.small(desc),
+      () => {
+        const ps = priceState.val, skus = Object.values(ps.items || {}).length ? Object.values(ps.items) : Object.entries(bCfg.skus).map(([sku, d]) => ({ ...d, sku, ...offlinePppPrice(d.baseUsd, d.period) }));
+        const subNote = [
+          ps.pppBadge,
+          ps.tierSrc === 'intl_est' ? 'Estimated regional price' : ps.vatIncluded ? 'Tax/VAT included' : ''
+        ].filter(Boolean).join(' · ');
+        return h.div({ style: 'display:grid;gap:8px' },
+          subNote ? h.small({ style: 'opacity:0.8' }, subNote) : null,
+          ...skus.filter(s => cap !== 'role:mint' || (s.caps || []).includes('role:mint')).map(s =>
+            h.div({ class: 'pk-card', style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' },
+              h.div({ style: 'display:grid;gap:2px' },
+                h.b(`${s.label || s.tier.toUpperCase()}${s.introEligible && s.trialDays ? ` · ${s.trialDays}d Free Trial` : ''}`),
+                h.small(`${s.displayPrice} / ${s.period}`)
+              ),
+              ps.tierSrc === 'native'
+                ? h.button({ type: 'button', onclick: () => purchaseNative(s.sku, onPass) }, s.introEligible && s.trialDays ? 'Start Trial' : 'Subscribe')
+                : ps.allowExternalLink && bCfg.checkoutUrl
+                ? h.button({
+                  type: 'button',
+                  onclick: () => {
+                    const ret = encodeURIComponent(location.origin + location.pathname);
+                    window.open(`${bCfg.checkoutUrl}?sku=${encodeURIComponent(s.sku)}&currency=${encodeURIComponent(ps.currency)}&return_url=${ret}`, '_blank', 'noopener');
+                  }
+                }, 'Checkout')
+                : h.small('Redeem license or pair mobile app')
+            )
+          )
+        );
+      },
+      !inWorkout ? h.details({ class: 'pk-card' },
+        h.summary(h.small('Redeem Offline License Key (pck1...)')),
+        h.div({ style: 'display:flex;gap:6px;margin-top:6px' },
+          licIn,
+          h.button({ type: 'button', onclick: () => importGrantToken(licIn.value, onPass) }, 'Activate')
+        )
+      ) : null,
+      h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap' },
+        h.button({ type: 'button', onclick: () => restorePurchases(onPass) }, 'Restore Purchases'),
+        isSoft ? h.button({ type: 'button', onclick: () => snoozePaywall(src) }, 'Snooze 24h') : null
+      ),
+      h.small({ style: 'opacity:0.75' }, 'Core trackers, your local SQLite data, Store-ZIP backups, and Clinician exports remain free.')
+    );
+    paywallDlg = (ui.sheet || ui.modal)(node);
+  };
+
+  const gateCap = (cap, meta = {}, onPass = null) => {
+    if (hasCap(cap)) { onPass?.(); return true; }
+    if (entitle?.gate && !paywallDlg) {
+      events.emit('paywall:open', { cap, ...meta, onPass });
+      return false;
+    }
+    openPaywall({ cap, ...meta, onPass });
+    return false;
+  };
+
+  const mintRoleLink = async (role = 'clinician_ro', days = 30) => {
+    if (isGuest()) return ui.toast('Exit Guest Preview to issue delegation links');
+    if (!can(PERM.VAULT_SEC)) return ui.toast('Only the vault owner can mint access links');
+    const execMint = async () => {
+      const { priv, pubSpki } = await ensureRbacKeypair();
+      const nowSec = Math.floor(Date.now() / 1000), exp = nowSec + days * 86400, rid = crypto.randomUUID().slice(0, 12);
+      const claims = { rid, role, iat: nowSec, exp, room: state.roomId || '' };
+      const tok = await signPck1(claims, priv);
+      await db.exec(
+        `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
+        [`role_${rid}`, 'role', Date.now(), '', JSON.stringify({ rid, role, exp, revoked: false })],
+        ['vault_items']
+      );
+      await loadEntitlementsAndRoles();
+      const payload = { tok, pubSpki, room: state.roomId || '' };
+      const packed = share?.packLink ? await share.packLink(payload) : b64u(enc.encode(JSON.stringify(payload)));
+      const fullUrl = `${location.origin}${location.pathname}#role=${packed}`;
+      roleDlg?.close?.();
+      const qrBox = h.div({ style: 'max-width:180px;margin:0 auto' });
+      if (share?.qrSvg && ui.slotSvg) {
+        try { ui.slotSvg(qrBox, await share.qrSvg(fullUrl)); } catch {}
+      }
+      const box = h.div({ style: 'display:grid;gap:10px;min-width:260px' },
+        h.h3({ style: 'margin:0' }, role === 'coach' ? 'Coach Plan-Write Link' : 'Clinician Read-Only Link'),
+        h.small(`Expires ${new Date(exp * 1000).toISOString().slice(0, 10)} · Scope: ${role === 'coach' ? 'Read Metrics + Write Plans/Schedules' : 'Strict Read-Only Summary'}`),
+        qrBox,
+        h.code({ style: 'font-size:11px;word-break:break-all;padding:6px;background:#8882;border-radius:6px' }, `${fullUrl.slice(0, 68)}...`),
+        h.div({ style: 'display:flex;gap:6px;justify-content:flex-end' },
+          h.button({ type: 'button', onclick: () => { roleDlg?.close?.(); roleDlg = null; } }, 'Close'),
+          h.button({
+            type: 'button',
+            onclick: async () => {
+              await navigator.clipboard?.writeText?.(fullUrl).catch(() => {});
+              roleDlg?.close?.(); roleDlg = null;
+              ui.toast('Delegation link copied');
+            }
+          }, 'Copy Link')
+        )
+      );
+      roleDlg = ui.modal(box);
+    };
+    if (role === 'coach') return gateCap('role:mint', { src: 'delegate_coach' }, execMint);
+    return execMint();
+  };
+
+  const revokeRole = async rid => {
+    if (isGuest() || !can(PERM.VAULT_SEC)) return;
+    const cur = issuedRoles.val.find(r => r.rid === rid);
+    const meta = JSON.stringify({ rid, role: cur?.role || 'clinician_ro', exp: cur?.exp || 0, revoked: true, revTs: Date.now() });
+    await db.exec(`INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`, [`role_${rid}`, 'role', Date.now(), '', meta], ['vault_items']);
+    mesh.publish?.('role:revoke', { rid });
+    await loadEntitlementsAndRoles();
+    ui.toast('Delegated access revoked');
+  };
+
+  const exitDelegatedRole = async () => {
+    await db.exec(`DELETE FROM kv_cfg WHERE k='active_role_sess'`, [], ['kv_cfg']).catch(() => {});
+    roleSess.val = null;
+    activeRole.val = 'owner';
+    state.activeRole = 'owner';
+    ui.toast('Exited delegated view');
+  };
+
+  const consumeHashTokens = async () => {
+    if (isGuest()) return;
+    const rawHash = location.hash.startsWith('#') ? location.hash.slice(1) : '';
+    const params = new URLSearchParams(rawHash);
+    const gTok = params.get('grant') || state.grantCallback;
+    const rPack = params.get('role') || state.roleCallback;
+    if (!gTok && !rPack) return;
+    state.grantCallback = null; state.roleCallback = null;
+    if (rawHash && (params.has('grant') || params.has('role'))) {
+      params.delete('grant'); params.delete('role');
+      const rem = params.toString();
+      history.replaceState(null, '', `${location.pathname}${location.search}${rem ? `#${rem}` : ''}`);
+    }
+    if (gTok) await importGrantToken(gTok);
+    if (rPack) {
+      try {
+        const obj = typeof rPack === 'object' ? rPack : share?.unpackLink ? await share.unpackLink(rPack) : JSON.parse(dec.decode(ub64u(rPack)));
+        const claims = await verifyPck1(obj?.tok, obj?.pubSpki);
+        if (!claims || (claims.exp && Date.now() / 1000 > claims.exp)) return ui.toast('Delegation link invalid or expired');
+        const rev = await db.query(`SELECT meta FROM vault_items WHERE id=? AND kind='role'`, [`role_${claims.rid}`]).catch(() => []);
+        if (rev[0]?.meta && JSON.parse(rev[0].meta).revoked) return ui.toast('Delegation link has been revoked');
+        await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('active_role_sess',?)`, [JSON.stringify({ tok: obj.tok, pubSpki: obj.pubSpki })], ['kv_cfg']);
+        if (obj.room && !state.roomId) { state.roomId = obj.room; events.emit('mesh:reconnect'); }
+        await loadEntitlementsAndRoles();
+        ui.toast(`Delegated ${claims.role.replace('_', ' ')} session active`);
+      } catch { ui.toast('Could not parse role delegation link'); }
+    }
+  };
 
   const seedGuest = async (targetDb = db, persona = pickedPersona.val || defPersona()) => {
     let s = 42;
@@ -232,15 +776,6 @@ export default function init(ctx) {
     ui.toast(claim ? 'Your logged entries were claimed into the pairing outbox' : 'Exited Guest Preview');
   };
 
-  const derToRawP256 = der => {
-    const u = new Uint8Array(der), rLen = u[3], rStart = 4, sOff = rStart + rLen + 2, sLen = u[sOff - 1];
-    const pad = (src, out, off) => { const s = src.length > 32 ? src.subarray(src.length - 32) : src; out.set(s, off + (32 - s.length)); };
-    const raw = new Uint8Array(64);
-    pad(u.subarray(rStart, rStart + rLen), raw, 0);
-    pad(u.subarray(sOff, sOff + sLen), raw, 32);
-    return raw;
-  };
-
   const aesEnc = async obj => {
     if (!vaultKey) return null;
     const iv = rand(12), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vaultKey, enc.encode(JSON.stringify(obj)));
@@ -254,7 +789,7 @@ export default function init(ctx) {
   };
 
   const derivePrf = async prfBytes => {
-    if (!prfBytes || isGuest()) return;
+    if (!prfBytes || isGuest() || !can(PERM.VAULT_SEC)) return;
     const raw = prfBytes instanceof Uint8Array || prfBytes instanceof ArrayBuffer ? prfBytes : ub64u(prfBytes);
     const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey', 'deriveBits']);
     const salt = enc.encode(`pocket-vault-v1:${authCfg().rpId}`);
@@ -277,9 +812,11 @@ export default function init(ctx) {
       provider: s?.provider || (unlocked.val && vaultKey ? 'passkey' : null),
       user: s ? { sub: s.sub, name: s.name, email: s.email } : null,
       unlocked: !!(unlocked.val || vaultKey),
+      role: activeRole.val,
+      tier: planTier.val,
       accessToken: t?.accessToken || state.auth?.accessToken || null
     };
-    events.emit('auth:changed', { status: state.auth.status, provider: state.auth.provider, unlocked: state.auth.unlocked });
+    events.emit('auth:changed', { status: state.auth.status, provider: state.auth.provider, unlocked: state.auth.unlocked, role: activeRole.val, tier: planTier.val });
   };
 
   const parseCreateOpts = j => PublicKeyCredential.parseCreationOptionsFromJSON ? PublicKeyCredential.parseCreationOptionsFromJSON(j) : {
@@ -295,7 +832,7 @@ export default function init(ctx) {
   };
 
   const registerPasskey = async () => {
-    if (isGuest()) return ui.toast('Exit Guest Preview to register passkeys');
+    if (isGuest() || !can(PERM.VAULT_SEC)) return ui.toast('Owner vault required to register passkeys');
     try {
       const { rpId } = authCfg(), salt = b64u(rand(32)), u = authSess.val;
       const jsonOpts = {
@@ -330,7 +867,7 @@ export default function init(ctx) {
   };
 
   const unlockPasskey = async (mediation = 'optional') => {
-    if (isGuest()) return;
+    if (isGuest() || !can(PERM.VAULT_SEC)) return;
     const creds = authCreds.val;
     if (!creds.length && mediation !== 'conditional') return ui.toast('No passkeys registered yet');
     try {
@@ -378,7 +915,7 @@ export default function init(ctx) {
   };
 
   const revokePasskey = async id => {
-    if (isGuest()) return;
+    if (isGuest() || !can(PERM.VAULT_SEC)) return;
     const { rpId } = authCfg();
     const next = authCreds.val.filter(c => c.id !== id);
     authCreds.val = next;
@@ -410,7 +947,7 @@ export default function init(ctx) {
   };
 
   const startSso = async provider => {
-    if (isGuest()) return ui.toast('Exit Guest Preview to sign in');
+    if (isGuest() || !can(PERM.VAULT_SEC)) return ui.toast('Owner vault required to sign in');
     const cfg = authCfg();
     if (state.phoneId) {
       try {
@@ -437,7 +974,7 @@ export default function init(ctx) {
   };
 
   const consumeAuthCallback = async () => {
-    if (isGuest()) return;
+    if (isGuest() || !can(PERM.VAULT_SEC)) return;
     const cb = state.authCallback;
     if (!cb) return;
     state.authCallback = null;
@@ -466,11 +1003,12 @@ export default function init(ctx) {
   };
 
   const signOut = async () => {
+    if (!can(PERM.VAULT_SEC)) return;
     authSess.val = null; encTokensRaw = '';
     await db.batch([[`DELETE FROM kv_cfg WHERE k IN ('auth_session','auth_tokens_enc')`, []]], ['kv_cfg']);
     lockVault();
-    state.auth = { status: 'guest', provider: null, user: null, unlocked: false, accessToken: null };
-    events.emit('auth:changed', { status: 'guest', provider: null, unlocked: false });
+    state.auth = { status: 'guest', provider: null, user: null, unlocked: false, role: activeRole.val, tier: planTier.val, accessToken: null };
+    events.emit('auth:changed', { status: 'guest', provider: null, unlocked: false, role: activeRole.val, tier: planTier.val });
     ui.toast('Signed out');
   };
 
@@ -522,7 +1060,10 @@ export default function init(ctx) {
   const clearPhotoUrls = () => { photoUrls.forEach(u => URL.revokeObjectURL(u)); photoUrls.clear(); };
   const lockVault = () => {
     condAbort?.abort(); condAbort = null;
-    secretBuf = ''; vaultKey = null; prfRoomSecret = ''; encTokensRaw = ''; hasPrfRoom.val = false;
+    paywallDlg?.close?.(); paywallDlg = null;
+    roleDlg?.close?.(); roleDlg = null;
+    pairDlg?.close?.(); pairDlg = null;
+    secretBuf = ''; vaultKey = null; prfRoomSecret = ''; encTokensRaw = ''; rbacKeyRaw = ''; hasPrfRoom.val = false;
     unlocked.val = false; clearPhotoUrls(); photos.val = [];
     if (state.auth) state.auth = { ...state.auth, unlocked: false, accessToken: null };
   };
@@ -531,12 +1072,14 @@ export default function init(ctx) {
   const getQuietCfg = () => ({ ...DEF_QUIET, ...(state.quietHours || {}), allow: [...(state.quietHours?.allow || DEF_QUIET.allow)] });
 
   const saveNotifCfg = async patch => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only delegated view');
     const cur = getNotifCfg(), next = { ...cur, ...patch, ch: { ...cur.ch, ...(patch.ch || {}) } };
     state.notifCfg = next;
     await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('notif_cfg',?)`, [JSON.stringify(next)], ['kv_cfg']);
   };
 
   const saveQuietCfg = async patch => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only delegated view');
     const cur = getQuietCfg(), next = { ...cur, ...patch, allow: patch.allow ? [...patch.allow] : cur.allow };
     const nNext = { ...getNotifCfg(), quiet: [next.startM, next.endM], autoSleep: next.syncSleep ? 1 : 0 };
     state.quietHours = next;
@@ -548,6 +1091,7 @@ export default function init(ctx) {
   };
 
   const saveJitaiCfg = async patch => {
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Read-only delegated view');
     const next = { ...jitaiCfg.val, ...patch };
     jitaiCfg.val = next;
     if (jitai?.setCfg) await jitai.setCfg(patch);
@@ -555,6 +1099,7 @@ export default function init(ctx) {
   };
 
   const resetJitai = async () => {
+    if (!can(PERM.WRITE_OWN)) return;
     jitaiMem.val = {};
     if (jitai?.reset) await jitai.reset();
     else await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('jitai_state','{}')`, [], ['kv_cfg']);
@@ -568,6 +1113,7 @@ export default function init(ctx) {
   };
 
   const toggleNotifCh = async (key, checked) => {
+    if (!can(PERM.WRITE_OWN)) return;
     if (key === 'web' && checked && globalThis.Notification?.permission === 'default') {
       const p = await Notification.requestPermission().catch(() => 'denied');
       if (p !== 'granted') return ui.toast('Browser notifications denied');
@@ -578,11 +1124,12 @@ export default function init(ctx) {
   const loadCfg = async () => {
     const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state','auth_creds','auth_session','auth_tokens_enc')`).catch(() => []);
     const map = Object.fromEntries(rows.map(r => [r.k, r.v]));
-    pinHash.val = isGuest() ? '' : (map.pin_hash || '');
-    photoBak.val = !isGuest() && map.photo_backup === '1';
-    encTokensRaw = isGuest() ? '' : (map.auth_tokens_enc || '');
-    try { authCreds.val = isGuest() ? [] : (map.auth_creds ? JSON.parse(map.auth_creds) : []); } catch { authCreds.val = []; }
-    try { authSess.val = isGuest() ? null : (map.auth_session ? JSON.parse(map.auth_session) : null); } catch { authSess.val = null; }
+    const ownerOk = !isGuest() && activeRole.val === 'owner';
+    pinHash.val = ownerOk ? (map.pin_hash || '') : '';
+    photoBak.val = ownerOk && map.photo_backup === '1';
+    encTokensRaw = ownerOk ? (map.auth_tokens_enc || '') : '';
+    try { authCreds.val = ownerOk ? (map.auth_creds ? JSON.parse(map.auth_creds) : []) : []; } catch { authCreds.val = []; }
+    try { authSess.val = ownerOk ? (map.auth_session ? JSON.parse(map.auth_session) : null) : null; } catch { authSess.val = null; }
     if (map.notif_cfg) {
       try { state.notifCfg = { ...DEF_NOTIF, ...JSON.parse(map.notif_cfg) }; } catch {}
     } else if (!state.notifCfg) state.notifCfg = { ...DEF_NOTIF };
@@ -594,11 +1141,12 @@ export default function init(ctx) {
     }
     try { jitaiCfg.val = { ...DEF_JITAI, ...(jitai?.cfg || {}), ...(map.jitai_cfg ? JSON.parse(map.jitai_cfg) : {}) }; } catch {}
     try { jitaiMem.val = { ...(jitai?.state || {}), ...(map.jitai_state ? JSON.parse(map.jitai_state) : {}) }; } catch {}
+    await loadEntitlementsAndRoles();
     await syncAuthState();
   };
 
   const loadPhotos = async () => {
-    if (!unlocked.val || isGuest()) return;
+    if (!unlocked.val || isGuest() || !can(PERM.VAULT_SEC)) return;
     const rows = await db.query(`SELECT id,ts,hash,meta FROM vault_items WHERE kind='photo' ORDER BY ts DESC`).catch(() => []);
     const list = [];
     for (const r of rows) {
@@ -615,7 +1163,7 @@ export default function init(ctx) {
   };
 
   const uploadPhoto = async file => {
-    if (!file || isGuest()) return;
+    if (!file || isGuest() || !can(PERM.VAULT_SEC)) return;
     const bmp = await createImageBitmap(file);
     const cv = new OffscreenCanvas(bmp.width, bmp.height);
     cv.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
@@ -631,7 +1179,7 @@ export default function init(ctx) {
   };
 
   const destructivePinReset = async () => {
-    if (isGuest()) return;
+    if (isGuest() || !can(PERM.VAULT_SEC)) return;
     if (!confirm('Resetting a forgotten PIN permanently deletes all encrypted progress photos. Continue?')) return;
     const rows = await db.query(`SELECT hash FROM vault_items WHERE kind='photo'`).catch(() => []);
     for (const r of rows) if (r.hash) await assets.del(r.hash);
@@ -646,13 +1194,18 @@ export default function init(ctx) {
   };
 
   const exportBackup = async () => {
+    if (!can(PERM.WRITE_OWN) && !isGuest()) return ui.toast('Full archive export requires owner access');
     const tables = await discoverTables(), dump = { v: 1, ts: Date.now(), tables: {}, manifest: { photosIncluded: photoBak.val } };
     for (const { name } of tables) {
       const rows = await db.query(`SELECT * FROM ${name}`);
-      dump.tables[name] = name === 'kv_cfg' ? rows.filter(r => r.k !== 'auth_tokens_enc') : rows;
+      dump.tables[name] = name === 'kv_cfg'
+        ? rows.filter(r => !['auth_tokens_enc', 'rbac_keypair', 'active_role_sess'].includes(r.k))
+        : name === 'vault_items' && !can(PERM.VAULT_SEC)
+        ? rows.filter(r => r.kind !== 'photo')
+        : rows;
     }
     const entries = [{ name: 'db.json', data: enc.encode(JSON.stringify(dump)) }];
-    const items = (dump.tables.vault_items || []).filter(r => r.hash && (r.kind !== 'photo' || photoBak.val));
+    const items = (dump.tables.vault_items || []).filter(r => r.hash && (r.kind !== 'photo' || (photoBak.val && can(PERM.VAULT_SEC))));
     for (const r of items) {
       const blob = await assets.get(r.hash).catch(() => null);
       if (blob) entries.push({ name: `assets/${r.hash}`, data: new Uint8Array(await blob.arrayBuffer()) });
@@ -663,6 +1216,7 @@ export default function init(ctx) {
 
   const exportSnap = async () => {
     if (isGuest()) return ui.toast('snap.sqlite requires a live paired companion');
+    if (!can(PERM.VAULT_SEC)) return ui.toast('Raw SQLite snapshot requires owner access');
     try {
       const raw = await mesh.rpc('db', 'exportSnap', []);
       const blob = raw instanceof Blob ? raw : new Blob(Array.isArray(raw) ? raw : [raw], { type: 'application/x-sqlite3' });
@@ -672,6 +1226,7 @@ export default function init(ctx) {
 
   const restoreBackup = async file => {
     if (!file) return;
+    if (!can(PERM.WRITE_OWN)) return ui.toast('Restore blocked in delegated read/plan view');
     const u8 = new Uint8Array(await file.arrayBuffer());
     let dump, fileMap = {};
     if (u8[0] === 0x50 && u8[1] === 0x4b) {
@@ -687,7 +1242,7 @@ export default function init(ctx) {
       if (!/^[a-zA-Z_]\w*$/.test(t) || !rows?.length) continue;
       touched.push(t);
       for (const r of rows) {
-        if (t === 'kv_cfg' && r.k === 'auth_tokens_enc') continue;
+        if (t === 'kv_cfg' && ['auth_tokens_enc', 'rbac_keypair', 'active_role_sess'].includes(r.k)) continue;
         const row = { ...r };
         if (idTables.has(t) && !row.id) row.id = crypto.randomUUID();
         const cols = Object.keys(row).filter(c => /^[a-zA-Z_]\w*$/.test(c));
@@ -701,6 +1256,7 @@ export default function init(ctx) {
   };
 
   const buildClinicianHtml = async days => {
+    if (!can(PERM.READ_BIO | PERM.READ_SESS)) throw new Error('Insufficient permissions for summary');
     const cutTs = Date.now() - days * 864e5, cutDay = new Date(cutTs).toISOString().slice(0, 10);
     const [bio, sess] = await Promise.all([
       db.query(`SELECT day,kind,key,val,meta FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cutDay]).catch(() => []),
@@ -725,7 +1281,7 @@ body{font:13px/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;color:#
 table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left}
 @media print{body{margin:0;max-width:none}.box{break-inside:avoid}}
 </style></head><body><h1>Athlete Health & Load Summary (${days} Days)</h1>
-<p>Generated ${new Date().toISOString().slice(0, 10)} · Read-only local export${isGuest() ? ' (Guest Preview)' : ''}</p>
+<p>Generated ${new Date().toISOString().slice(0, 10)} · Read-only local export${isGuest() ? ' (Guest Preview)' : activeRole.val !== 'owner' ? ` (${esc(activeRole.val)})` : ''}</p>
 <div class="grid">
 <div class="box"><b>HRV / RHR</b><br>${avg(hrvVals)} ms · ${avg(rhrVals)} bpm</div>
 <div class="box"><b>Sleep / SCS</b><br>${avg(slpVals)} h · SCS ${state.sleepScs?.scs ?? '—'}</div>
@@ -735,31 +1291,51 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
   };
 
   const exportClinician = async (asPdf = false) => {
-    const html = await buildClinicianHtml(summaryDays.val);
-    if (!asPdf) return dlBlob(new Blob([html], { type: 'text/html' }), `clinician-summary-${summaryDays.val}d.html`);
-    const ifr = h.iframe({ style: 'position:fixed;width:0;height:0;border:0', srcdoc: html });
-    ifr.onload = () => { ifr.contentWindow.focus(); ifr.contentWindow.print(); setTimeout(() => ifr.remove(), 2000); };
-    document.body.append(ifr);
+    try {
+      const html = await buildClinicianHtml(summaryDays.val);
+      if (!asPdf) return dlBlob(new Blob([html], { type: 'text/html' }), `clinician-summary-${summaryDays.val}d.html`);
+      const ifr = h.iframe({ style: 'position:fixed;width:0;height:0;border:0', srcdoc: html });
+      ifr.onload = () => { ifr.contentWindow.focus(); ifr.contentWindow.print(); setTimeout(() => ifr.remove(), 2000); };
+      document.body.append(ifr);
+    } catch (e) { ui.toast(e?.message || 'Unable to export summary'); }
+  };
+
+  const togglePackGated = p => {
+    if (capabilities.has(p)) return window.pocketPlug?.togglePack?.(p, false);
+    if (isGuest()) return window.pocketPlug?.togglePack?.(p, true);
+    const reqCap = p === 'opt-in:social' && state.cohortId ? 'cohort:access' : p;
+    gateCap(reqCap, { src: 'vault_pack' }, () => window.pocketPlug?.togglePack?.(p, true));
   };
 
   const applyPersona = async name => {
     const [packs, widgets] = PERSONAS[name];
-    pickedPersona.val = name;
-    for (const p of PACKS) await window.pocketPlug?.togglePack(p, isGuest() || packs.includes(p));
-    setPref('home_widgets', { order: widgets, hidden: [] });
-    if (isGuest()) await seedGuest(db, name);
-    ui.toast(`Applied ${name} preset${isGuest() ? ' (re-seeded 45d demo)' : ''}`);
+    const execApply = async () => {
+      pickedPersona.val = name;
+      for (const p of PACKS) {
+        const want = isGuest() || (packs.includes(p) && hasCap(p === 'opt-in:social' && state.cohortId ? 'cohort:access' : p));
+        await window.pocketPlug?.togglePack?.(p, want);
+      }
+      setPref('home_widgets', { order: widgets, hidden: [] });
+      if (isGuest()) await seedGuest(db, name);
+      ui.toast(`Applied ${name} preset${isGuest() ? ' (re-seeded 45d demo)' : ''}`);
+    };
+    if (!isGuest() && packs.includes('opt-in:pro-lab') && !hasCap('opt-in:pro-lab')) {
+      setPref('home_widgets', { order: widgets, hidden: [] });
+      return gateCap('opt-in:pro-lab', { src: 'persona_power' }, execApply);
+    }
+    await execApply();
   };
 
   const openPairModal = () => {
+    if (!can(PERM.VAULT_SEC)) return ui.toast('Pairing requires owner vault');
     const rIn = h.input({ placeholder: 'Room ID', value: state.roomId || '' });
     const pIn = h.input({ type: 'password', placeholder: 'Room password', value: '' });
-    let dlg;
+    pairDlg?.close?.();
     const node = h.div({ style: 'display:grid;gap:10px;min-width:260px' },
       h.h3({ style: 'margin:0' }, 'Pair Companion Phone'),
       rIn, pIn,
       h.div({ style: 'display:flex;gap:6px;justify-content:flex-end' },
-        h.button({ type: 'button', onclick: () => dlg?.close?.() }, 'Cancel'),
+        h.button({ type: 'button', onclick: () => { pairDlg?.close?.(); pairDlg = null; } }, 'Cancel'),
         h.button({
           type: 'button',
           onclick: async () => {
@@ -767,17 +1343,17 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
             state.roomId = localStorage.pk_room = rIn.value.trim();
             state.roomPass = localStorage.pk_pass = pIn.value;
             events.emit('mesh:reconnect');
-            dlg?.close?.();
+            pairDlg?.close?.(); pairDlg = null;
             ui.toast('Connecting to companion room');
           }
         }, 'Pair Now')
       )
     );
-    dlg = ui.modal(node);
+    pairDlg = ui.modal(node);
   };
 
   const renderWelcomeWidget = () => h.div(() => {
-    if (config?.guest?.autoOfferUnpaired === false || state.phoneId || isGuest() || welcomeDismissed.val) return h.span({ style: 'display:none' });
+    if (config?.guest?.autoOfferUnpaired === false || state.phoneId || isGuest() || welcomeDismissed.val || activeRole.val !== 'owner') return h.span({ style: 'display:none' });
     return h.div({ class: 'pk-card', style: 'display:grid;gap:8px;border:1px solid #2563eb66' },
       h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' },
         h.b('Zero-Cloud Companion Unpaired'),
@@ -794,9 +1370,53 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     );
   });
 
+  const renderRbacBanner = () => h.div(() => {
+    const r = activeRole.val, s = roleSess.val;
+    if (isGuest() || r === 'owner') return h.span({ style: 'display:none' });
+    return h.div({ class: 'pk-card', style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #f59e0b88' },
+      h.div({ style: 'display:grid;gap:2px' },
+        h.b(`Delegated Session: ${r.replace('_', ' ').toUpperCase()}`),
+        h.small(`${r === 'coach' ? 'Read biometrics/sessions + write templates & schedules' : 'Strict read-only summary access'}${s?.exp ? ` · Expires ${new Date(s.exp * 1000).toISOString().slice(0, 10)}` : ''}`)
+      ),
+      h.button({ type: 'button', onclick: exitDelegatedRole }, 'Exit Delegated View')
+    );
+  });
+
+  const renderEntitlementSection = () => h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+    h.b('Plans, Licenses & Delegated Access (RBAC)'),
+    () => {
+      if (isGuest()) return h.small('Owner entitlements, offline pck1 licenses, and Coach/Clinician RBAC keys are cloaked during Guest Preview.');
+      if (!can(PERM.VAULT_SEC)) return h.small('Billing, license keys, and role minting are restricted to the vault owner.');
+      const tier = planTier.val, pm = planMeta.val, roles = issuedRoles.val.filter(r => !r.revoked);
+      const expTxt = pm.exp ? ` · Valid through ${new Date(pm.exp * 1000).toISOString().slice(0, 10)}${pm.inGrace ? ' (Offline Grace)' : ''}` : '';
+      return h.div({ style: 'display:grid;gap:8px' },
+        h.small(`Active Tier: ${tier.toUpperCase()}${expTxt}`),
+        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+          h.button({ type: 'button', onclick: () => openPaywall({ cap: tier === 'pro' ? 'role:mint' : 'opt-in:pro-lab', src: 'vault_plans' }) }, tier === 'free' ? 'Upgrade / Compare Plans' : 'Manage Plans & License'),
+          h.button({ type: 'button', onclick: () => restorePurchases() }, 'Restore Purchases')
+        ),
+        h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+          h.small('Delegate:'),
+          h.select({ onchange: e => { roleDays.val = +e.target.value; } },
+            ...[7, 30, 90].map(d => h.option({ value: d, selected: roleDays.val === d }, `${d}d`))
+          ),
+          h.button({ type: 'button', onclick: () => mintRoleLink('clinician_ro', roleDays.val) }, '+ Clinician Read-Only (Free)'),
+          h.button({ type: 'button', onclick: () => mintRoleLink('coach', roleDays.val) }, '+ Coach Plan-Write')
+        ),
+        roles.length ? h.div({ style: 'display:grid;gap:4px' }, ...roles.map(r =>
+          h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+            h.small(`${r.role} · exp ${r.exp ? new Date(r.exp * 1000).toISOString().slice(0, 10) : '—'}`),
+            h.button({ type: 'button', onclick: () => revokeRole(r.rid) }, 'Revoke')
+          )
+        )) : null
+      );
+    }
+  );
+
   const renderGuestSection = () => h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
     h.b('Guest Preview & Privacy Cloak'),
     () => {
+      if (!isGuest() && !can(PERM.VAULT_SEC)) return h.small('Guest Preview mode is managed by the vault owner.');
       if (isGuest()) {
         return h.div({ style: 'display:grid;gap:6px' },
           h.small(`Active (${guestVal()}) · Ephemeral :memory: SQLite · Live vault & photos cloaked`),
@@ -829,6 +1449,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     h.b('Identity, Passkeys & SSO'),
     () => {
       if (isGuest()) return h.small('Owner passkeys, OAuth sessions, and PRF vault keys are cloaked during Guest Preview.');
+      if (!can(PERM.VAULT_SEC)) return h.small('Passkeys and OAuth credentials are restricted to the vault owner.');
       const s = authSess.val, creds = authCreds.val, caps = authCaps.val;
       return h.div({ style: 'display:grid;gap:6px' },
         h.small(s ? `Signed in (${s.provider}): ${s.name}${s.email ? ` · ${s.email}` : ''}` : `Local guest · ${creds.length} passkey${creds.length === 1 ? '' : 's'}${caps['extension:prf'] ? ' · PRF ready' : ''}`),
@@ -852,7 +1473,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
   const renderJitaiSection = () => h.details({ class: 'pk-card' },
     h.summary(h.b('Smart Reminders (JITAI)')),
     () => {
-      const c = jitaiCfg.val, mem = jitaiMem.val, now = Date.now(), today = new Date().toISOString().slice(0, 10);
+      const c = jitaiCfg.val, mem = jitaiMem.val, now = Date.now(), today = new Date().toISOString().slice(0, 10), ro = !can(PERM.WRITE_OWN);
       const firedN = c.fired?.day === today ? (c.fired.n || 0) : 0;
       const notes = Object.entries(mem).flatMap(([id, r]) => {
         const parts = [];
@@ -861,7 +1482,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
         if ((r?.sDis || 0) >= 4) parts.push('badge-only');
         return parts.length ? [`${id}: ${parts.join(', ')}`] : [];
       });
-      return h.fieldset({ style: 'border:0;padding:0;margin:8px 0 0;display:grid;gap:8px' },
+      return h.fieldset({ disabled: ro, style: 'border:0;padding:0;margin:8px 0 0;display:grid;gap:8px' },
         h.div({ style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
           h.label(`Daily Cap: ${c.capDay} `, h.input({ type: 'range', min: 0, max: 4, value: c.capDay, oninput: e => saveJitaiCfg({ capDay: +e.target.value }) })),
           h.label('Quiet ', h.input({ type: 'time', value: fmtMin(c.quietStart), onchange: e => saveJitaiCfg({ quietStart: parseMin(e.target.value) }) })),
@@ -879,27 +1500,27 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
   const renderQuietSchedSection = () => h.details({ class: 'pk-card' },
     h.summary(h.b('Quiet Hours & Scheduling')),
     () => {
-      const q = getQuietCfg();
+      const q = getQuietCfg(), ro = !can(PERM.WRITE_OWN), canPlan = can(PERM.WRITE_PLAN);
       const active = q.syncSleep && state.sleepScs?.bedM != null ? [state.sleepScs.bedM, state.sleepScs.wakeM] : [q.startM, q.endM];
       return h.div({ style: 'display:grid;gap:8px;margin-top:8px' },
-        h.label(h.input({ type: 'checkbox', checked: !!q.syncSleep, onchange: e => saveQuietCfg({ syncSleep: e.target.checked }) }), ' Auto-Sync with Sleep Window'),
+        h.label(h.input({ type: 'checkbox', disabled: ro, checked: !!q.syncSleep, onchange: e => saveQuietCfg({ syncSleep: e.target.checked }) }), ' Auto-Sync with Sleep Window'),
         h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
-          h.label('Quiet ', h.input({ type: 'time', value: fmtMin(active[0]), disabled: !!q.syncSleep, onchange: e => saveQuietCfg({ startM: parseMin(e.target.value) }) })),
-          h.label('to ', h.input({ type: 'time', value: fmtMin(active[1]), disabled: !!q.syncSleep, onchange: e => saveQuietCfg({ endM: parseMin(e.target.value) }) }))
+          h.label('Quiet ', h.input({ type: 'time', value: fmtMin(active[0]), disabled: ro || !!q.syncSleep, onchange: e => saveQuietCfg({ startM: parseMin(e.target.value) }) })),
+          h.label('to ', h.input({ type: 'time', value: fmtMin(active[1]), disabled: ro || !!q.syncSleep, onchange: e => saveQuietCfg({ endM: parseMin(e.target.value) }) }))
         ),
         h.div({ style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
-          h.label('Gap Buffer ', h.select({ onchange: e => saveQuietCfg({ bufferM: +e.target.value }) },
+          h.label('Gap Buffer ', h.select({ disabled: ro, onchange: e => saveQuietCfg({ bufferM: +e.target.value }) },
             ...[0, 15, 30].map(m => h.option({ value: m, selected: q.bufferM === m }, `${m}m`))
           )),
-          h.label(h.input({ type: 'checkbox', checked: !!q.autoShift, onchange: e => saveQuietCfg({ autoShift: e.target.checked }) }), ' Auto-Shift Conflicts')
+          h.label(h.input({ type: 'checkbox', disabled: ro, checked: !!q.autoShift, onchange: e => saveQuietCfg({ autoShift: e.target.checked }) }), ' Auto-Shift Conflicts')
         ),
         h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
           h.small('Allow Bypass:'),
           ...[['wake_alarm', 'Wake Alarm'], ['race', 'Race / Fixed']].map(([tag, lbl]) =>
-            h.label(h.input({ type: 'checkbox', checked: q.allow.includes(tag), onchange: e => toggleQuietAllow(tag, e.target.checked) }), ` ${lbl}`)
+            h.label(h.input({ type: 'checkbox', disabled: ro, checked: q.allow.includes(tag), onchange: e => toggleQuietAllow(tag, e.target.checked) }), ` ${lbl}`)
           )
         ),
-        sched?.rippleMissed ? h.button({
+        sched?.rippleMissed && canPlan ? h.button({
           type: 'button',
           onclick: async () => { const res = await sched.rippleMissed(new Date().toISOString().slice(0, 10)); ui.toast(`Rippled ${res?.moved ?? 0} missed workouts`); }
         }, 'Ripple Missed Workouts') : null
@@ -910,8 +1531,8 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
   const renderNotifSection = () => h.details({ class: 'pk-card' },
     h.summary(h.b('Smart Notifications')),
     () => {
-      const c = getNotifCfg();
-      return h.div({ style: 'display:grid;gap:8px;margin-top:8px' },
+      const c = getNotifCfg(), ro = !can(PERM.WRITE_OWN);
+      return h.fieldset({ disabled: ro, style: 'border:0;padding:0;margin:8px 0 0;display:grid;gap:8px' },
         h.label(h.input({ type: 'checkbox', checked: !!c.dnd, onchange: e => saveNotifCfg({ dnd: e.target.checked ? 1 : 0 }) }), ' Do Not Disturb (urgent timers bypass)'),
         h.div({ style: 'display:flex;gap:8px;flex-wrap:wrap' },
           ...[['inapp', 'In-App'], ['web', 'Browser/PWA'], ['native', 'Phone/Watch'], ['mesh', 'P2P Relay']].map(([k, lbl]) =>
@@ -933,17 +1554,21 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
 
   const renderDrawer = () => {
     refreshQuota();
-    const rIn = h.input({ placeholder: 'Room ID', value: isGuest() ? '' : (state.roomId || '') });
-    const pIn = h.input({ type: 'password', placeholder: 'Room password', value: isGuest() ? '' : (state.roomPass || '') });
+    const rIn = h.input({ placeholder: 'Room ID', value: isGuest() || !can(PERM.VAULT_SEC) ? '' : (state.roomId || '') });
+    const pIn = h.input({ type: 'password', placeholder: 'Room password', value: isGuest() || !can(PERM.VAULT_SEC) ? '' : (state.roomPass || '') });
     const fIn = h.input({ type: 'file', accept: '.zip,.json', style: 'display:none', onchange: e => restoreBackup(e.target.files[0]) });
     return h.div({ style: 'display:grid;gap:12px' },
       h.h3({ style: 'margin:0' }, 'Vault & Identity'),
+      renderRbacBanner(),
       renderGuestSection(),
+      renderEntitlementSection(),
       renderAuthSection(),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         h.b('Peer Mesh & Outbox'),
         () => isGuest()
           ? h.small('Trystero P2P transport and live IndexedDB outbox are suspended while Guest Preview is active.')
+          : !can(PERM.VAULT_SEC)
+          ? h.small('Mesh room credentials are restricted to the vault owner.')
           : h.div({ style: 'display:grid;gap:6px' },
             h.div({ style: 'display:flex;gap:6px' }, rIn, pIn),
             h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
@@ -976,17 +1601,17 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
         h.b('Modules, Packs & Personas'),
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...PACKS.map(p => h.button({
           'data-on': () => capabilities.has(p),
-          onclick: () => window.pocketPlug?.togglePack(p)
-        }, p.replace('opt-in:', '')))),
+          onclick: () => togglePackGated(p)
+        }, () => `${p.replace('opt-in:', '')}${!hasCap(p === 'opt-in:social' && state.cohortId ? 'cohort:access' : p) ? ' (Pro)' : ''}`))),
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...Object.keys(PERSONAS).map(k => h.button({ onclick: () => applyPersona(k) }, k)))
       ),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         h.b('Zero-Cloud Backup & Clinician Report'),
-        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+        () => can(PERM.WRITE_OWN) || isGuest() ? h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
           h.button({ onclick: exportBackup }, 'Export ZIP'),
-          h.button({ onclick: exportSnap }, 'snap.sqlite'),
+          can(PERM.VAULT_SEC) ? h.button({ onclick: exportSnap }, 'snap.sqlite') : null,
           h.button({ onclick: () => fIn.click() }, 'Restore'), fIn
-        ),
+        ) : h.small('Full ZIP/SQLite archive controls are reserved for the vault owner.'),
         h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
           h.select({ onchange: e => { summaryDays.val = +e.target.value; } }, ...[30, 60, 90].map(d => h.option({ value: d }, `${d}d`))),
           h.button({ onclick: () => exportClinician(false) }, 'Summary HTML'),
@@ -1020,6 +1645,12 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
             h.small(p.label)
           )
         ))
+      );
+    }
+    if (!can(PERM.VAULT_SEC)) {
+      return h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+        h.b('Progress Photos Vault (Restricted)'),
+        h.small('Progress photos are protected by owner RBAC isolation and are never shared with Coach or Clinician views.')
       );
     }
     if (!unlocked.val) {
@@ -1081,16 +1712,37 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     );
   });
 
+  events.on('paywall:open', e => openPaywall(e?.detail || e || {}));
+  events.on('mesh:event', async e => {
+    const m = e?.detail || e;
+    if (isGuest()) return;
+    if (m?.topic === 'vault:grant' && m.payload?.tok) await importGrantToken(m.payload.tok, null, false);
+    if (m?.topic === 'role:revoke' && m.payload?.rid) {
+      await db.exec(
+        `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
+        [`role_${m.payload.rid}`, 'role', Date.now(), '', JSON.stringify({ rid: m.payload.rid, revoked: true, revTs: Date.now() })],
+        ['vault_items']
+      ).catch(() => {});
+      await loadEntitlementsAndRoles();
+    }
+  });
   events.on('guest:changed', async () => {
     lockVault();
     await Promise.all([loadCfg(), refreshQuota()]);
   });
   events.on('guest:seed', e => seedGuest(db, e?.detail?.persona || e?.persona || guestVal() || defPersona()));
   events.on('db:changed', tags => {
-    if (tags.includes('*') || tags.includes('kv_cfg')) loadCfg();
-    if (unlocked.val && !isGuest() && (tags.includes('*') || tags.includes('vault_items'))) loadPhotos();
+    const all = tags.includes('*');
+    if (all || tags.includes('kv_cfg')) loadCfg();
+    if (all || tags.includes('vault_items')) {
+      loadEntitlementsAndRoles();
+      if (unlocked.val && !isGuest() && can(PERM.VAULT_SEC)) loadPhotos();
+    }
   });
   events.on('vault:backup', exportBackup);
+  const onHash = () => consumeHashTokens();
+  globalThis.addEventListener?.('hashchange', onHash);
+  defer(() => globalThis.removeEventListener?.('hashchange', onHash));
   guest?.registerSeeder?.(seedGuest);
   defer(lockVault);
 
@@ -1103,16 +1755,19 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
       if (!(cnt[0]?.n > 0)) await seedGuest(db, guestVal() || defPersona());
     }
     await loadCfg();
+    await consumeHashTokens();
     await consumeAuthCallback();
+    resolvePricing();
     refreshQuota();
-    if (!isGuest() && authCaps.val.conditionalGet && authCreds.val.length && !unlocked.val) unlockPasskey('conditional');
+    if (!isGuest() && can(PERM.VAULT_SEC) && authCaps.val.conditionalGet && authCreds.val.length && !unlocked.val) unlockPasskey('conditional');
   })();
 
   return {
     facets: [
-      { kind: 'drawer', id: 'vault', title: 'Vault', badge: () => (isGuest() ? 0 : state.deadLetters || 0), render: renderDrawer },
+      { kind: 'drawer', id: 'vault', title: 'Vault', badge: () => (isGuest() || !can(PERM.VAULT_SEC) ? 0 : state.deadLetters || 0), render: renderDrawer },
       { kind: 'widget', id: 'guest-welcome', title: 'Welcome', prio: 0, hiddenWhenEmpty: true, render: renderWelcomeWidget },
       { kind: 'tab', id: 'vault-photos', pillar: 'Body/More', title: 'Photos', render: renderPhotos },
+      { kind: 'action', id: 'vault-plans-cmd', title: 'Plans, Licenses & Access', run: () => openPaywall({ cap: 'opt-in:pro-lab', src: 'cmd_palette' }) },
       { kind: 'action', id: 'vault-guest-cmd', title: 'Guest Preview (Cloak My Vault)', run: () => (isGuest() ? exitGuest(false) : enterGuest(pickedPersona.val)) },
       { kind: 'action', id: 'vault-backup-cmd', title: 'Backup', run: exportBackup }
     ],
