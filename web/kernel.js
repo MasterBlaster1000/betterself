@@ -1,31 +1,37 @@
 /**
-* @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
-* UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
-* Freemium Entitlement Engine (`ctx.entitle`, `state.entitlement`, `entitle:changed`),
-* Cryptographic RBAC & SQLite Boundary Guard (`ctx.rbac`, `ctx.can`, `state.activeRole`,
-* `rbac:changed`), Contextual Paywall & 3-Tier Pricing Localization Engine (`paywall:open`),
-* Flexible Scheduling Engine (Quiet Hours Enforcement & Conflict Resolution), 5-channel
-* Smart Notification Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`),
-* OAuth/Passkey auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
-* `auth:changed`), and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`,
-* `state.guestMode`, `guest:changed`).
+- @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
+- UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
+- Freemium Entitlement Engine (`ctx.entitle`, `state.entitlement`, `entitle:changed`),
+- Cryptographic RBAC & SQLite Boundary Guard (`ctx.rbac`, `ctx.can`, `state.activeRole`,
+- `rbac:changed`), Contextual Paywall & 3-Tier Pricing Localization Engine (`paywall:open`),
+- Flexible Scheduling Engine (Quiet Hours Enforcement & Conflict Resolution), 5-channel
+- Smart Notification Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`),
+- Master Profile, Staged Capture (Day-0 -> JIT) & Adaptive Refresh Engine (`ctx.profile`,
+- `state.profile`, `state.refreshQueue`, derived `state.cardioProf` / `state.athleteConstraints`),
+- OAuth/Passkey auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
+- `auth:changed`), and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`,
+- `state.guestMode`, `guest:changed`).
  *
-* - Boots from the declarative JSON manifest inside `#app`, applies `document.title` and
-*   `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` and `ctx.config.billing`,
-*   intercepts & scrubs OAuth callback params plus `#grant=` / `#role=` capability tokens from
-*   the URL, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` payloads, sweeps stale
-*   `guest_*` OPFS directories, and bootstraps the canonical 6-table SQLite spine (`sessions`,
-*   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
-* - Verifies offline `Ed25519` (`pck1.`) and paired-companion `HMAC-SHA256` (`pckh.`) grants
-*   stored in `vault_items(kind='grant')` with offline grace windows and CRDT set union across
-*   StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
-*   on subscription lapse.
-* - Enforces bitmask RBAC (`owner`, `coach`, `clinician_ro`, plus cohort `admin`/`member`/`guest`)
-*   via self-sovereign `Ed25519` (`pckr.`) capability tokens and revocation tombstones in
-*   `vault_items(kind='role')`, guarding `ctx.db` reads/writes and `ctx.assets` mutations.
-* - Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
-*   24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
-*   (Native StoreKit/Play RPC -> cached 7d Web MoR PPP/VAT quote -> offline 12-currency `Intl` PPP).
+- - Boots from the declarative JSON manifest inside `#app`, applies `document.title` and
+-   `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` and `ctx.config.billing`,
+-   intercepts & scrubs OAuth callback params plus `#grant=` / `#role=` capability tokens from
+-   the URL, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` payloads, sweeps stale
+-   `guest_*` OPFS directories, and bootstraps the canonical 6-table SQLite spine (`sessions`,
+-   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
+- - Hydrates versioned Master Profile `kv_cfg('profile')` into `state.profile` with live
+-   `van.derive` projections (`state.cardioProf`, `state.athleteConstraints`), provenance
+-   precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune Adaptive
+-   Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
+- - Verifies offline `Ed25519` (`pck1.`) and paired-companion `HMAC-SHA256` (`pckh.`) grants
+-   stored in `vault_items(kind='grant')` with offline grace windows and CRDT set union across
+-   StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
+-   on subscription lapse.
+- - Enforces bitmask RBAC (`owner`, `coach`, `clinician_ro`, plus cohort `admin`/`member`/`guest`)
+-   via self-sovereign `Ed25519` (`pckr.`) capability tokens and revocation tombstones in
+-   `vault_items(kind='role')`, guarding `ctx.db` reads/writes and `ctx.assets` mutations.
+- - Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+-   24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+-   (Native StoreKit/Play RPC -> cached 7d Web MoR PPP/VAT quote -> offline 12-currency `Intl` PPP).
  */
 import van from 'van';
 import { joinRoom } from 'trystero';
@@ -50,7 +56,7 @@ const REGC = F(O.fromEntries('US:USD,GB:GBP,UK:GBP,CH:CHF,LI:CHF,CA:CAD,AU:AUD,P
 const EU_RE = /^(DE|FR|IT|ES|NL|BE|AT|IE|PT|FI|GR|LU|SI|SK|EE|LV|LT|HR|CY|MT)$/;
 const TZC = [[/^Europe\/(Zurich|Vaduz)/i, 'CHF'], [/^Europe\/(London|Belfast)/i, 'GBP'], [/^Europe\/Warsaw/i, 'PLN'], [/^Europe\//i, 'EUR'], [/^Asia\/Tokyo/i, 'JPY'], [/^Asia\/Seoul/i, 'KRW'], [/^Asia\/(Kolkata|Calcutta)/i, 'INR'], [/^America\/(Sao_Paulo|Fortaleza|Recife|Manaus)/i, 'BRL'], [/^America\/(Mexico_City|Monterrey|Cancun|Tijuana)/i, 'MXN'], [/^America\/(Toronto|Vancouver|Montreal|Edmonton|Halifax)/i, 'CAD'], [/^Australia\//i, 'AUD']];
 const SPKI = [48, 42, 48, 5, 6, 3, 43, 101, 112, 3, 33, 0], ED = { name: 'Ed25519' };
-const CLOAK = 'auth,entitlement,activeRole,roleClaims,cohortRole,priceCatalog,phoneId,roomId,roomPass,cohortId,cohortKey,deadLetters,uiTheme,dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness,cardioProf,athleteConstraints,wearableSleep,bleHr,jitaiPassive'.split(',');
+const CLOAK = 'auth,entitlement,activeRole,roleClaims,cohortRole,priceCatalog,phoneId,roomId,roomPass,cohortId,cohortKey,deadLetters,uiTheme,profile,refreshQueue,dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness,wearableSleep,bleHr,jitaiPassive'.split(',');
 const G_CLEAR = 'dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness'.split(',');
 const USER_W = {
   sessions: `kind != 'ckpt' AND COALESCE(src,'') NOT LIKE 'seed%'`,
@@ -59,15 +65,64 @@ const USER_W = {
   schedule: `id NOT LIKE 'seed%' AND COALESCE(spec,'') NOT LIKE '%"src":"seed"%'`,
   vault_items: `id NOT LIKE 'seed%' AND COALESCE(meta,'') NOT LIKE '%"src":"seed"%'`
 };
+const DEF_P = F({
+  v: 1, persona: null, units: 'metric',
+  bio: F({ birthYear: null, sex: null, kg: null, cm: null, cycleTrack: null }),
+  hr: F({ max: null, rhr: null, lthr: null, model: 'tanaka', zones: null }),
+  train: F({ exp: null, split: 'full', format: 'circuit', tone: 'calm', durMin: 30, tempoBpm: 100, equip: null, injuries: null, calibrated: false }),
+  goals: F({ steps: 8000, sleepMin: 480, wakeTargetMin: null, streak: true }),
+  privacy: F({ cohortShare: false, photoBackup: false, reportMute: false }),
+  _meta: F({})
+});
+const P_FIELDS = F({
+  persona: ['Persona', 'select', PERSONAS],
+  units: ['Units', 'select', ['metric', 'imperial']],
+  'bio.birthYear': ['Birth year', 'number', { min: 1920, max: 2015 }],
+  'bio.sex': ['Scoring category (DOTS/Wilks)', 'select', ['f', 'm', 'x']],
+  'bio.kg': ['Body weight (kg)', 'number', { step: 0.1, min: 20, max: 350 }],
+  'bio.cm': ['Height (cm)', 'number', { min: 100, max: 250 }],
+  'bio.cycleTrack': ['Adjust readiness for menstrual cycle?', 'bool'],
+  'hr.max': ['Max HR (bpm)', 'number', { min: 110, max: 230 }],
+  'hr.rhr': ['Resting HR (bpm)', 'number', { min: 30, max: 110 }],
+  'hr.lthr': ['Lactate threshold HR (bpm)', 'number', { min: 90, max: 220 }],
+  'hr.model': ['HR zone model', 'select', ['tanaka', 'hrr', 'lthr']],
+  'train.exp': ['Training experience', 'select', ['novice', 'int', 'adv']],
+  'train.split': ['Training split', 'select', ['full', 'upper_lower', 'ppl']],
+  'train.format': ['Session format', 'select', ['circuit', 'straight', 'emom']],
+  'train.tone': ['Coaching tone', 'select', ['calm', 'direct', 'playful']],
+  'train.durMin': ['Session duration (min)', 'number', { min: 5, max: 180 }],
+  'train.tempoBpm': ['Tempo BPM', 'number', { min: 40, max: 200 }],
+  'train.equip': ['Available equipment', 'chips', ['bw', 'db', 'kb', 'barbell', 'pullup', 'bench', 'gym']],
+  'train.injuries': ['Active limitations', 'chips', ['none', 'knee', 'shoulder', 'low_back', 'ankle', 'wrist']],
+  'goals.steps': ['Daily step goal', 'number', { step: 500, min: 1000, max: 50000 }],
+  'goals.sleepMin': ['Sleep target (min)', 'number', { step: 15, min: 240, max: 720 }],
+  'goals.wakeTargetMin': ['Target wake time', 'time'],
+  'goals.streak': ['Show step streak', 'bool'],
+  'privacy.cohortShare': ['Share verified PBs with cohort', 'bool'],
+  'privacy.photoBackup': ['Include progress photos in backups', 'bool'],
+  'privacy.reportMute': ['Mute post-workout report popup', 'bool']
+});
+const P_SRC = F({ manual: 4, jit: 4, day0: 4, passive: 3, wearable: 2, default: 1 });
+const BAD_K = /^(?:__proto__|constructor|prototype)$/;
 
 const E = new TextEncoder(), TD = new TextDecoder(), enc = s => E.encode(s), dec = b => TD.decode(b);
 const err = (m, code) => O.assign(Error(m), code ? { code } : {});
 const pp = (r, d) => { if (r == null) return d; try { return J.parse(r); } catch { return r; } };
 const pj = (s, d = {}) => typeof s == 'string' ? (() => { try { return J.parse(s); } catch { return d; } })() : (s ?? d);
 const cl = v => v && typeof v == 'object' ? J.parse(J.stringify(v)) : v;
+const getP = (o, p) => String(p).split('.').reduce((a, k) => BAD_K.test(k) ? void 0 : a?.[k], o);
+const setP = (o, p, v) => { const ks = String(p).split('.'); if (ks.some(k => BAD_K.test(k))) return; const k = ks.pop(); ks.reduce((a, c) => (a[c] && typeof a[c] == 'object' ? a[c] : (a[c] = {})), o)[k] = v; };
+const mergeP = (b, s) => {
+  const o = cl(b);
+  if (!s || typeof s != 'object') return o;
+  for (const [k, v] of O.entries(s)) if (!BAD_K.test(k))
+    o[k] = v && typeof v == 'object' && !Array.isArray(v) && o[k] && typeof o[k] == 'object' && !Array.isArray(o[k]) ? mergeP(o[k], v) : v;
+  return o;
+};
 const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const addD = (i, d) => new Date(Date.parse(i + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10);
 const fmtM = m => m == null ? '--:--' : `${String(m / 60 | 0).padStart(2, 0)}:${String(m % 60).padStart(2, 0)}`;
+const fmtPVal = (path, v) => v == null ? 'unset' : P_FIELDS[path]?.[1] == 'time' ? fmtM(v) : P_FIELDS[path]?.[1] == 'bool' ? (v ? 'Yes' : 'No') : Array.isArray(v) ? (v.length ? v.join(', ') : 'none') : String(v);
 const clamp = (v, lo, hi) => M.max(lo, M.min(hi, v));
 const cdiff = (a, b) => ((a - b + 720) % 1440 + 1440) % 1440 - 720;
 const nowM = (t = Date.now()) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
@@ -83,6 +138,15 @@ const GS = 'display:grid;gap:10px', FL = 'display:flex;align-items:center;gap:8p
 let cfg = F({ entitlementPubKey: '', billing: F({ channel: 'auto', skus: F({}) }), auth: F({ rpId: L.hostname, redirectUri: L.origin + L.pathname }) });
 const atoms = new Map(), at = (k, d) => atoms.get(k) || atoms.set(k, vs(d)).get(k);
 const state = new Proxy({}, { get: (_, k) => typeof k == 'symbol' ? void 0 : k[0] == '$' ? at(k.slice(1)) : at(k).val, set: (_, k, v) => (at(k).val = v, true) });
+state.profile = cl(DEF_P);
+state.refreshQueue = [];
+derive(() => {
+  const p = state.profile || DEF_P, b = p.bio || {}, hr = p.hr || {}, tr = p.train || {};
+  const age = b.birthYear ? new Date().getFullYear() - b.birthYear : null;
+  const tanaka = age && age > 5 && age < 110 ? M.round(208 - .7 * age) : null;
+  state.cardioProf = { ...hr, birthYear: b.birthYear ?? null, max: hr.max ?? tanaka, maxDerived: hr.max == null && tanaka != null };
+  state.athleteConstraints = { equip: Array.isArray(tr.equip) ? tr.equip : [], injuries: Array.isArray(tr.injuries) ? tr.injuries.filter(x => x != 'none') : [] };
+});
 
 const pVer = vs(0);
 let memP = null;
@@ -483,6 +547,134 @@ const db = {
 const kvPut = (d, k, v, tg = 'kv_cfg') => d.exec('INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', [k, J.stringify(v)], [tg]);
 const vPut = (id, kind, meta, ts = Date.now()) => rawDb.exec('INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)', [id, kind, ts, '', J.stringify(meta)], ['vault_items']);
 const edKey = b => { const r = f64(b); return C.importKey('spki', r.length == 32 ? new Uint8Array([...SPKI, ...r]) : r, ED, false, ['verify']); };
+
+const profile = (() => {
+  let lastRaw = null;
+  const save = async p => { lastRaw = J.stringify(p); state.profile = p; await kvPut(rawDb, 'profile', p, 'profile'); return p; };
+  const hydrate = async (force = false) => {
+    const r = await rawDb.query(`SELECT v FROM kv_cfg WHERE k='profile'`).catch(() => []), raw = r[0]?.v || '';
+    if (!force && raw === lastRaw) return state.profile;
+    lastRaw = raw;
+    state.profile = raw ? mergeP(DEF_P, pj(raw, null)) : cl(DEF_P);
+    return state.profile;
+  };
+  const patch = async (updates, src = 'manual', o = {}) => {
+    if (!can(PERM.WRITE_OWN)) return state.profile;
+    const p = cl(state.profile || DEF_P), now = Date.now(); p._meta ||= {}; let chg = 0;
+    for (const [path, val] of O.entries(updates || {})) {
+      const cur = getP(p, path), cm = p._meta[path];
+      if (!o.force && (src == 'default' || src == 'wearable') && cur != null && (P_SRC[cm?.src] || 0) > P_SRC[src]) continue;
+      setP(p, path, val); p._meta[path] = { ts: now, src, snoozeUntil: 0 }; chg = 1;
+    }
+    if (o.touchGlobal) p._meta._globalPromptTs = now, chg = 1;
+    return chg ? save(p) : state.profile;
+  };
+  const snooze = async (paths, ms = 7 * 864e5, touchG = false) => {
+    if (!can(PERM.WRITE_OWN)) return;
+    const p = cl(state.profile || DEF_P), now = Date.now(); p._meta ||= {};
+    for (const k of [].concat(paths || [])) p._meta[k] = { ...(p._meta[k] || {}), snoozeUntil: now + ms };
+    if (touchG) p._meta._globalPromptTs = now;
+    await save(p);
+  };
+  const restore = async (path, val, meta, prevG) => {
+    if (!can(PERM.WRITE_OWN)) return;
+    const p = cl(state.profile || DEF_P); p._meta ||= {};
+    setP(p, path, val);
+    meta ? p._meta[path] = meta : delete p._meta[path];
+    prevG ? p._meta._globalPromptTs = prevG : delete p._meta._globalPromptTs;
+    await save(p);
+  };
+  const mkIn = (path, cur, cb) => {
+    const [, typ, arg] = P_FIELDS[path] || [path, 'text'];
+    const sty = 'padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:inherit;width:100%';
+    if (typ == 'number') return h.input({ type: 'number', style: sty, value: cur ?? '', min: arg?.min, max: arg?.max, step: arg?.step, oninput: e => cb(e.target.value === '' ? null : +e.target.value) });
+    if (typ == 'select') return h.select({ style: sty, onchange: e => cb(e.target.value === '' ? null : e.target.value) }, h.option({ value: '', selected: cur == null }, 'Select…'), ...arg.map(v => h.option({ value: v, selected: cur == v }, v)));
+    if (typ == 'bool') return h.label({ style: FL }, h.input({ type: 'checkbox', checked: !!cur, onchange: e => cb(e.target.checked) }), h.span('Enabled'));
+    if (typ == 'time') return h.input({ type: 'time', style: sty, value: cur != null ? fmtM(cur) : '', oninput: e => { const v = e.target.value; if (!v) return cb(null); const [hh, mm] = v.split(':'); cb(+hh * 60 + +mm); } });
+    if (typ == 'chips') {
+      const sel = vs(Array.isArray(cur) ? [...cur] : []);
+      const tog = c => {
+        let a = [...sel.val];
+        if (a.includes(c)) a = a.filter(x => x != c);
+        else if (path == 'train.injuries' && c == 'none') a = ['none'];
+        else a = path == 'train.injuries' ? [...a.filter(x => x != 'none'), c] : [...a, c];
+        sel.val = a; cb(a);
+      };
+      return h.div({ style: FL }, ...arg.map(c => h.button({ type: 'button', 'data-on': () => sel.val.includes(c), onclick: () => tog(c) }, c)));
+    }
+    return h.input({ type: 'text', style: sty, value: cur ?? '', oninput: e => cb(e.target.value || null) });
+  };
+  const mkForm = (paths, why, onSubmit, { required = false, overrides = null, inline = false } = {}) => {
+    const p = state.profile || DEF_P, vals = {};
+    const rows = paths.map(k => {
+      const [lbl, typ] = P_FIELDS[k] || [k, 'text'];
+      const init = overrides && k in overrides ? overrides[k] : getP(p, k);
+      vals[k] = init ?? (typ == 'bool' ? false : typ == 'chips' ? [] : null);
+      return h.div({ style: 'display:grid;gap:4px' }, h.label({ style: 'font-size:12.5px;font-weight:600' }, lbl), mkIn(k, vals[k], v => vals[k] = v));
+    });
+    const el = h.div({ class: inline ? 'pk-card' : '', style: GS },
+      why ? h.div({ style: 'font-size:12.5px;opacity:.85' }, why) : null,
+      ...rows,
+      h.div({ style: FL },
+        h.button({ type: 'button', 'data-on': true, onclick: () => onSubmit(vals, false, el) }, 'Save'),
+        !required ? h.button({ type: 'button', style: 'margin-left:auto', onclick: () => onSubmit(null, true, el) }, 'Skip (7d)') : null));
+    return el;
+  };
+  const ensure = (paths, { why = '', required = false, mode = 'sheet', onDone } = {}) => {
+    if (!can(PERM.WRITE_OWN)) return mode == 'inline' ? null : Promise.resolve(false);
+    const p = state.profile || DEF_P, now = Date.now();
+    const miss = [].concat(paths || []).filter(k => P_FIELDS[k] && getP(p, k) == null && (required || (p._meta?.[k]?.snoozeUntil || 0) < now));
+    if (!miss.length) return mode == 'inline' ? null : Promise.resolve(true);
+    if (mode == 'inline') return mkForm(miss, why, async (vals, sk, el) => {
+      const clean = vals ? O.fromEntries(O.entries(vals).filter(([, v]) => v !== null)) : {};
+      if (!sk && O.keys(clean).length) { await patch(clean, 'jit'); el.remove(); onDone?.(true); }
+      else if (sk && !required) { await snooze(miss, 7 * 864e5); el.remove(); onDone?.(false); }
+      else if (required) ui.toast('Please complete required fields');
+      else { await snooze(miss, 7 * 864e5); el.remove(); onDone?.(false); }
+    }, { required, inline: true });
+    return new Promise(res => {
+      let done = 0;
+      const fin = async (vals, sk) => {
+        if (done) return;
+        const clean = vals ? O.fromEntries(O.entries(vals).filter(([, v]) => v !== null)) : {};
+        if (!sk && required && !O.keys(clean).length) return ui.toast('Please complete required fields');
+        done = 1; d.close();
+        if (!sk && O.keys(clean).length) { await patch(clean, 'jit'); onDone?.(true); res(true); }
+        else { if (!required) await snooze(miss, 7 * 864e5); onDone?.(false); res(false); }
+      };
+      const d = ui.sheet(mkForm(miss, why, fin, { required }), { onClose: () => { if (!done) { done = 1; if (!required) snooze(miss, 7 * 864e5); onDone?.(false); res(false); } } });
+    });
+  };
+  const propose = (path, nextVal, reason = '', prio = 2) => {
+    if (!P_FIELDS[path] || !can(PERM.WRITE_OWN) || isWkt()) return false;
+    const p = state.profile || DEF_P, now = Date.now(), m = p._meta?.[path] || {};
+    if ((m.snoozeUntil || 0) > now || (p._meta?._globalPromptTs || 0) > now - 72 * 36e5) return false;
+    const curVal = getP(p, path);
+    if (J.stringify(curVal) === J.stringify(nextVal)) return false;
+    const q = (state.refreshQueue || []).filter(x => x.path != path);
+    state.refreshQueue = [...q, { path, curVal, nextVal, reason, prio, ts: now }].sort((a, b) => a.prio - b.prio).slice(0, 3);
+    return true;
+  };
+  const applyProp = async q => {
+    const p = state.profile || DEF_P, prevV = getP(p, q.path), prevM = cl(p._meta?.[q.path] || null), prevG = p._meta?._globalPromptTs || 0;
+    await patch({ [q.path]: q.nextVal }, 'passive', { touchGlobal: true, force: true });
+    state.refreshQueue = (state.refreshQueue || []).filter(x => x.path != q.path);
+    ui.toast(`Updated ${P_FIELDS[q.path]?.[0] || q.path}`, () => restore(q.path, prevV, prevM, prevG), 8e3, 'Undo');
+  };
+  const editProp = q => {
+    const d = ui.sheet(mkForm([q.path], q.reason, async (vals, sk) => {
+      d.close();
+      if (!sk && vals) { await patch({ [q.path]: vals[q.path] }, 'manual', { touchGlobal: true, force: true }); state.refreshQueue = (state.refreshQueue || []).filter(x => x.path != q.path); }
+    }, { required: true, overrides: { [q.path]: q.nextVal } }));
+  };
+  const dismissProp = async q => {
+    await snooze([q.path], 30 * 864e5, true);
+    state.refreshQueue = (state.refreshQueue || []).filter(x => x.path != q.path);
+  };
+  events.on('backup:restored', () => hydrate(true));
+  events.on('db:changed', t => (t.includes('*') || t.includes('kv_cfg') || t.includes('profile')) && hydrate());
+  return { FIELDS: P_FIELDS, get: path => getP(state.profile || DEF_P, path), patch, ensure, propose, snooze, hydrate, renderField: mkIn, applyProp, editProp, dismissProp };
+})();
 
 const VFY = {
   pck1: async (s, m) => cfg.entitlementPubKey && C.verify(ED, await edKey(cfg.entitlementPubKey), s, m),
@@ -900,7 +1092,7 @@ sched = (() => {
     if (ch.mode == 'defer') return commit(item, { ...(await resolve({ ...item, day: addD(item.day, 1) }, map, { shiftD: 7, forceDay: true }, 3) || { day: addD(item.day, 1), start_m: item.start_m ?? quietBounds()[1], dur_m: item.dur_m, displaced: [] }), shifted: true }, ov);
     if (ch.mode == 'swap' && ch.clashRow) {
       const c = ch.clashRow, mc = await resolve({ ...c, day: addD(c.day, 1) }, map, { shiftD: 7, forceDay: true, exclude: [item.id] }, 3) || { day: addD(c.day, 1), start_m: c.start_m, dur_m: c.dur_m, displaced: [] };
-      return commit(item, { day: item.day, start_m: c.start_m, dur_m: item.dur_m, displaced: [{ ...c, day: mc.day, start_m: mc.start_m, spec: { ...c.spec, status: 'shifted' } }], shifted: false }, ov);
+      return commit(item, { day: item.day, start_m: c.start_m, dur_m: c.dur_m, displaced: [{ ...c, day: mc.day, start_m: mc.start_m, spec: { ...c.spec, status: 'shifted' } }], shifted: false }, ov);
     }
     return { status: 'prompted', item, displaced: [] };
   };
@@ -1033,7 +1225,7 @@ const jitai = (() => {
   };
 })();
 
-const hyAll = () => Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+const hyAll = (forceP = false) => Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate(), profile.hydrate(forceP)]);
 const facets = vs([sched.agendaFacet()]), loaded = new Map(), stubs = new Map(), mMods = new Map();
 const syncPacks = async () => { for (const [p, m] of mMods) if (m.tier && m.tier != 'core') capabilities.has(m.tier) ? !loaded.has(p) && await load(p, m).catch(() => arm(m)) : loaded.has(p) ? unload(p) : arm(m); };
 const loadSql = async () => sql3M ||= await (W.sqlite3InitModule || (await import('sqlite').catch(() => import('https://esm.sh/@sqlite.org/sqlite-wasm@3.49.1-build2'))).default)();
@@ -1058,9 +1250,9 @@ const guest = {
     memP = new Map([['pk_packs', packs]]); if (state.uiTheme) memP.set('ui_theme', state.uiTheme);
     guestC = new Set(packs); pVer.val++; cVer.val++;
     G_CLEAR.forEach(k => state[k] = null);
-    O.assign(state, { phoneId: null, deadLetters: 0, activeRole: 'owner', roleClaims: null, cohortId: persona == 'Power User' ? 'demo-cohort' : '', cohortRole: persona == 'Power User' ? 'admin' : '', cohortKey: '', wearableSleep: null, jitaiPassive: {}, guestCloaked: !!savedL?.cloaked, guestUserCount: 0, guestMode: persona, auth: { status: 'guest', provider: 'preview', user: { name: persona }, unlocked: false }, entitlement: { tier: 'guest', active: true, caps: [...packs], exp: null, inGrace: false, trial: true, sources: ['guest-preview'], enforced: false } });
+    O.assign(state, { phoneId: null, deadLetters: 0, activeRole: 'owner', roleClaims: null, cohortId: persona == 'Power User' ? 'demo-cohort' : '', cohortRole: persona == 'Power User' ? 'admin' : '', cohortKey: '', profile: cl(DEF_P), refreshQueue: [], wearableSleep: null, jitaiPassive: {}, guestCloaked: !!savedL?.cloaked, guestUserCount: 0, guestMode: persona, auth: { status: 'guest', provider: 'preview', user: { name: persona }, unlocked: false }, entitlement: { tier: 'guest', active: true, caps: [...packs], exp: null, inGrace: false, trial: true, sources: ['guest-preview'], enforced: false } });
     if (!o.deferSeed) { const fn = seedFn || seeder; fn ? await fn(rawDb, persona) : events.emit('guest:seed', { db: rawDb, persona }); refGCnt(); }
-    await hyAll();
+    await hyAll(true);
     if (mMods.size) await syncPacks();
     events.emit('auth:changed', state.auth); events.emit('entitle:changed', state.entitlement);
     events.emit('rbac:changed', { activeRole: 'owner', cohortRole: state.cohortRole, claims: null });
@@ -1070,13 +1262,13 @@ const guest = {
   async reseed(persona = state.guestMode || 'Holistic Health') {
     if (!memDb) return false;
     gBlank = false; seeder ? await seeder(rawDb, persona) : events.emit('guest:seed', { db: rawDb, persona });
-    refGCnt(); await hyAll(); events.emit('db:changed', [...ALL, '*']); return true;
+    refGCnt(); await hyAll(true); events.emit('db:changed', [...ALL, '*']); return true;
   },
   async clear() {
     if (!memDb || !sql3M) return;
     memDb.close(); memDb = new sql3M.oo1.DB(':memory:'); SCHEMA.forEach(s => memDb.exec(s));
-    memA.clear(); gBlank = true; G_CLEAR.forEach(k => state[k] = null); state.jitaiPassive = {}; state.guestUserCount = 0;
-    await sweepGuest(); await hyAll(); events.emit('db:changed', [...ALL, '*']); ui.toast('Guest sandbox cleared to blank slate');
+    memA.clear(); gBlank = true; G_CLEAR.forEach(k => state[k] = null); state.refreshQueue = []; state.jitaiPassive = {}; state.guestUserCount = 0;
+    await sweepGuest(); await hyAll(true); events.emit('db:changed', [...ALL, '*']); ui.toast('Guest sandbox cleared to blank slate');
   },
   async exit(claim = false) {
     if (!state.guestMode) return;
@@ -1092,11 +1284,11 @@ const guest = {
     memDb = memP = guestC = null; memA.clear(); gBlank = false; await sweepGuest();
     const snap = savedL?.snap; savedL = null;
     state.guestMode = null; state.guestCloaked = false; state.guestUserCount = 0;
-    snap ? CLOAK.forEach(k => state[k] = snap[k]) : O.assign(state, { auth: { status: 'guest', provider: null, user: null, unlocked: false }, activeRole: 'owner', roleClaims: null });
+    snap ? CLOAK.forEach(k => state[k] = snap[k]) : O.assign(state, { auth: { status: 'guest', provider: null, user: null, unlocked: false }, activeRole: 'owner', roleClaims: null, profile: cl(DEF_P), refreshQueue: [] });
     pVer.val++; cVer.val++; connectMesh();
     for (const b of blobs) await liveAssets.put(b).catch(() => {});
     if (st.length) await liveDb.batch(st, ALL), ui.toast(`Claimed ${st.length} item${st.length == 1 ? '' : 's'} to Vault outbox`);
-    await Promise.all([recompute(), hyAll()]); await syncPacks(); flushOutbox(false);
+    await Promise.all([recompute(), hyAll(true)]); await syncPacks(); flushOutbox(false);
     events.emit('auth:changed', state.auth); events.emit('rbac:changed', { activeRole: state.activeRole, cohortRole: state.cohortRole, claims: state.roleClaims });
     events.emit('guest:changed', { active: false }); events.emit('db:changed', [...ALL, '*']);
     if (claim && !state.phoneId) { const vf = facets.val.find(f => f.kind == 'drawer' && /vault/i.test(f.id)); vf && ui.sheet(safeR(vf)); }
@@ -1118,6 +1310,7 @@ async function load(path, meta = mMods.get(path) || {}) {
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = f => (clean.add(f), f);
   const ctx = F({
     van, config: cfg, state, capabilities, can, rbac, entitle, prefs, guest, opfs, signal, defer, db, assets, mesh, share, ui, notify,
+    profile: { FIELDS: P_FIELDS, get: profile.get, patch: profile.patch, ensure: profile.ensure, propose: profile.propose, snooze: profile.snooze, hydrate: profile.hydrate, renderField: profile.renderField },
     jitai: { propose: jitai.propose, record: jitai.record, setCfg: jitai.setCfg, reset: jitai.reset, get cfg() { return jitai.cfg; }, get state() { return jitai.state; } },
     sched: { plan: sched.plan, planBatch: sched.planBatch, rippleMissed: sched.rippleMissed, notify: sched.notify, quietBounds: sched.quietBounds },
     audio: bindAudio(defer), clock: bindClock(signal),
@@ -1140,7 +1333,7 @@ const togglePack = async (t, en = !capabilities.has(t)) => {
   await syncPacks();
   return capabilities.has(t);
 };
-W.pocketPlug = { load, unload, togglePack, guest, entitle, rbac };
+W.pocketPlug = { load, unload, togglePack, guest, entitle, rbac, profile };
 
 const normP = p => PILLARS.includes(p) ? p : !p || p == 'Body' || p == 'More' ? 'Body/More' : 'Train';
 const hidEmpty = f => { const x = f?.hiddenWhenEmpty; try { return typeof x == 'function' ? !!x() : x && typeof x == 'object' && 'val' in x ? !!x.val : x === true && typeof f.isEmpty == 'function' ? !!f.isEmpty() : false; } catch { return false; } };
@@ -1169,6 +1362,16 @@ const renderShell = title => {
         const top = vis.val.filter(f => f.kind == 'action' || f.kind == 'drawer');
         const go = f => { const run = () => f.kind == 'drawer' ? ui.sheet(safeR(f)) : f.run ? f.run() : ui.modal(safeR(f)); return f.entitle ? entitle.gate(f.entitle, { src: 'facet:' + f.id, title: f.title }, run) : run(); };
         return h.header({ class: 'pk-top' }, h.b(title), ...top.map(f => h.button({ onclick: () => go(f) }, f.title || f.id, () => { const b = rBadge(f.badge) || (!state.guestMode && /vault/i.test(f.id) ? state.deadLetters : 0); return b ? ` (${b})` : ''; })));
+      },
+      () => {
+        const q = state.refreshQueue?.[0], pm = state.profile?._meta;
+        if (!q || isWkt() || !can(PERM.WRITE_OWN) || (pm?._globalPromptTs || 0) > Date.now() - 72 * 36e5) return h.span();
+        const lbl = P_FIELDS[q.path]?.[0] || q.path;
+        return h.div({ class: 'pk-role' },
+          h.span({ style: MR }, h.b(`${lbl}: `), `${fmtPVal(q.path, q.curVal)} → ${fmtPVal(q.path, q.nextVal)}`, q.reason ? h.span({ style: 'opacity:.8' }, ` · ${q.reason}`) : null),
+          h.button({ 'data-on': true, onclick: () => profile.applyProp(q) }, 'Apply'),
+          h.button({ onclick: () => profile.editProp(q) }, 'Edit'),
+          h.button({ onclick: () => profile.dismissProp(q) }, 'Keep 30d'));
       }
     ),
     () => {
