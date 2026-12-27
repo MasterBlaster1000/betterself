@@ -1,12 +1,13 @@
 /**
-* @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Energy/Macro/Hydration Target Engine (Bootstrap + Adaptive TDEE Loop), Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
+ * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Energy/Macro/Hydration Target Engine (Bootstrap + Adaptive TDEE Loop + Nutrition Plan integration), Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
  *
-* - Consumes Master Profile (`state.profile` / `ctx.profile`) replacing standalone `sleep_prefs`, `step_cfg`, and `report_mute` `kv_cfg` rows (`goals.steps`, `goals.streak`, `goals.sleepMin`, `goals.wakeTargetMin`, `goals.sleepMask`, `goals.sleepRem`, `goals.windMin`, `goals.windDownMin`, `goals.alarm`, `privacy.reportMute`, `bio.cycleTrack`, `bio.kg`, `bio.sex`, `bio.age`, `bio.hCm`, `hr.rhr`).
-* - Implements the Energy, Macro & Hydration Target Engine over existing `daily_bio` (`kind='body'`, `kind='intake'`), `sessions`, `schedule`, and `kv_cfg('energy_cfg')` with zero new SQLite tables: validity-gated Katch-McArdle (`bfSrc IN ('DXA','BODPOD','MULTI_FREQ_BIA')`) vs Mifflin-St Jeor BMR, Anti-Double-Count TDEE policy, clamped goal offsets & physiological floors, `BMI >= 30` reference-weight macro/beverage allocation, optional iso-caloric `+15%` high-sRPE carb periodization, explicit direct-beverage hydration labeling, and the Day 21+ Closed-Loop Adaptive TDEE engine (Days 1–7 stabilization exclusion, `>=11/14` complete food days + `>=6` weigh-ins with `>=3` per 7-day half sufficiency gate, `alpha=0.35` EMA clamped to `+/-150 kcal`, and 14-day `Apply` / `Keep Current` check-in card), publishing `state.energyTarget`.
-* - Gates circadian reminder toggles via `ctx.profile.ensure(['goals.wakeTargetMin', 'goals.sleepMin'])` and surfaces inline `ctx.profile.ensure(['bio.cycleTrack'], { mode: 'inline' })` once when `bio.sex === 'f'`.
-* - Dispatches `ctx.profile.propose(...)` on >=4 bpm 14d RHR shift (`hr.rhr`), >=3% or >=2 kg 7d median weight drift (`bio.kg`), 28d step-goal drift (`goals.steps`: >125% or <65%), and >45m 28d circular wake-target drift (`goals.wakeTargetMin`).
-* - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`), 5-signal daily readiness (`state.dailyReadiness`), 3-tier cross-modality load (`state.cardioLoad`), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
-* - Owns the Unified Cross-Domain Interactive Calendar, Unified Cross-Platform Entitlements (`ctx.entitle`), cryptographic RBAC bitmasks (`ctx.can`), JITAI nudge delegation (`ctx.jitai`), Smart Alarms & Web Nightstand fallback, HRV/Sleep/Body/Steps suites, and bilateral 12-muscle anatomy/recovery engine.
+ * - Consumes Master Profile (`state.profile` / `ctx.profile`) replacing standalone `sleep_prefs`, `step_cfg`, and `report_mute` `kv_cfg` rows (`goals.steps`, `goals.streak`, `goals.sleepMin`, `goals.wakeTargetMin`, `goals.sleepMask`, `goals.sleepRem`, `goals.windMin`, `goals.windDownMin`, `goals.alarm`, `privacy.reportMute`, `bio.cycleTrack`, `bio.kg`, `bio.sex`, `bio.age`, `bio.hCm`, `hr.rhr`).
+ * - Implements the Energy, Macro & Hydration Target Engine over existing `daily_bio` (`kind='body'`, `kind='intake'`, `kind='nutrition'`), `sessions`, `schedule` (including `kind='meal'`), and `kv_cfg('energy_cfg')` with zero new SQLite tables: validity-gated Katch-McArdle (`bfSrc IN ('DXA','BODPOD','MULTI_FREQ_BIA')`) vs Mifflin-St Jeor BMR, Anti-Double-Count TDEE policy, clamped goal offsets & physiological floors, `BMI >= 30` reference-weight macro/beverage allocation, optional iso-caloric `+15%` high-sRPE carb periodization, explicit direct-beverage hydration labeling, and the Day 21+ Closed-Loop Adaptive TDEE engine (Days 1–7 stabilization exclusion, `>=11/14` complete food days + `>=6` weigh-ins with `>=3` per 7-day half sufficiency gate, `alpha=0.35` EMA clamped to `+/-150 kcal`, and 14-day `Apply` / `Keep Current` check-in card), publishing `state.energyTarget` and `state.bodyMed7Kg`.
+ * - Integrates `features/nutrition.js` over the 6-table spine: reads `daily_bio(kind='nutrition')` and `schedule(kind='meal')` during sleep/readiness/calendar passes, auto-tags heavy dinners (`kcal >= 600` within 3h of bedtime) inside `sleep-factors` (`daily_bio` `kind='factor'`), supplies 7d median bodyweight (`state.bodyMed7Kg` / `state.energyTarget.wKg`) for nutrition target defaults, reflects 7d weekly energy adherence across Readiness/Fuel/Calendar views, and reacts to `nutrition:plan` events.
+ * - Gates circadian reminder toggles via `ctx.profile.ensure(['goals.wakeTargetMin', 'goals.sleepMin'])` and surfaces inline `ctx.profile.ensure(['bio.cycleTrack'], { mode: 'inline' })` once when `bio.sex === 'f'`.
+ * - Dispatches `ctx.profile.propose(...)` on >=4 bpm 14d RHR shift (`hr.rhr`), >=3% or >=2 kg 7d median weight drift (`bio.kg`), 28d step-goal drift (`goals.steps`: >125% or <65%), and >45m 28d circular wake-target drift (`goals.wakeTargetMin`).
+ * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`), 5-signal daily readiness (`state.dailyReadiness`), 3-tier cross-modality load (`state.cardioLoad`), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
+ * - Owns the Unified Cross-Domain Interactive Calendar, Unified Cross-Platform Entitlements (`ctx.entitle`), cryptographic RBAC bitmasks (`ctx.can`), JITAI nudge delegation (`ctx.jitai`), Smart Alarms & Web Nightstand fallback, HRV/Sleep/Body/Steps suites, and bilateral 12-muscle anatomy/recovery engine.
  */
 export default function init(ctx) {
   const { van, state, capabilities, entitle, can: rawCan, db, mesh, notify, sched, jitai, audio, ui, clock, wake, events, defer, profile } = ctx;
@@ -32,7 +33,7 @@ export default function init(ctx) {
   const CAL_KINDS = ['cardio', 'strength', 'kine', 'recovery', 'deload', 'taper', 'race', 'rest', 'note'];
   const KIND_COL = {
     cardio: '#2563eb', strength: '#7c3aed', kine: '#0d9488', recovery: '#10b981',
-    deload: '#64748b', taper: '#f59e0b', race: '#ef4444', rest: '#94a3b8', note: '#0ea5e9'
+    deload: '#64748b', taper: '#f59e0b', race: '#ef4444', rest: '#94a3b8', note: '#0ea5e9', meal: '#84cc16'
   };
   const VALID_BF_SRC = new Set(['DXA', 'BODPOD', 'MULTI_FREQ_BIA']);
   const BF_SOURCES = [
@@ -374,7 +375,7 @@ export default function init(ctx) {
   // Reactive snapshots
   const bioRows = vState([]), sessRows = vState([]), hrvKey = vState(''), activeMode = vState('recovery');
   const hrvSnap = vState({ keys: [], days: [], m7: 0, cv7: 0, m60: 0, sd60: 0, swc: [0, 0], calibrated: false, count: 0, rejected: [] });
-  const readySnap = vState({ score: 75, text: 'Building baseline', ctx: [], subj: null, lutealAdj: false, reschedOffer: null });
+  const readySnap = vState({ score: 75, text: 'Building baseline', ctx: [], subj: null, lutealAdj: false, reschedOffer: null, wkAdherence: null });
   const loadSnap = vState({ wkLoad: 0, whoMin: 0, ew7: 0, ew28: 0, ratio: 1, activeDays: 0, z60: [], ledger: [] });
   const insightSnap = vState({ ready: false, nMax: 0, sigCount: 0, takeaways: [], diag: [] });
   const energySnap = vState({
@@ -382,6 +383,8 @@ export default function init(ctx) {
     target: { bmr: 1700, bmrModel: 'MSJ', bootTdee: 2400, tdee: 2400, kcal: 2400, p: 140, f: 80, c: 280, fiber: 34, wRef: 75, bmi: 24.5, carbDay: 'base', fluidMl: 2400, fluidLabel: 'Direct Fluid / Beverage Target (excludes ~20% water from food)', wxAdd: 0, schedHrsToday: 0 },
     todayFood: { kcal: 0, p: 0, f: 0, c: 0, fiber: 0, is_complete_day: false },
     todayFluid: { ml: 0, tempC: null, rhPct: null },
+    planToday: null,
+    wkAdherence: null,
     adaptive: { status: 'stabilizing', daysInPhase: 1, neededDays: 20 },
     wKg: 75, bfPct: null, bfSrc: 'MANUAL'
   });
@@ -677,8 +680,8 @@ export default function init(ctx) {
     for (let i = 0; i < total; i++) {
       const d = addDays(a, i);
       const obj = {
-        day: d, done: [], plan: [], load: 0, hasPr: false,
-        bio: { hrvMs: null, hrvDip: false, rhr: null, slpH: null, slpDip: false, readiness: null, ctx: [], factors: [], soreCount: 0, steps: null, kcalIn: null, fluidMl: null },
+        day: d, done: [], plan: [], meals: [], load: 0, hasPr: false,
+        bio: { hrvMs: null, hrvDip: false, rhr: null, slpH: null, slpDip: false, readiness: null, ctx: [], factors: [], soreCount: 0, steps: null, kcalIn: null, planKcal: null, nutriAdh: null, fluidMl: null },
         projRec: null, cycleLbl: projectCycleLabel(d, todayStr),
         hasSpan: false, adaptCount: 0
       };
@@ -704,8 +707,13 @@ export default function init(ctx) {
     for (const r of sch) {
       const cell = map.get(r.day); if (!cell) continue;
       const sp = jParse(r.spec, {});
-      cell.plan.push({ ...r, sp });
-      if (['deload', 'taper', 'race'].includes(r.kind)) cell.hasSpan = true;
+      if (r.kind === 'meal') {
+        cell.meals.push({ ...r, sp });
+        if (sp.kcal > 0) cell.bio.planKcal = (cell.bio.planKcal || 0) + Math.round(sp.kcal);
+      } else {
+        cell.plan.push({ ...r, sp });
+        if (['deload', 'taper', 'race'].includes(r.kind)) cell.hasSpan = true;
+      }
     }
 
     for (const row of bio) {
@@ -736,11 +744,16 @@ export default function init(ctx) {
         cell.bio.kcalIn = Math.round(row.val);
       } else if (row.kind === 'intake' && row.key === 'fluid' && row.val > 0) {
         cell.bio.fluidMl = Math.round(row.val);
+      } else if (row.kind === 'nutrition') {
+        if (row.key === 'plan' && row.val > 0) cell.bio.planKcal = Math.round(row.val);
+        else if (row.key === 'logged' && row.val > 0 && cell.bio.kcalIn == null) cell.bio.kcalIn = Math.round(row.val);
+        if (m.adherence != null) cell.bio.nutriAdh = Math.round(m.adherence);
       }
     }
 
     for (const cell of days) {
       cell.plan.sort((x, y) => (x.start_m ?? 9999) - (y.start_m ?? 9999) || (x.prio ?? 9) - (y.prio ?? 9));
+      cell.meals.sort((x, y) => (x.sp.timeMin ?? 9999) - (y.sp.timeMin ?? 9999));
       for (const p of cell.plan) {
         p.adaptReason = evalAdapt(cell.day, p, p.sp, cell.projRec, cell.bio, todayStr);
         if (p.adaptReason) cell.adaptCount++;
@@ -772,7 +785,7 @@ export default function init(ctx) {
     await db.exec(`UPDATE schedule SET day=?,spec=? WHERE id=?`, [targetDay, JSON.stringify(nextSp), row.id], ['schedule']);
     moveRow.val = null;
     if (sp.blockId && delta !== 0) {
-      const siblings = await db.query(`SELECT * FROM schedule WHERE id!=? AND day>=?`, [row.id, oldDay]).catch(() => []);
+      const siblings = await db.query(`SELECT * FROM schedule WHERE id!=? AND day>=? AND kind!='meal'`, [row.id, oldDay]).catch(() => []);
       const blockRows = siblings.filter(r => jParse(r.spec, {}).blockId === sp.blockId);
       shiftOffer.val = blockRows.length ? { title: sp.title || row.kind, delta, rows: blockRows } : null;
     } else shiftOffer.val = null;
@@ -838,7 +851,7 @@ export default function init(ctx) {
 
   const exportIcs = async (includeDone = true) => {
     const range = calRange.val;
-    const rows = await db.query(`SELECT * FROM schedule WHERE day BETWEEN ? AND ? ORDER BY day ASC`, [range.start, range.end]).catch(() => []);
+    const rows = await db.query(`SELECT * FROM schedule WHERE day BETWEEN ? AND ? AND kind!='meal' ORDER BY day ASC`, [range.start, range.end]).catch(() => []);
     const doneRows = includeDone ? await db.query(`SELECT id,day,kind,sport,dur_s,srpe,trimp FROM sessions WHERE day BETWEEN ? AND ? AND kind!='ckpt' ORDER BY ts ASC`, [range.start, range.end]).catch(() => []) : [];
     const dStr = d => d.replace(/-/g, '');
     const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
@@ -869,15 +882,17 @@ export default function init(ctx) {
     computing = true;
     try {
       const today = isoDay(), cut60 = dayOff(60), cutTs = Date.now() - 62 * 864e5;
-      const miniStart = dayOff(3), miniEnd = addDays(today, 3);
-      const [bio, sess, cfgs, schedMini] = await Promise.all([
+      const miniStart = dayOff(3), miniEnd = addDays(today, 3), schedStart = dayOff(7);
+      const [bio, sess, cfgs, schedWin] = await Promise.all([
         db.query(`SELECT day,kind,key,val,meta,prio FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cut60]).catch(() => []),
         db.query(`SELECT id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,src FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => []),
         db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('price_quote','paywall_snooze','energy_cfg')`).catch(() => []),
-        db.query(`SELECT * FROM schedule WHERE day BETWEEN ? AND ? ORDER BY day ASC`, [miniStart, miniEnd]).catch(() => [])
+        db.query(`SELECT * FROM schedule WHERE day BETWEEN ? AND ? ORDER BY day ASC`, [schedStart, miniEnd]).catch(() => [])
       ]);
       bioRows.val = bio; sessRows.val = sess;
-      const schedRows = schedMini.filter(r => r.day === today).sort((a, b) => (a.start_m ?? 9999) - (b.start_m ?? 9999));
+      const mealSched7 = schedWin.filter(r => r.kind === 'meal');
+      const schedMini = schedWin.filter(r => r.day >= miniStart && r.day <= miniEnd);
+      const schedRows = schedMini.filter(r => r.kind !== 'meal' && r.day === today).sort((a, b) => (a.start_m ?? 9999) - (b.start_m ?? 9999));
       const cfgMap = Object.fromEntries(cfgs.map(c => [c.k, c.v]));
       quoteSnap.val = jParse(cfgMap.price_quote, null);
       paywallSnoozeTs.val = Number(cfgMap.paywall_snooze || 0);
@@ -925,7 +940,7 @@ export default function init(ctx) {
       hrvSnap.val = hrvObj; state.hrvReadiness = hrvObj;
       events.emit('hrv:baseline-updated', hrvObj);
 
-      // --- Sleep SCS, 7d Circular bedM/wakeM, Social Jetlag & Late-Workout Cross-Tag ---
+      // --- Sleep SCS, 7d Circular bedM/wakeM, Social Jetlag & Late-Workout / Heavy-Dinner Cross-Tag ---
       const slpRows = bio.filter(b => b.kind === 'sleep').map(r => ({ ...r, meta: jParse(r.meta, {}) }));
       const mainSlp = slpRows.filter(r => !r.meta.nap && r.val >= 240);
       const slp14 = mainSlp.filter(r => r.day >= dayOff(13));
@@ -966,6 +981,16 @@ export default function init(ctx) {
                 lateStmts.push([`INSERT OR IGNORE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'factor',?,1,?,3)`, [sl.day, `late_train:${offH}`, JSON.stringify({ off_h: +offH, sid: s.id, auto: true })]]);
             }
           }
+          for (const ml of mealSched7) {
+            const sp = jParse(ml.spec, {}), kcal = Number(sp.kcal) || 0;
+            if (kcal < 600 || sp.timeMin == null) continue;
+            const mealTs = Date.parse(ml.day + 'T00:00:00Z') + normMin(sp.timeMin) * 6e4, diff = bedTs - mealTs;
+            if (diff >= 0 && diff <= 108e5) {
+              const offH = -(diff / 36e5).toFixed(1);
+              if (!factors.some(f => f.day === sl.day && f.key === `heavy_meal:${offH}`))
+                lateStmts.push([`INSERT OR IGNORE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'factor',?,1,?,3)`, [sl.day, `heavy_meal:${offH}`, JSON.stringify({ off_h: +offH, key: 'meal', mid: ml.id, kcal: Math.round(kcal), auto: true })]]);
+            }
+          }
         }
         if (lateStmts.length) db.batch(lateStmts, ['daily_bio']).catch(() => {});
       }
@@ -998,7 +1023,7 @@ export default function init(ctx) {
       const loadObj = { wkLoad: Math.round(wkLoad), whoMin: Math.round(whoMin), ew7: +ew7.toFixed(1), ew28: +ew28.toFixed(1), ratio, activeDays, z60, ledger };
       loadSnap.val = loadObj; state.cardioLoad = loadObj;
 
-      // --- Body 7d Median & Energy/Macro/Hydration Engine ---
+      // --- Body 7d Median & Energy/Macro/Hydration Engine (+ Nutrition Plan Adherence) ---
       const bRows = bio.filter(b => b.kind === 'body' && b.val > 0).map(r => ({ ...r, meta: jParse(r.meta, {}) }));
       const med7 = bRows.map((r, i) => ({ day: r.day, raw: r.val, m: med(bRows.slice(Math.max(0, i - 6), i + 1).map(x => x.val)) }));
       const latestBody = bRows[bRows.length - 1] || null;
@@ -1017,10 +1042,20 @@ export default function init(ctx) {
       const curW = latestBody ? (med7[med7.length - 1]?.m || latestBody.val) : (Number(pBio.kg) || 75);
       const curBf = latestBfRow?.meta?.bf ?? null;
       const curBfSrc = latestBfRow?.meta?.bfSrc || 'MANUAL';
+      state.bodyMed7Kg = +curW.toFixed(1);
 
       const foodRows = bio.filter(b => b.kind === 'intake' && b.key === 'food').map(r => ({ ...r, meta: jParse(r.meta, {}) }));
       const fluidRows = bio.filter(b => b.kind === 'intake' && b.key === 'fluid').map(r => ({ ...r, meta: jParse(r.meta, {}) }));
-      const todayFoodRow = foodRows.find(r => r.day === today);
+      const nutriRows = bio.filter(b => b.kind === 'nutrition').map(r => ({ ...r, meta: jParse(r.meta, {}) }));
+      const nutriPlanMap = new Map(nutriRows.filter(r => r.key === 'plan').map(r => [r.day, r]));
+      const nutriLogMap = new Map(nutriRows.filter(r => r.key === 'logged').map(r => [r.day, r]));
+      const foodMap = new Map(foodRows.map(r => [r.day, r]));
+      const mergedFoodRows = [...foodRows];
+      for (const [d, nr] of nutriLogMap) {
+        if (!foodMap.has(d) && nr.val > 0) mergedFoodRows.push({ ...nr, meta: { is_complete_day: nr.meta.is_complete_day ?? true, ...nr.meta } });
+      }
+      const todayFoodRow = foodMap.get(today);
+      const todayNutriLog = nutriLogMap.get(today);
       const todayFluidRow = fluidRows.find(r => r.day === today);
 
       const schedActiveToday = schedRows.filter(r => {
@@ -1035,15 +1070,36 @@ export default function init(ctx) {
       const wxToday = todayFluidRow?.meta ? { tempC: todayFluidRow.meta.tempC, rhPct: todayFluidRow.meta.rhPct } : null;
 
       const targetObj = computeEnergyTargets(eCfg, curW, curBf, curBfSrc, schedHrsToday, highSrpeToday, hiDaysWk, wxToday);
+      const adhVals = [];
+      for (const d of dayList.slice(-7)) {
+        const nl = nutriLogMap.get(d), np = nutriPlanMap.get(d), fd = foodMap.get(d);
+        if (nl?.meta?.adherence != null) { adhVals.push(clamp(+nl.meta.adherence, 0, 100)); continue; }
+        const actual = fd?.val > 0 ? fd.val : (nl?.val > 0 ? nl.val : 0);
+        const tgt = np?.val > 0 ? np.val : targetObj.kcal;
+        if (actual > 0 && tgt > 0) adhVals.push(Math.round(clamp(100 - Math.abs(actual - tgt) / tgt * 100, 0, 100)));
+      }
+      const wkAdherence = adhVals.length ? Math.round(mean(adhVals)) : null;
+      const planTodayRow = nutriPlanMap.get(today);
+      const planToday = planTodayRow ? { kcal: Math.round(planTodayRow.val || 0), ...planTodayRow.meta } : null;
+
       const evalCfg = { ...eCfg, tdee: eCfg.tdee > 0 ? eCfg.tdee : targetObj.bootTdee };
-      const adaptiveObj = evalAdaptiveTdee(evalCfg, foodRows, bRows, today);
-      const fullEnergyTarget = { ...targetObj, adaptive: adaptiveObj, goal: eCfg.goal, tdeeMode: eCfg.tdeeMode };
+      const adaptiveObj = evalAdaptiveTdee(evalCfg, mergedFoodRows, bRows, today);
+      const fullEnergyTarget = {
+        ...targetObj, wKg: +curW.toFixed(1), bfPct: curBf, bfSrc: curBfSrc,
+        wkAdherence, planToday, adaptive: adaptiveObj, goal: eCfg.goal, tdeeMode: eCfg.tdeeMode
+      };
       state.energyTarget = fullEnergyTarget;
       energySnap.val = {
         cfg: evalCfg,
         target: targetObj,
-        todayFood: todayFoodRow ? { kcal: Math.round(todayFoodRow.val || 0), ...todayFoodRow.meta } : { kcal: 0, p: 0, f: 0, c: 0, fiber: 0, is_complete_day: false },
+        todayFood: todayFoodRow
+          ? { kcal: Math.round(todayFoodRow.val || 0), ...todayFoodRow.meta }
+          : todayNutriLog
+            ? { kcal: Math.round(todayNutriLog.val || 0), p: todayNutriLog.meta.p || 0, f: todayNutriLog.meta.f || 0, c: todayNutriLog.meta.c || 0, fiber: todayNutriLog.meta.fib ?? todayNutriLog.meta.fiber ?? 0, is_complete_day: Boolean(todayNutriLog.meta.is_complete_day) }
+            : { kcal: 0, p: 0, f: 0, c: 0, fiber: 0, is_complete_day: false },
         todayFluid: todayFluidRow ? { ml: Math.round(todayFluidRow.val || 0), tempC: todayFluidRow.meta.tempC ?? null, rhPct: todayFluidRow.meta.rhPct ?? null } : { ml: 0, tempC: null, rhPct: null },
+        planToday,
+        wkAdherence,
         adaptive: adaptiveObj,
         wKg: +curW.toFixed(1),
         bfPct: curBf,
@@ -1088,7 +1144,7 @@ export default function init(ctx) {
         ui.toast(`${reschedOffer.reason} — ${plannedToday.length} planned workout(s) can be shifted`);
       }
       const tier = score >= 80 ? 'high' : score >= 60 ? 'steady' : 'low';
-      const rdObj = { score, tier, text, ctx: ctxFlags, subj: todayRd?.val ?? null, lutealAdj, reschedOffer };
+      const rdObj = { score, tier, text, ctx: ctxFlags, subj: todayRd?.val ?? null, lutealAdj, reschedOffer, wkAdherence };
       readySnap.val = rdObj; state.dailyReadiness = rdObj;
 
       // --- Smart Alarms, Wake-Window Policy & Kernel JITAI Circadian Proposals ---
@@ -1352,6 +1408,8 @@ export default function init(ctx) {
             cell.bio.slpH != null ? `Sleep ${cell.bio.slpH}h${cell.bio.slpDip ? '↓' : ''}` : 'Sleep —',
             cell.bio.steps != null ? `${cell.bio.steps.toLocaleString()} steps` : '',
             cell.bio.kcalIn != null ? `${cell.bio.kcalIn} kcal` : '',
+            cell.bio.planKcal != null ? `Plan ${cell.bio.planKcal} kcal` : '',
+            cell.bio.nutriAdh != null ? `Adh ${cell.bio.nutriAdh}%` : '',
             cell.bio.fluidMl != null ? `${cell.bio.fluidMl}ml fluid` : '',
             cell.bio.soreCount ? `${cell.bio.soreCount} sore` : ''
           ].filter(Boolean).join(' · ')),
@@ -1361,6 +1419,13 @@ export default function init(ctx) {
           ...CONTEXTS.map(c => h.button({ 'data-on': () => cell.bio.ctx.includes(c), style: 'padding:1px 6px;font-size:11px', onclick: () => toggleDayCtx(c) }, c))
         ) : (cell.bio.ctx.length ? h.small(`Context: ${cell.bio.ctx.join(', ')}`) : null)
       ),
+      cell.meals.length ? h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:4px;border-left:4px solid #84cc16' },
+        h.div({ style: 'display:flex;justify-content:space-between;align-items:center' },
+          h.b(`Meal Plan (${cell.meals.length} · ${cell.bio.planKcal || 0} kcal)`),
+          h.button({ style: 'padding:2px 8px;font-size:11px', onclick: () => { sh?.close?.(); events.emit('nav:change', { view: 'nutri-plan', day }); } }, 'Open Planner')
+        ),
+        ...cell.meals.map(m => h.small(`${m.sp.timeMin != null ? fmtMin(m.sp.timeMin) + ' · ' : ''}${m.sp.label || m.sp.slot || 'Meal'}${m.sp.leftoverOf ? ' [Leftover]' : ''} (${Math.round(m.sp.kcal || 0)} kcal · P${Math.round(m.sp.p || 0)}g)`))
+      ) : null,
       cell.done.length ? h.div({ style: 'display:grid;gap:6px' },
         h.b('Completed Sessions'),
         ...cell.done.map(s => h.div({ class: 'pk-card', style: `padding:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;border-left:4px solid ${KIND_COL[s.kind] || '#64748b'}` },
@@ -1634,6 +1699,7 @@ export default function init(ctx) {
                   d.load ? `${d.load} AU` : '',
                   d.bio.slpH != null ? `Sleep ${d.bio.slpH}h` : '',
                   d.bio.hrvMs != null ? `HRV ${d.bio.hrvMs}` : '',
+                  d.bio.planKcal != null ? `Plan ${d.bio.planKcal}kcal` : '',
                   d.projRec ? `Rec ${d.projRec.avg}%` : '',
                   d.bio.ctx.join('/')
                 ].filter(Boolean).join(' · '))
@@ -1694,7 +1760,7 @@ export default function init(ctx) {
         renderMiniStrip(),
         h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap' },
           h.span(h.b(`Readiness ${r.score}/100`), !isOwner ? h.small({ style: 'margin-left:6px;color:#f59e0b' }, `[${state.activeRole || 'read-only'}]`) : null),
-          h.small(`${l.wkLoad} AU · ${l.whoMin}m WHO · EWMA ${l.ratio}x`)
+          h.small(`${l.wkLoad} AU · ${l.whoMin}m WHO · EWMA ${l.ratio}x${r.wkAdherence != null ? ` · Fuel ${r.wkAdherence}%` : ''}`)
         ),
         h.small(r.text, r.lutealAdj ? ' · Luteal +0.35 SD adjusted' : ''),
         h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;align-items:center' },
@@ -1756,12 +1822,12 @@ export default function init(ctx) {
     return h.div({ style: 'display:grid;gap:6px;cursor:pointer', onclick: () => { state.activeView = 'energy-hub'; } },
       h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap' },
         h.b(`${f.kcal || 0} / ${t.kcal} kcal`),
-        h.small(`${t.bmrModel} · ${es.cfg.tdeeMode === 'adaptive' ? 'Adaptive' : 'Bootstrap'} TDEE ${t.tdee}${t.carbDay !== 'base' ? ` · ${t.carbDay === 'high' ? 'High-Carb' : 'Rest-Carb'}` : ''}`)
+        h.small(`${t.bmrModel} · ${es.cfg.tdeeMode === 'adaptive' ? 'Adaptive' : 'Bootstrap'} TDEE ${t.tdee}${t.carbDay !== 'base' ? ` · ${t.carbDay === 'high' ? 'High-Carb' : 'Rest-Carb'}` : ''}${es.wkAdherence != null ? ` · 7d Adh ${es.wkAdherence}%` : ''}`)
       ),
       h.div({ style: 'height:6px;border-radius:3px;background:#8882;overflow:hidden' },
         h.div({ style: `width:${kPct}%;height:100%;background:var(--ac)` })
       ),
-      h.small(`P ${f.p || 0}/${t.p}g · C ${f.c || 0}/${t.c}g · F ${f.f || 0}/${t.f}g · Fiber ${f.fiber || 0}/${t.fiber}g`),
+      h.small(`P ${f.p || 0}/${t.p}g · C ${f.c || 0}/${t.c}g · F ${f.f || 0}/${t.f}g · Fiber ${f.fiber || 0}/${t.fiber}g${es.planToday ? ` · Plan ${es.planToday.kcal}kcal` : ''}`),
       h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
         h.small(`Beverages: ${fl.ml || 0} / ${t.fluidMl} ml (${flPct}%)`),
         canOwn() ? h.button({
@@ -1821,7 +1887,7 @@ export default function init(ctx) {
         return h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
           h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px' },
             h.b(`Daily Energy Target: ${t.kcal} kcal`),
-            h.small(`BMR ${t.bmr} (${t.bmrModel === 'KM' ? `Katch-McArdle · ${es.bfSrc}` : 'Mifflin-St Jeor'}) · TDEE ${t.tdee}`)
+            h.small(`BMR ${t.bmr} (${t.bmrModel === 'KM' ? `Katch-McArdle · ${es.bfSrc}` : 'Mifflin-St Jeor'}) · TDEE ${t.tdee}${es.wkAdherence != null ? ` · 7d Adh ${es.wkAdherence}%` : ''}`)
           ),
           h.div({ style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px' },
             h.div({ class: 'pk-card', style: 'padding:6px' }, h.small('Protein'), h.div(h.b(`${t.p}g`))),
@@ -1829,6 +1895,10 @@ export default function init(ctx) {
             h.div({ class: 'pk-card', style: 'padding:6px' }, h.small('Fat'), h.div(h.b(`${t.f}g`))),
             h.div({ class: 'pk-card', style: 'padding:6px' }, h.small('Fiber'), h.div(h.b(`${t.fiber}g`)))
           ),
+          es.planToday ? h.div({ class: 'pk-card', style: 'padding:6px 8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap' },
+            h.small(`Active Meal Plan today: ${es.planToday.kcal} kcal (P${Math.round(es.planToday.p || 0)}g · C${Math.round(es.planToday.c || 0)}g · F${Math.round(es.planToday.f || 0)}g)`),
+            h.button({ style: 'padding:2px 8px;font-size:11px', onclick: () => events.emit('nav:change', { view: 'nutri-plan' }) }, 'Meal Plan')
+          ) : null,
           h.small(`Anti-Double-Count Policy active: wearable active kcal inform activity tier / carb cycling only (never added on top of TDEE).${t.bmi >= 30 ? ` BMI ${t.bmi} → using W_ref ${t.wRef} kg.` : ''}`),
           h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:4px' },
             h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap' },
@@ -2377,6 +2447,7 @@ export default function init(ctx) {
       loadCalendar();
     }
   });
+  events.on('nutrition:plan', () => { recompute(); loadCalendar(); });
   events.on('entitle:changed', () => { entRev.val++; });
   events.on('backup:restored', () => { entRev.val++; recompute(); loadCalendar(); });
   events.on('biometrics:daily', async d => {
