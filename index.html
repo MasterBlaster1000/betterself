@@ -10,7 +10,8 @@
   { "imports": {
     "van": "https://cdn.jsdelivr.net/gh/vanjs-org/van/public/van-1.6.2.min.js",
     "trystero": "https://esm.run/trystero@0.27",
-    "qr": "https://esm.sh/qr@0.7.2"
+    "qr": "https://esm.sh/qr@0.7.2",
+    "sqlite": "https://cdn.jsdelivr.net/npm/@sqlite.org/sqlite-wasm@3.49.1/sqlite-wasm/jswasm/sqlite3-bundler-friendly.mjs"
   } }
   </script>
   <script id="app" type="application/json">
@@ -25,6 +26,10 @@
       "appleClientId": "",
       "redirectUri": "auto",
       "brokerUrl": ""
+    },
+    "guest": {
+      "autoOfferUnpaired": true,
+      "defaultPersona": "Holistic Health"
     },
     "modules": [
       { "path": "./features/vault.js",      "tier": "core" },
