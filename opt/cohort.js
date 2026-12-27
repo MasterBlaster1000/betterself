@@ -1,7 +1,8 @@
 /**
- * @fileoverview Lazy-loaded (`defaultBundle: false`, `opt-in:social`) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, and 60s burst-coalesced `cohort-chat` smart notification delivery.
+ * @fileoverview Lazy-loaded (`defaultBundle: false`, `opt-in:social`) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, Passkey/SSO identity binding, and 60s burst-coalesced `cohort-chat` smart notification delivery.
  *
  * - Remains hidden from the default solo-athlete dock unless an active cohort (`state.cohortId`) is joined or `opt-in:social` is enabled in Vault capabilities.
+ * - Resolves verified `state.auth.user` (`sub` and display name) on `auth:changed` to pre-label cohort chat messages and cryptographically bind `challenge:proof` HMAC-SHA256 digests to a stable identity when signed in, degrading seamlessly to anonymous local actor IDs when signed out.
  * - Implements keyset-paginated Cohort Chat (`vault_items` `kind='chat'`, 50 messages per page via `"Load older messages"`), real-time Trystero `mesh.publish('chat')` sync, and a `localStorage`-backed unread dock badge cleared automatically when viewing chat.
  * - Exposes the `"Share Cohort QR"` modal packing `{ cohortId, key }` via `ctx.share.packLink`, sanitizing the QR SVG through `DOMParser('image/svg+xml')` and `ctx.ui.slotSvg`, showing a truncated URL preview, and copying the full link to the clipboard.
  * - Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in `challenge:proof` drafts, signs digests via HMAC-SHA256 (`crypto.subtle`), publishes to `mesh`, and verifies/witnesses incoming peer proofs idempotently in `vault_items` (`kind='proof'`).
@@ -20,6 +21,18 @@ export default function init(ctx) {
   const actorId = () => (localStorage.pk_actor ||= `ath_${crypto.randomUUID().slice(0, 8)}`);
   const isHidden = () => !state.cohortId && !capabilities.has('opt-in:social');
   const seenKey = () => `seen_${state.cohortId || 'none'}`;
+
+  const authTick = vState(0);
+  const authUser = () => (authTick.val, state.auth?.user || null);
+  const authSub = () => authUser()?.sub || null;
+  const myName = () => {
+    const u = authUser();
+    return u?.name || u?.email?.split('@')[0] || state.athleteName || actorId();
+  };
+  const isSelfEntry = e => {
+    const sub = authSub();
+    return (sub && e?.sub === sub) || (e?.actor || e?.author) === myName();
+  };
 
   const msgs = vState([]), hasOlder = vState(false), unread = vState(0);
   const proofs = vState([]), showRaw = vState(false), teamDistGoal = vState(100), teamMinGoal = vState(600);
@@ -68,7 +81,7 @@ export default function init(ctx) {
 
   const queueChatNotif = msg => {
     if (!msg || msg.cid !== state.cohortId) return;
-    if (msg.author === (state.athleteName || actorId())) return;
+    if (isSelfEntry(msg)) return;
     if (state.activeView === 'cohort-chat' && !document.hidden) return;
     if (pendingChat.some(m => m.id === msg.id)) return;
     pendingChat.push(msg);
@@ -140,7 +153,8 @@ export default function init(ctx) {
     const body = text.trim();
     if (!body) return;
     const { cohortId } = ensureCohort(), ts = Date.now(), id = `msg_${ts}_${crypto.randomUUID().slice(0, 6)}`;
-    const payload = { id, cid: cohortId, author: state.athleteName || actorId(), text: body, ts };
+    const sub = authSub();
+    const payload = { id, cid: cohortId, author: myName(), ...(sub ? { sub } : {}), text: body, ts };
     await db.exec(
       `INSERT OR IGNORE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,'chat',?,'',?)`,
       [id, ts, JSON.stringify(payload)], ['vault_items']
@@ -201,9 +215,11 @@ export default function init(ctx) {
   const signAndPublishProof = async draft => {
     if (!state.cohortId || !state.cohortShare || !draft) return;
     const { cohortId, key } = ensureCohort(), ts = draft.ts || Date.now();
+    const sub = authSub();
     const core = {
       id: draft.id || `prf_${ts}_${crypto.randomUUID().slice(0, 6)}`,
-      cid: cohortId, actor: state.athleteName || actorId(),
+      cid: cohortId, actor: myName(),
+      ...(sub ? { sub } : {}),
       sport: draft.sport || 'general', metric: draft.metric || 'pr', val: draft.val ?? 0,
       distKm: +(draft.distKm ?? (draft.distM ? draft.distM / 1e3 : 0)).toFixed(2),
       mins: +(draft.mins ?? (draft.dur_s ? draft.dur_s / 60 : 0)).toFixed(1),
@@ -223,7 +239,7 @@ export default function init(ctx) {
     const { sig, witnesses, ...core } = p;
     const expected = await hmacHex(core, state.cohortKey || state.cohortId);
     if (sig !== expected) return;
-    const me = state.athleteName || actorId();
+    const me = myName();
     const wSet = [...new Set([...(witnesses || []), me])];
     await db.exec(
       `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,'proof',?,?,?)`,
@@ -246,6 +262,7 @@ export default function init(ctx) {
     return h.div({ style: 'display:grid;gap:10px' },
       h.div({ class: 'pk-card', style: 'display:flex;gap:6px;align-items:center' },
         h.b({ style: 'margin-right:auto' }, () => `Cohort Chat${state.cohortId ? ` (${state.cohortId})` : ''}`),
+        () => authSub() ? h.small({ style: 'opacity:.75' }, `${myName()} ✓`) : h.span(),
         h.button({ onclick: openInviteQr }, 'Share QR')
       ),
       h.form({
@@ -256,7 +273,8 @@ export default function init(ctx) {
         !msgs.val.length ? h.small('No messages yet.') : null,
         ...msgs.val.map(m => h.div({ style: 'border-top:1px solid #8883;padding-top:6px' },
           h.div({ style: 'display:flex;justify-content:space-between;font-size:12px' },
-            h.b(m.author || 'Peer'), h.small(new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+            h.b(m.author || 'Peer', m.sub ? ' ✓' : ''),
+            h.small(new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
           ),
           h.div(m.text)
         )),
@@ -278,15 +296,19 @@ export default function init(ctx) {
       const dPct = Math.min(100, Math.round(totDist / teamDistGoal.val * 100));
       const mPct = Math.min(100, Math.round(totMin / teamMinGoal.val * 100));
       const byActor = new Map();
+      const myDaySet = new Set();
       for (const p of list) {
-        if (!byActor.has(p.actor)) byActor.set(p.actor, { days: new Set(), count: 0, best: 0, metric: p.metric });
-        const st = byActor.get(p.actor);
+        const k = p.sub || p.actor;
+        if (!byActor.has(k)) byActor.set(k, { actor: p.actor, sub: p.sub || null, days: new Set(), count: 0, best: 0, metric: p.metric });
+        const st = byActor.get(k);
         st.days.add(p.day); st.count++;
         if ((+p.val || 0) > st.best) { st.best = +p.val; st.metric = p.metric; }
+        if (isSelfEntry(p)) myDaySet.add(p.day);
       }
-      const consistency = [...byActor.entries()].map(([a, s]) => ({ actor: a, days: s.days.size, count: s.count, best: s.best, metric: s.metric })).sort((a, b) => b.days - a.days);
-      const me = state.athleteName || actorId();
-      const myDays = byActor.get(me)?.days.size || 0;
+      const consistency = [...byActor.values()]
+        .map(s => ({ actor: s.actor, sub: s.sub, days: s.days.size, count: s.count, best: s.best, metric: s.metric }))
+        .sort((a, b) => b.days - a.days);
+      const myDays = myDaySet.size;
       return h.div({ style: 'display:grid;gap:10px' },
         h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
           h.small(`Shared Distance: ${totDist.toFixed(1)} / ${teamDistGoal.val} km (${dPct}%)`),
@@ -298,14 +320,14 @@ export default function init(ctx) {
           h.b(`Consistency League · Your active days: ${myDays}`),
           !consistency.length ? h.small('Verified PR & activity proofs will appear here.') : null,
           ...consistency.map(c => h.div({ style: 'display:flex;justify-content:space-between;font-size:13px' },
-            h.span(c.actor === me ? `${c.actor} (You)` : c.actor),
+            h.span(`${c.actor}${c.sub ? ' ✓' : ''}${isSelfEntry(c) ? ' (You)' : ''}`),
             h.b(`${c.days} consistent day(s) · ${c.count} proofs`)
           ))
         ),
         showRaw.val ? h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
           h.b('Raw Verified PR Ranks (Opt-In)'),
           ...[...list].sort((a, b) => (b.val || 0) - (a.val || 0)).slice(0, 20).map((p, i) => h.div({ style: 'display:flex;justify-content:space-between;font-size:12px' },
-            h.span(`#${i + 1} ${p.actor} · ${p.sport} ${p.metric}`),
+            h.span(`#${i + 1} ${p.actor}${p.sub ? ' ✓' : ''} · ${p.sport} ${p.metric}`),
             h.b(`${p.val} (${p.witnesses?.length || 1}✓)`)
           ))
         ) : h.span()
@@ -323,6 +345,7 @@ export default function init(ctx) {
     if (state.cohortId) { loadChat(false); loadProofs(); }
   });
 
+  events.on('auth:changed', () => { authTick.val++; });
   events.on('notify:action', act => {
     const view = act?.data?.view;
     if (view === 'cohort-chat' || view === 'cohort-board') state.activeView = view;
