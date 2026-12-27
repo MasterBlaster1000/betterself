@@ -1,23 +1,54 @@
 /**
- * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts, Smart Alarm wake-to-HRV handoff, and OAuth 2.0 SSO token reuse.
+ * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming,
+ * 5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts,
+ * Smart Alarm wake-to-HRV handoff, OAuth 2.0 SSO token reuse, Freemium Entitlement hooks, and RBAC guards.
  *
- * - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`) across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating hardware lock contention by feeding both live workout `ble:hr` telemetry and the 60–120s Morning HRV Capture sheet (`state.hrvMeta`) from one stream.
- * - Routes urgent mid-workout HR strap disconnect alerts (`ble:drop`, `forceNative: true`) and daily deduplicated low-battery nudges (`<15%`, `dedupKey: 'ble-batt:'+day`) through `ctx.notify`.
- * - Runs an inline 5-beat sliding-median artifact filter (`>20%` deviation threshold) on live BLE captures and any unscored raw R-R rows in `daily_bio` (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard gates, flagging 80–85% SQI as low confidence, and emitting `hrv:inspect` when SQI falls below 80%.
- * - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch` (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`) on web and resetting the anchor point across pauses to prevent distance spikes.
- * - Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, reusing decrypted Google OAuth 2.0 SSO grants from `state.auth` / `auth:changed` (and Passkey PRF-encrypted `kv_cfg('auth_tokens_enc')`) without prompting a second OAuth flow, while applying SQLite priority resolution on steps, strict `sdnn:hk` vs `rmssd:*` key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
- * - Closes the Smart Alarm wake loop by subscribing to `native:action` (`alarm:dismiss`): when `kv_cfg('sleep_prefs').alarm.promptHrvOnWake` is enabled, immediately opens the 60–120s Morning HRV Capture sheet while the athlete is still resting before standing.
- * - Side effects: Writes to `daily_bio`, `sessions`, and `kv_cfg`, consumes `auth:changed`, emits `ble:hr`, `gps:delta`, `cardio:track`, `hrv:inspect`, `wearable:sync`, `biometrics:daily`, and `training:load`, dispatches smart notifications via `ctx.notify`, and tears down GATT subscriptions, GPS watchers, cached SSO tokens, open wake sheets, timers, and wake locks in `dispose()`.
+ * - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`)
+ *   across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating
+ *   hardware lock contention by feeding both live workout `ble:hr` telemetry and the 60–120s Morning HRV Capture
+ *   sheet (`state.hrvMeta`) from one stream while asserting `state.hrvCaptureActive` for paywall immunity.
+ * - Routes urgent mid-workout HR strap disconnect alerts (`ble:drop`, `forceNative: true`, covering cardio,
+ *   Kine, strength `state.strWid`, and active HRV capture) and daily deduplicated low-battery nudges
+ *   (`<15%`, `dedupKey: 'ble-batt:'+day`) through `ctx.notify`.
+ * - Runs an inline 5-beat sliding-median artifact filter (`>20%` deviation threshold) on live BLE captures and
+ *   unscored raw R-R rows in `daily_bio` (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard
+ *   gates, flagging 80–85% SQI as low confidence, and emitting `hrv:inspect` (free diagnostic preview) when SQI < 80%.
+ * - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch`
+ *   (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`)
+ *   on web and resetting the anchor point across pauses to prevent distance spikes.
+ * - Executes un-gated `free`-tier single-pass wearable syncing (60d Day-1 historical backfill to unlock
+ *   `physiology.js` HRV baselines and AR(1) "Aha-moment" insight previews, 7d incremental thereafter) across
+ *   `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, reusing decrypted
+ *   Google OAuth 2.0 SSO grants from `state.auth` / `auth:changed` and Passkey PRF-encrypted `kv_cfg('auth_tokens_enc')`.
+ * - Integrates Unified Entitlement & RBAC boundaries: gates Rear-Camera Optical PPG (`hrv:ppg`) behind
+ *   `ctx.entitle.gate('opt-in:pro-lab', { src: 'hrv_ppg' })` at the lazy-load intent boundary, and enforces
+ *   `WRITE_OWN` (`ctx.can(16)`) so delegated `clinician_ro` and `coach` sessions cannot pair hardware, decrypt
+ *   SSO tokens, or mutate `daily_bio` / `sessions` / `kv_cfg`.
+ * - Closes the Smart Alarm wake loop on `native:action` (`alarm:dismiss`) when `kv_cfg('sleep_prefs').alarm.promptHrvOnWake`
+ *   is enabled and `WRITE_OWN` is permitted, opening the Morning HRV Capture sheet immediately upon waking.
  */
 export default function init(ctx) {
-  const { van, state, db, mesh, events, ui, notify, clock, wake, defer } = ctx;
+  const { van, state, db, mesh, events, ui, notify, clock, wake, defer, entitle, capabilities } = ctx;
   const { tags: h, state: vState, derive } = van;
+
+  const WRITE_OWN = 16; // RBAC bitmask: READ_BIO=1, READ_SESS=2, WRITE_PLAN=4, MESH_POST=8, WRITE_OWN=16, VAULT_SEC=32
+  const canWriteOwn = () => {
+    const role = state.activeRole;
+    return typeof ctx.can === 'function' ? !!ctx.can(WRITE_OWN) : (!role || role === 'owner');
+  };
+  const hasCap = cap => !!(entitle?.has ? entitle.has(cap) : capabilities?.has?.(cap));
+  const gateCap = (cap, meta, fn) => {
+    if (hasCap(cap)) return fn();
+    if (entitle?.gate) return entitle.gate(cap, meta, fn);
+    events.emit('paywall:open', { cap, ...meta });
+  };
+
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const toMs = t => (t < 1e12 ? t * 1e3 : t);
   const b64uBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
   const pickAuthTokens = (a = state.auth) => {
-    if (!a || a.status === 'guest') return {};
+    if (!canWriteOwn() || !a || a.status === 'guest') return {};
     const exp = a.tokenExp ?? a.exp;
     if (exp && toMs(exp) <= Date.now()) return {};
     const out = { ...(a.tokens || {}) };
@@ -27,7 +58,7 @@ export default function init(ctx) {
   };
 
   const decryptAuthTokens = async (raw, key) => {
-    if (!raw || !key || !globalThis.crypto?.subtle) return null;
+    if (!canWriteOwn() || !raw || !key || !globalThis.crypto?.subtle) return null;
     try {
       const { iv, ct, data } = JSON.parse(raw);
       const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64uBytes(iv) }, key, b64uBytes(ct || data));
@@ -76,7 +107,9 @@ export default function init(ctx) {
     return { bpm, rrMs, contact };
   };
 
-  const onHrFrame = dv => {
+  const onHrFrame = raw => {
+    const dv = raw?.value instanceof DataView ? raw.value : raw;
+    if (!(dv instanceof DataView)) return;
     const f = parseHr(dv);
     const frame = { ...f, batt: battVal, ts: Date.now() };
     state.bleHr = frame;
@@ -109,6 +142,7 @@ export default function init(ctx) {
   };
 
   const persistHrv = async (day, key, rr, extraMeta = {}, prio = 1) => {
+    if (!canWriteOwn()) return null;
     const s = scoreRr(rr);
     const meta = { ...extraMeta, rr, ...s, ts: extraMeta.ts || Date.now() };
     await db.exec(
@@ -122,11 +156,12 @@ export default function init(ctx) {
   };
 
   const scorePending = async () => {
-    if (scoring) return;
+    if (scoring || !canWriteOwn()) return;
     scoring = true;
     try {
       const rows = await db.query(`SELECT day,key,meta,prio FROM daily_bio WHERE kind='hrv' AND json_extract(meta,'$.sqi') IS NULL`).catch(() => []);
       for (const r of rows) {
+        if (!canWriteOwn()) break;
         const m = JSON.parse(r.meta || '{}');
         if (m.rr?.length) await persistHrv(r.day, r.key, m.rr, m, r.prio ?? 2);
       }
@@ -160,14 +195,15 @@ export default function init(ctx) {
 
   const onGattDrop = () => {
     bleOn.val = false;
-    const workoutActive = !!(state.cardioActive || state.kineActive || capOn.val);
+    const workoutActive = !!(state.cardioActive || state.kineActive || state.strWid || capOn.val);
     if (workoutActive && bleRetry === 0) notifyBleHealth({ workoutActive: true, dropped: true });
-    if (!workoutActive || !bleDev) return;
+    if (!workoutActive || !bleDev || !canWriteOwn()) return;
     const wait = Math.min(32000, 1000 * 2 ** bleRetry++);
     bleTimer = setTimeout(() => attachGatt(bleDev).catch(onGattDrop), wait);
   };
 
   const connectBle = async () => {
+    if (!canWriteOwn()) { ui.toast?.('Read-only role: BLE pairing disabled'); return false; }
     if (bleOn.val) return true;
     const capBle = globalThis.Capacitor?.Plugins?.BluetoothLe;
     if (capBle) {
@@ -176,7 +212,8 @@ export default function init(ctx) {
       capBleId = d.deviceId;
       await capBle.connect({ deviceId: capBleId }, onGattDrop);
       try {
-        battVal = (await capBle.read({ deviceId: capBleId, service: '0000180f-0000-1000-8000-00805f9b34fb', characteristic: '00002a19-0000-1000-8000-00805f9b34fb' })).getUint8(0);
+        const bRes = await capBle.read({ deviceId: capBleId, service: '0000180f-0000-1000-8000-00805f9b34fb', characteristic: '00002a19-0000-1000-8000-00805f9b34fb' });
+        battVal = (bRes?.value ?? bRes).getUint8(0);
         notifyBleHealth({ battPct: battVal });
       } catch {}
       await capBle.startNotifications({ deviceId: capBleId, service: '0000180d-0000-1000-8000-00805f9b34fb', characteristic: '00002a37-0000-1000-8000-00805f9b34fb' }, onHrFrame);
@@ -187,7 +224,7 @@ export default function init(ctx) {
       const ok = await mesh.rpc('ble', 'connect', [{ service: 0x180d, char: 0x2a37, batt: 0x180f }]).catch(() => false);
       if (ok) { bleRetry = 0; bleOn.val = true; capStopBle = () => mesh.rpc('ble', 'disconnect', []); return true; }
     }
-    if (!navigator.bluetooth) { ui.toast('BLE unavailable'); return false; }
+    if (!navigator.bluetooth) { ui.toast?.('BLE unavailable'); return false; }
     bleDev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }], optionalServices: [0x180f] });
     bleDev.addEventListener('gattserverdisconnected', onGattDrop);
     await attachGatt(bleDev);
@@ -196,18 +233,22 @@ export default function init(ctx) {
 
   const stopCapture = async (save = false) => {
     capClockOff?.(); capClockOff = null;
-    if (!capOn.val) return;
+    if (!capOn.val) { state.hrvCaptureActive = false; return; }
     capOn.val = false;
-    if (!save) return;
+    state.hrvCaptureActive = false;
+    if (!save || !canWriteOwn()) return;
     const meta = { posture: 'seated', ctx: [], ...(state.hrvMeta || {}), src: 'ble' };
     const res = await persistHrv(isoDay(), 'rmssd:ble', capBuf, meta, 1);
+    if (!res) return;
     capRes.val = res;
-    ui.toast(res.rejected ? `HRV rejected (SQI ${res.sqi}%)` : `HRV saved: ${res.rmssd}ms${res.lowConf ? ' (Low conf)' : ''}`);
+    ui.toast?.(res.rejected ? `HRV rejected (SQI ${res.sqi}%)` : `HRV saved: ${res.rmssd}ms${res.lowConf ? ' (Low conf)' : ''}`);
   };
 
   const startCapture = async () => {
+    if (!canWriteOwn()) { ui.toast?.('Read-only role: HRV capture disabled'); return; }
     if (!(await connectBle())) return;
     capBuf = []; capRes.val = null; capT0 = Date.now(); capSec.val = 0; capOn.val = true;
+    state.hrvCaptureActive = true;
     capClockOff = clock(now => {
       const el = Math.floor((now - capT0) / 1000);
       capSec.val = el;
@@ -226,7 +267,7 @@ export default function init(ctx) {
   };
 
   const onGpsPt = p => {
-    if (!p || p.lat == null || p.lon == null || state.cardioPaused) return;
+    if (!p || p.lat == null || p.lon == null || state.cardioPaused || !canWriteOwn()) return;
     const ele = p.ele ?? p.altitude ?? 0, acc = p.acc ?? p.accuracy ?? 99, ts = p.ts || Date.now();
     const hr = state.bleHr?.bpm ?? null;
     const pt = [p.lat, p.lon, ele, ts, hr, null, null, acc];
@@ -248,13 +289,14 @@ export default function init(ctx) {
   };
 
   const startGps = async (opts = {}) => {
+    if (!canWriteOwn()) { ui.toast?.('Read-only role: GPS tracking disabled'); return null; }
     await stopGps();
     if (opts.reset !== false) { distM = eleGainM = eleLossM = 0; track = []; prevPt = lastEle = null; }
     try {
       gpsNativeId = await mesh.rpc('geo', 'watch', [opts]);
       if (gpsNativeId != null) return 'native';
     } catch {}
-    if (!navigator.geolocation) { ui.toast('Geolocation unavailable'); return null; }
+    if (!navigator.geolocation) { ui.toast?.('Geolocation unavailable'); return null; }
     state.gpsWebFallback = true;
     gpsWake = await wake();
     gpsWebId = navigator.geolocation.watchPosition(
@@ -264,10 +306,15 @@ export default function init(ctx) {
     return 'web';
   };
 
-  state.gpsApi = { start: startGps, stop: stopGps, reset: () => { distM = eleGainM = eleLossM = 0; track = []; prevPt = lastEle = null; }, getTrack: () => [...track] };
+  state.gpsApi = {
+    start: startGps,
+    stop: stopGps,
+    reset: () => { if (canWriteOwn()) { distM = eleGainM = eleLossM = 0; track = []; prevPt = lastEle = null; } },
+    getTrack: () => [...track]
+  };
   derive(() => { if (state.cardioPaused) prevPt = null; });
 
-  // --- SINGLE-PASS WEARABLE HUB & 30-60d BACKFILL ---
+  // --- SINGLE-PASS WEARABLE HUB & 30-60d BACKFILL (FREE CORE TIER, RBAC-GUARDED) ---
   const fetchOAuth = async (tokens, days) => {
     const start = isoDay(Date.now() - days * 864e5), end = isoDay(), out = { steps: [], hrv: [], rhr: [], sleep: [], workouts: [], body: [], cycle: [] };
     const get = (u, tok) => fetch(u, { headers: { Authorization: `Bearer ${tok}` } }).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -295,6 +342,7 @@ export default function init(ctx) {
   };
 
   const syncWearables = async () => {
+    if (!canWriteOwn()) { ui.toast?.('Read-only role: wearable sync disabled'); return; }
     if (syncing) return;
     syncing = true;
     try {
@@ -311,6 +359,7 @@ export default function init(ctx) {
         mesh.rpc('health', 'sync', [{ days }]).catch(() => ({})),
         Object.keys(tokens).length ? fetchOAuth(tokens, days) : Promise.resolve({})
       ]);
+      if (!canWriteOwn()) return;
       const pick = k => [...(hub?.[k] || []), ...(oa?.[k] || [])];
       const stmts = [], cutTs = Date.now() - (days + 1) * 864e5;
       for (const s of pick('steps')) {
@@ -369,61 +418,101 @@ export default function init(ctx) {
       events.emit('wearable:sync', { days, sleep: latestSleep, workouts: wList.length });
       events.emit('biometrics:daily', { day: isoDay(), backfillDays: days });
       if (wList.length) events.emit('training:load', { source: 'wearable', count: wList.length });
-      ui.toast(`Synced ${days}d wearable history`);
+      ui.toast?.(`Synced ${days}d wearable history`);
     } finally { syncing = false; }
   };
 
   const renderHrvSheet = () => {
     const meta = () => ({ posture: 'seated', ctx: [], ...(state.hrvMeta || {}) });
-    const setMeta = patch => { state.hrvMeta = { ...meta(), ...patch }; };
+    const setMeta = patch => { if (canWriteOwn()) state.hrvMeta = { ...meta(), ...patch }; };
+    const launchPpg = () => {
+      if (!canWriteOwn()) { ui.toast?.('Read-only role: HRV capture disabled'); return; }
+      gateCap('opt-in:pro-lab', { src: 'hrv_ppg' }, () => {
+        wakeDlg?.close?.();
+        wakeDlg = null;
+        events.emit('hrv:ppg', { day: isoDay(), meta: meta() });
+      });
+    };
     return h.div({ style: 'display:grid;gap:10px' },
       h.h3({ style: 'margin:0' }, 'Morning HRV Capture'),
+      () => !canWriteOwn()
+        ? h.div({ class: 'pk-card' }, `Read-only session (${state.activeRole || 'delegated'}) — sensor pairing and capture disabled.`)
+        : null,
       h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
-        h.button({ onclick: connectBle }, () => bleOn.val ? `BLE Connected (${state.bleHr?.bpm ?? '--'} bpm)` : 'Connect HR Strap'),
-        h.select({ onchange: e => { capDur.val = +e.target.value; } }, ...[60, 90, 120].map(s => h.option({ value: s, selected: capDur.val === s }, `${s}s`))),
-        h.select({ onchange: e => setMeta({ posture: e.target.value }) }, ...['seated', 'supine', 'standing'].map(p => h.option({ value: p, selected: meta().posture === p }, p)))
+        h.button({ disabled: () => !canWriteOwn(), onclick: connectBle }, () => bleOn.val ? `BLE Connected (${state.bleHr?.bpm ?? '--'} bpm)` : 'Connect HR Strap'),
+        h.select({ disabled: () => !canWriteOwn(), onchange: e => { capDur.val = +e.target.value; } }, ...[60, 90, 120].map(s => h.option({ value: s, selected: capDur.val === s }, `${s}s`))),
+        h.select({ disabled: () => !canWriteOwn(), onchange: e => setMeta({ posture: e.target.value }) }, ...['seated', 'supine', 'standing'].map(p => h.option({ value: p, selected: meta().posture === p }, p))),
+        h.button({ disabled: () => !canWriteOwn() || capOn.val, onclick: launchPpg }, () => hasCap('opt-in:pro-lab') ? 'Camera PPG' : 'Camera PPG · Pro')
       ),
       () => capOn.val
         ? h.div({ class: 'pk-card' }, h.b(`${capSec.val}s / ${capDur.val}s`), h.small(` · ${capBuf.length} R-R beats · ${state.bleHr?.bpm ?? '--'} bpm`), ' ', h.button({ onclick: () => stopCapture(false) }, 'Cancel'))
-        : h.button({ 'data-on': 'true', onclick: startCapture }, 'Start Capture'),
-      () => capRes.val ? h.div({ class: 'pk-card' }, `RMSSD ${capRes.val.rmssd}ms · RHR ${capRes.val.rhr} · SQI ${capRes.val.sqi}%${capRes.val.lowConf ? ' · Low confidence' : ''}`) : null,
+        : h.button({ 'data-on': 'true', disabled: () => !canWriteOwn(), onclick: startCapture }, 'Start Capture'),
+      () => capRes.val
+        ? h.div({ class: 'pk-card', style: 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap' },
+            h.span(`RMSSD ${capRes.val.rmssd}ms · RHR ${capRes.val.rhr ?? '--'} · SQI ${capRes.val.sqi}%${capRes.val.lowConf ? ' · Low confidence' : ''}`),
+            capRes.val.sqi < 80
+              ? h.button({ onclick: () => events.emit('hrv:inspect', { day: isoDay(), key: 'rmssd:ble', sqi: capRes.val.sqi }) }, 'Inspect Signal')
+              : null
+          )
+        : null,
       () => state.gpsWebFallback ? h.div({ class: 'pk-card', style: 'border-color:#f59e0b' }, 'Web GPS Fallback active — Keep screen awake') : null
     );
   };
 
   const openHrvSheet = () => {
+    if (!canWriteOwn()) return;
     wakeDlg?.close?.();
     wakeDlg = (ui.sheet || ui.modal)?.(renderHrvSheet()) ?? null;
   };
 
   const onNativeAction = async act => {
-    if (act?.type !== 'alarm:dismiss' || capOn.val) return;
+    if (act?.type !== 'alarm:dismiss' || capOn.val || !canWriteOwn()) return;
     let prefs = state.sleepPrefs;
     try {
       const row = (await db.query(`SELECT v FROM kv_cfg WHERE k='sleep_prefs'`).catch(() => []))[0];
       if (row?.v) prefs = JSON.parse(row.v);
     } catch {}
-    if (!prefs?.alarm?.promptHrvOnWake) return;
+    if (!prefs?.alarm?.promptHrvOnWake || !canWriteOwn()) return;
     if (ui.sheet || ui.modal) openHrvSheet();
     else ui.toast?.('Good morning — Capture resting HRV now', openHrvSheet, 12000);
   };
 
+  const enforceRbacTeardown = () => {
+    if (canWriteOwn()) return;
+    ssoTokens = {};
+    wakeDlg?.close?.(); wakeDlg = null;
+    stopCapture(false);
+    detachBle();
+    stopGps();
+  };
+
   events.on('auth:changed', onAuthChanged);
+  events.on('role:changed', enforceRbacTeardown);
   events.on('mesh:geo', onGpsPt);
   events.on('mesh:ble', d => d && onHrFrame(new DataView(Uint8Array.from(d).buffer)));
   events.on('cardio:pause', p => { if (p) prevPt = null; });
-  events.on('db:changed', tags => { if (tags.includes('*') || tags.includes('daily_bio')) scorePending(); });
+  events.on('db:changed', tags => {
+    if (tags.includes('*') || tags.includes('vault_items')) enforceRbacTeardown();
+    if (tags.includes('*') || tags.includes('daily_bio')) scorePending();
+  });
   events.on('wearable:sync-req', syncWearables);
   events.on('native:action', onNativeAction);
 
-  const dispose = () => { ssoTokens = {}; wakeDlg?.close?.(); wakeDlg = null; stopCapture(false); detachBle(); stopGps(); };
+  const dispose = () => {
+    ssoTokens = {};
+    state.hrvCaptureActive = false;
+    wakeDlg?.close?.(); wakeDlg = null;
+    stopCapture(false);
+    detachBle();
+    stopGps();
+  };
   defer(dispose);
   scorePending();
 
   return {
     facets: [
-      { kind: 'action', id: 'hrv-capture', title: 'HRV Capture', render: renderHrvSheet },
-      { kind: 'action', id: 'wearable-sync', title: 'Sync', run: syncWearables }
+      { kind: 'action', id: 'hrv-capture', title: 'HRV Capture', tier: 'core', perm: WRITE_OWN, hiddenWhenEmpty: () => !canWriteOwn(), render: renderHrvSheet },
+      { kind: 'action', id: 'wearable-sync', title: 'Sync', tier: 'core', perm: WRITE_OWN, hiddenWhenEmpty: () => !canWriteOwn(), run: syncWearables }
     ],
     dispose
   };
