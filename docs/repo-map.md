@@ -95,10 +95,11 @@ db:changed; uses ui.toast (with −250 ml undo) and prompt() only for web
 barcode fallback; clears local photoUrls map in dispose() / defer().
 
 ### features/physiology.js
-Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, Energy/Macro/Hydration Target Engine (Bootstrap + Adaptive TDEE Loop), Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
+Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, Energy/Macro/Hydration Target Engine (Bootstrap + Adaptive TDEE Loop + Nutrition Plan integration), Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
 
 Consumes Master Profile (state.profile / ctx.profile) replacing standalone sleep_prefs, step_cfg, and report_mute kv_cfg rows (goals.steps, goals.streak, goals.sleepMin, goals.wakeTargetMin, goals.sleepMask, goals.sleepRem, goals.windMin, goals.windDownMin, goals.alarm, privacy.reportMute, bio.cycleTrack, bio.kg, bio.sex, bio.age, bio.hCm, hr.rhr).
-Implements the Energy, Macro &amp; Hydration Target Engine over existing daily_bio (kind='body', kind='intake'), sessions, schedule, and kv_cfg('energy_cfg') with zero new SQLite tables: validity-gated Katch-McArdle (bfSrc IN ('DXA','BODPOD','MULTI_FREQ_BIA')) vs Mifflin-St Jeor BMR, Anti-Double-Count TDEE policy, clamped goal offsets &amp; physiological floors, BMI &gt;= 30 reference-weight macro/beverage allocation, optional iso-caloric +15% high-sRPE carb periodization, explicit direct-beverage hydration labeling, and the Day 21+ Closed-Loop Adaptive TDEE engine (Days 1–7 stabilization exclusion, &gt;=11/14 complete food days + &gt;=6 weigh-ins with &gt;=3 per 7-day half sufficiency gate, alpha=0.35 EMA clamped to +/-150 kcal, and 14-day Apply / Keep Current check-in card), publishing state.energyTarget.
+Implements the Energy, Macro &amp; Hydration Target Engine over existing daily_bio (kind='body', kind='intake', kind='nutrition'), sessions, schedule (including kind='meal'), and kv_cfg('energy_cfg') with zero new SQLite tables: validity-gated Katch-McArdle (bfSrc IN ('DXA','BODPOD','MULTI_FREQ_BIA')) vs Mifflin-St Jeor BMR, Anti-Double-Count TDEE policy, clamped goal offsets &amp; physiological floors, BMI &gt;= 30 reference-weight macro/beverage allocation, optional iso-caloric +15% high-sRPE carb periodization, explicit direct-beverage hydration labeling, and the Day 21+ Closed-Loop Adaptive TDEE engine (Days 1–7 stabilization exclusion, &gt;=11/14 complete food days + &gt;=6 weigh-ins with &gt;=3 per 7-day half sufficiency gate, alpha=0.35 EMA clamped to +/-150 kcal, and 14-day Apply / Keep Current check-in card), publishing state.energyTarget and state.bodyMed7Kg.
+Integrates features/nutrition.js over the 6-table spine: reads daily_bio(kind='nutrition') and schedule(kind='meal') during sleep/readiness/calendar passes, auto-tags heavy dinners (kcal &gt;= 600 within 3h of bedtime) inside sleep-factors (daily_bio kind='factor'), supplies 7d median bodyweight (state.bodyMed7Kg / state.energyTarget.wKg) for nutrition target defaults, reflects 7d weekly energy adherence across Readiness/Fuel/Calendar views, and reacts to nutrition:plan events.
 Gates circadian reminder toggles via ctx.profile.ensure(['goals.wakeTargetMin', 'goals.sleepMin']) and surfaces inline ctx.profile.ensure(['bio.cycleTrack'], { mode: 'inline' }) once when bio.sex === 'f'.
 Dispatches ctx.profile.propose(...) on &gt;=4 bpm 14d RHR shift (hr.rhr), &gt;=3% or &gt;=2 kg 7d median weight drift (bio.kg), 28d step-goal drift (goals.steps: &gt;125% or &lt;65%), and &gt;45m 28d circular wake-target drift (goals.wakeTargetMin).
 Computes strictly partitioned (metric:method) HRV baselines (state.hrvReadiness), 5-signal daily readiness (state.dailyReadiness), 3-tier cross-modality load (state.cardioLoad), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (state.loadInsights).
@@ -192,11 +193,13 @@ UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
 Freemium Entitlement Engine (ctx.entitle, state.entitlement, entitle:changed),
 Cryptographic RBAC &amp; SQLite Boundary Guard (ctx.rbac, ctx.can, state.activeRole,
 rbac:changed), Contextual Paywall &amp; 3-Tier Pricing Localization Engine (paywall:open),
-Flexible Scheduling Engine (Quiet Hours Enforcement &amp; Conflict Resolution), 5-channel
-Smart Notification Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai),
-Master Profile, Staged Capture (Day-0 -&gt; JIT) &amp; Adaptive Refresh Engine (ctx.profile,
-state.profile, state.refreshQueue, derived state.cardioProf / state.athleteConstraints),
-OAuth/Passkey auth boot substrate (ctx.config.auth, state.auth, state.authCallback,
+Flexible Scheduling Engine (Quiet Hours Enforcement, Conflict Resolution &amp; kind='meal'
+lane isolation with locked-slot protection), 5-channel Smart Notification Delivery router,
+Adaptive JITAI Reminder Engine (ctx.jitai), Master Profile, Staged Capture
+(Day-0 -&gt; JIT) &amp; Adaptive Refresh Engine (ctx.profile, state.profile,
+state.refreshQueue, derived state.cardioProf / state.athleteConstraints /
+state.nutriProf with EU-14 + US-9 allergen, diet &amp; equipment bitmasks), OAuth/Passkey
+auth boot substrate (ctx.config.auth, state.auth, state.authCallback,
 auth:changed), and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
 state.guestMode, guest:changed).
 
@@ -205,11 +208,13 @@ ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth and ctx.config.billin
 intercepts &amp; scrubs OAuth callback params plus #grant= / #role= capability tokens from
 the URL, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
 guest_* OPFS directories, and bootstraps the canonical 6-table SQLite spine (sessions,
-daily_bio, catalog, schedule, kv_cfg, vault_items).
+daily_bio, catalog, schedule, kv_cfg, vault_items) supporting features/nutrition.js
+(catalog recipe/pantry, schedule meal, daily_bio nutrition, kv_cfg('nutri_cfg'),
+and canonical nutrition:plan boundary events).
 Hydrates versioned Master Profile kv_cfg('profile') into state.profile with live
-van.derive projections (state.cardioProf, state.athleteConstraints), provenance
-precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune Adaptive
-Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
+van.derive projections (state.cardioProf, state.athleteConstraints, state.nutriProf),
+provenance precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune
+Adaptive Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
 Verifies offline Ed25519 (pck1.) and paired-companion HMAC-SHA256 (pckh.) grants
 stored in vault_items(kind='grant') with offline grace windows and CRDT set union across
 StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
