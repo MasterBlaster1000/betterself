@@ -1,17 +1,20 @@
 /**
- * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, and Flexible Scheduling integration cartridge.
+ * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Flexible Scheduling, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
  *
  * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (`state.dailyReadiness` with illness/injury/travel/taper/race overrides, `+0.35 SD` luteal phase adjustment, and soft reschedule suggestions via `ctx.sched` during illness/injury/low-readiness states), 3-tier cross-modality load (`state.cardioLoad`: weekly/WHO, 7d/28d EWMA, `opt-in:pro-lab` 60d z-score SVG & raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
- * - Delegates all behavioral nudge policy, snooze shifting, fatigue throttling, contextual suppression, and global daily caps to the kernel `ctx.jitai` engine (`web/kernel.js`), proposing circadian wind-down/wake (`sleep_wind`, `sleep_wake`), Social Jetlag (`sleep_jetlag`), post-wake Morning HRV (`morning_hrv`), and post-session recovery (`recovery_check`) intents and calling `ctx.jitai.record(<id>, 'acted')` on direct UI logs for automatic OS notification cancellation.
+ * - Enforces Unified Cross-Platform Entitlements (`ctx.entitle` / `ctx.capabilities` reactive over `vault_items` signed grants), contextual Surface A "Aha-Moment" paywall placement (unlocking the #1 personal AR(1)/FDR insight free at `n >= 28` while gating secondary correlations, full diagnostics, 60d z-score SVG, and raw bio-ledger behind `opt-in:pro-lab` with workout-active immunity and 24h soft-teaser snooze), and 3-tier Pricing Localization (native StoreKit 2 / Play Billing `state.billingCatalog`, cached 7d Web MoR PPP quote `kv_cfg('price_quote')`, and deterministic 12-currency offline `Intl` PPP fallback).
+ * - Enforces cryptographic RBAC bitmasks (`ctx.can`: `READ_BIO=1`, `READ_SESS=2`, `WRITE_PLAN=4`, `WRITE_OWN=16`) so delegated `coach` sessions can execute soft schedule shifts without mutating personal biometrics/alarms, and `clinician_ro` sessions operate in strict zero-write, zero-OS-alarm read-only mode.
+ * - Delegates behavioral nudge policy, snooze shifting, fatigue throttling, contextual suppression, and global daily caps to `ctx.jitai` (`web/kernel.js`), proposing circadian wind-down/wake (`sleep_wind`, `sleep_wake`), Social Jetlag (`sleep_jetlag`), post-wake Morning HRV (`morning_hrv`), and post-session recovery (`recovery_check`) intents and calling `ctx.jitai.record(<id>, 'acted')` on direct UI logs.
  * - Integrates Smart Alarms & Wake-Window Policy (`kv_cfg('sleep_prefs').alarm`): circular `atan2` SCS jetlag guardrails ("Bridge Wake"), automatic wind-down anchoring, life-context overrides (`race`/`travel` strict deadline lock, `illness`/sleep-debt "Recovery Shift"), anti-inertia snooze caps, native `notify.alarmSync` OS scheduling, degraded Web Nightstand fallback (`ble:hr` + `DeviceMotionEvent` arousal + `ctx.audio.ramp` + hard deadline), and closed-loop `alarm:dismiss` wake-time auto-fill into `daily_bio`.
- * - Provides manual and CSV raw-R-R/summary HRV logging (`state.hrvMeta`) paired with a 60-day context-annotated baseline SVG and `hrv:inspect` triggers on rejected captures.
- * - Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps `<240m`), pre-sleep factors with automatic 3h late-workout cross-tagging, circular `atan2` Sleep Consistency Score (`state.sleepScs` publishing 7d circular `bedM`/`wakeM` for Quiet Hours auto-sync), dynamic CBT-I guidance, and a bitmask bedroom checklist (`kv_cfg('sleep_prefs')`).
- * - Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS `conic-gradient` step ring and detail sheet (`kv_cfg('step_cfg')`), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (`state.muscleReadiness`) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
- * - Side effects: Reads/writes `daily_bio`, `sessions`, `schedule` (via `ctx.sched`), and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, `biometrics:daily`, and local `native:action` on web alarm dismiss, proposes behavioral nudges via `ctx.jitai.propose` and exact alarms via `ctx.mesh.rpc('notify','alarmSync',...)`, and releases cooldown/recovery/nightstand timers, motion listeners, audio ramps, and wake locks in `dispose()`.
+ * - Provides manual and CSV raw-R-R/summary HRV logging (`state.hrvMeta`) paired with a 60-day context-annotated baseline SVG and free read-only `hrv:inspect` diagnostic triggers on rejected captures.
+ * - Implements the circadian sleep suite, 7-day rolling median body composition & LBM sparklines, Home CSS `conic-gradient` step ring (`kv_cfg('step_cfg')`), and bilateral mirrored 12-muscle anatomy SVG driving active-lift focus, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (`state.muscleReadiness`), 7-day readiness calendar, guided cooldown timers, and post-workout report sheets.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, db, mesh, notify, sched, jitai, audio, ui, clock, wake, events, defer } = ctx;
+  const { van, state, capabilities, entitle, can: rawCan, db, mesh, notify, sched, jitai, audio, ui, clock, wake, events, defer } = ctx;
   const { tags: h, state: vState } = van;
+
+  const P_WRITE_PLAN = 4, P_WRITE_OWN = 16;
+  const PRO_CAP = 'opt-in:pro-lab';
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
   const M_PATHS = {
@@ -37,8 +40,22 @@ export default function init(ctx) {
     mobility: [['Diaphragmatic reset', 120], ['Joint circles', 90], ['Hydrate', 60]],
     'active-aging': [['Supported balance cooldown', 120], ['Ankle & shoulder mobility', 120], ['Hydrate & rest', 60]]
   };
+  const PPP_BANDS = [
+    ['GBP', 0.82, /^(GB)$/, /^Europe\/London$/i],
+    ['CHF', 0.95, /^(CH|LI)$/, /^Europe\/(Zurich|Vaduz)$/i],
+    ['PLN', 2.60, /^(PL)$/, /^Europe\/Warsaw$/i],
+    ['EUR', 0.95, /^(DE|FR|IT|ES|NL|BE|AT|IE|FI|PT|GR|LU|EE|LV|LT|SK|SI|HR|CY|MT)$/, /^Europe\/(Berlin|Paris|Rome|Madrid|Amsterdam|Brussels|Vienna|Dublin|Helsinki|Lisbon|Athens|Luxembourg)/i],
+    ['CAD', 1.35, /^(CA)$/, /^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax)/i],
+    ['AUD', 1.35, /^(AU|NZ)$/, /^(Australia|Pacific\/Auckland)\//i],
+    ['JPY', 110, /^(JP)$/, /^Asia\/Tokyo$/i],
+    ['KRW', 950, /^(KR)$/, /^Asia\/Seoul$/i],
+    ['INR', 35, /^(IN)$/, /^Asia\/(Kolkata|Calcutta)$/i],
+    ['BRL', 2.80, /^(BR)$/, /^America\/Sao_Paulo$/i],
+    ['MXN', 9.50, /^(MX)$/, /^America\/Mexico_City$/i]
+  ];
 
   const jParse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
+  const APP_BILLING = typeof document !== 'undefined' ? jParse(document.getElementById('app')?.textContent, {})?.billing || {} : {};
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const dayOff = n => isoDay(Date.now() - n * 864e5);
   const normMin = m => ((Math.round(m) % 1440) + 1440) % 1440;
@@ -47,6 +64,74 @@ export default function init(ctx) {
   const fmtMin = m => { const x = normMin(m); return `${String((x / 60) | 0).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
   const proposeJitai = p => jitai?.propose?.(p);
   const recordJitai = (id, act, extra) => jitai?.record?.(id, act, extra);
+
+  // Reactive Entitlement, RBAC, Paywall Immunity & 3-Tier Pricing Localization helpers
+  const entRev = vState(0), quoteSnap = vState(null), paywallSnoozeTs = vState(0);
+  const can = mask => (state.activeRole, entRev.val, typeof rawCan === 'function' ? Boolean(rawCan(mask)) : (!state.activeRole || state.activeRole === 'owner' ? true : state.activeRole === 'coach' ? Boolean(mask & 7) : Boolean(mask & 3)));
+  const canOwn = () => can(P_WRITE_OWN);
+  const canPlan = () => can(P_WRITE_PLAN);
+  const hasPro = () => (entRev.val, state.entitlementRev, entitle?.has ? Boolean(entitle.has(PRO_CAP)) : Boolean(capabilities?.has?.(PRO_CAP)));
+  const isWorkoutActive = () => Boolean(state.cardioActive || state.kineActive || state.strWid);
+
+  const resolveProPrice = () => {
+    const skus = APP_BILLING.skus || {};
+    const trialDays = skus.pro_y?.trialDays || skus.pro_m?.trialDays || 14;
+    // Tier 1: Authoritative Native StoreKit 2 / Google Play Billing catalog via companion
+    const natItems = state.billingCatalog?.items;
+    if (Array.isArray(natItems) && natItems.length) {
+      const hit = natItems.find(i => i.sku === 'pro_y' || i.sku === 'pro_m') || natItems[0];
+      if (hit?.displayPrice) {
+        return {
+          label: `${hit.displayPrice}/${hit.period || (hit.sku === 'pro_y' ? 'yr' : 'mo')}`,
+          badge: hit.introEligible ? `${trialDays}d free trial` : '',
+          tier: 'native', est: false
+        };
+      }
+    }
+    // Tier 2: Cached 7-day Web Merchant-of-Record PPP / VAT quote
+    const q = state.priceQuote || quoteSnap.val;
+    if (q && (!q.ts || Date.now() - q.ts < 7 * 864e5)) {
+      const plan = q.plans?.pro_m || q.plans?.pro_y || q;
+      if (plan?.displayPrice) {
+        return {
+          label: `${plan.displayPrice}/${plan.period || (q.plans?.pro_m ? 'mo' : 'yr')}`,
+          badge: [q.pppBadge ? 'Regional PPP' : '', trialDays ? `${trialDays}d trial` : ''].filter(Boolean).join(' · '),
+          tier: 'mor', est: false
+        };
+      }
+    }
+    // Tier 3: Deterministic Offline Intl + 12-Currency PPP Band Fallback
+    const loc = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+    const reg = (loc.split('-')[1] || '').toUpperCase();
+    const tz = (typeof Intl !== 'undefined' && Intl.DateTimeFormat().resolvedOptions().timeZone) || '';
+    const band = PPP_BANDS.find(([, , rRe, tzRe]) => rRe.test(reg) || tzRe.test(tz));
+    const currency = band ? band[0] : 'USD', mult = band ? band[1] : 1;
+    const baseMo = skus.pro_y?.baseUsd ? skus.pro_y.baseUsd / 12 : (skus.pro_m?.baseUsd || 6.99);
+    const raw = baseMo * mult;
+    let fmt = `$${baseMo.toFixed(2)}`;
+    try {
+      fmt = new Intl.NumberFormat(loc, { style: 'currency', currency, maximumFractionDigits: mult >= 30 ? 0 : 2 }).format(raw);
+    } catch {}
+    return {
+      label: `~${fmt}/mo`,
+      badge: `${trialDays}d trial · Est. regional price`,
+      tier: 'intl-ppp', est: true
+    };
+  };
+
+  const gatePro = (src, fn = () => { entRev.val++; }) => {
+    if (hasPro()) return fn();
+    const meta = { src, workoutActive: isWorkoutActive(), priceHint: resolveProPrice() };
+    if (entitle?.gate) return entitle.gate(PRO_CAP, meta, () => { entRev.val++; fn(); });
+    events.emit('paywall:open', { cap: PRO_CAP, ...meta });
+  };
+
+  const snoozeTeaser24h = async () => {
+    const until = Date.now() + 864e5;
+    paywallSnoozeTs.val = until;
+    if (canOwn()) await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('paywall_snooze',?)`, [String(until)], ['kv_cfg']).catch(() => {});
+  };
+
   const nextTs = minOfDay => {
     const m = normMin(minOfDay), d = new Date();
     d.setHours((m / 60) | 0, m % 60, 0, 0);
@@ -87,7 +172,7 @@ export default function init(ctx) {
   const hrvSnap = vState({ keys: [], days: [], m7: 0, cv7: 0, m60: 0, sd60: 0, swc: [0, 0], calibrated: false, count: 0, rejected: [] });
   const readySnap = vState({ score: 75, text: 'Building baseline', ctx: [], subj: null, lutealAdj: false, reschedOffer: null });
   const loadSnap = vState({ wkLoad: 0, whoMin: 0, ew7: 0, ew28: 0, ratio: 1, activeDays: 0, z60: [], ledger: [] });
-  const insightSnap = vState({ ready: false, nMax: 0, takeaways: [], diag: [] });
+  const insightSnap = vState({ ready: false, nMax: 0, sigCount: 0, takeaways: [], diag: [] });
   const sleepSnap = vState({
     list: [], scs: 0, jetlag: 0, avgH: 0, avgLat: 0, factors: [],
     prefs: { mask: 0, rem: false, wake: '07:00', wind: '22:30', windDownMin: 45, alarm: { ...DEF_ALARM } },
@@ -149,6 +234,7 @@ export default function init(ctx) {
   };
 
   const startNightstand = async () => {
+    if (!canOwn()) return;
     const eff = sleepSnap.val.alarmCtx.effective;
     stopNightstand();
     const deadlineTs = nextAlarmTs(eff.deadlineMin, eff.daysMask, eff.skipDay);
@@ -182,6 +268,7 @@ export default function init(ctx) {
   };
 
   const applySoftResched = async (items, swapRecovery = false) => {
+    if (!canPlan()) return;
     const today = isoDay(), tomorrow = isoDay(Date.now() + 864e5);
     if (sched?.plan) {
       for (const it of items) {
@@ -209,6 +296,7 @@ export default function init(ctx) {
   };
 
   const maybeProposeMorningHrv = (force = false) => {
+    if (!canOwn()) return;
     const today = isoDay();
     if (lastMorningHrvDay === today) return;
     if (bioRows.val.some(b => b.kind === 'hrv' && b.day === today)) return;
@@ -226,8 +314,10 @@ export default function init(ctx) {
   };
 
   const scheduleRecoveryNudge = () => {
+    if (!canOwn()) return;
     clearRecNudge();
     const fire = () => {
+      if (!canOwn()) return;
       const today = isoDay();
       const hasRecToday = sessRows.val.some(s => s.kind === 'recovery' && s.day === today) || bioRows.val.some(b => b.kind === 'soreness' && b.day === today);
       if (hasRecToday) return;
@@ -301,12 +391,14 @@ export default function init(ctx) {
       const [bio, sess, cfgs, schedRows] = await Promise.all([
         db.query(`SELECT day,kind,key,val,meta,prio FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cut60]).catch(() => []),
         db.query(`SELECT id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,src FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => []),
-        db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('sleep_prefs','step_cfg','report_mute')`).catch(() => []),
+        db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('sleep_prefs','step_cfg','report_mute','price_quote','paywall_snooze')`).catch(() => []),
         db.query(`SELECT id,day,start_m,dur_m,prio,kind,tpl_id,spec FROM schedule WHERE day=? ORDER BY start_m ASC`, [today]).catch(() => [])
       ]);
       bioRows.val = bio; sessRows.val = sess;
       const cfgMap = Object.fromEntries(cfgs.map(c => [c.k, c.v]));
       reportMute = cfgMap.report_mute === '1';
+      quoteSnap.val = jParse(cfgMap.price_quote, null);
+      paywallSnoozeTs.val = Number(cfgMap.paywall_snooze || 0);
       const rawSPrefs = jParse(cfgMap.sleep_prefs, {});
       const sPrefs = {
         mask: 0, rem: false, wake: '07:00', wind: '22:30', windDownMin: 45, ...rawSPrefs,
@@ -314,6 +406,7 @@ export default function init(ctx) {
       };
       const stCfg = { target: 8000, showStreak: true, ...jParse(cfgMap.step_cfg, {}) };
       const dayList = Array.from({ length: 60 }, (_, i) => dayOff(59 - i));
+      const isOwner = canOwn();
 
       // --- HRV Baseline partitioned strictly by key (metric:method) ---
       const hrvAll = bio.filter(b => b.kind === 'hrv');
@@ -361,21 +454,23 @@ export default function init(ctx) {
       const factors = bio.filter(b => b.kind === 'factor');
       state.sleepScs = { scs, socialJetlagMin: jetlag, avgH, avgLat, bedM, wakeM };
 
-      // Cross-tag late workouts within 3h before bedtime
-      const lateStmts = [];
-      for (const sl of slpRows.slice(-7)) {
-        if (sl.meta.bedMin == null) continue;
-        const bedTs = Date.parse(sl.day + 'T00:00:00Z') + (sl.meta.bedMin > 720 ? sl.meta.bedMin - 1440 : sl.meta.bedMin) * 6e4;
-        for (const s of sess) {
-          const endTs = s.ts + (s.dur_s || 0) * 1e3, diff = bedTs - endTs;
-          if (diff >= 0 && diff <= 108e5) {
-            const offH = -(diff / 36e5).toFixed(1);
-            if (!factors.some(f => f.day === sl.day && f.key === `late_train:${offH}`))
-              lateStmts.push([`INSERT OR IGNORE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'factor',?,1,?,3)`, [sl.day, `late_train:${offH}`, JSON.stringify({ off_h: +offH, sid: s.id, auto: true })]]);
+      // Cross-tag late workouts within 3h before bedtime (Owner-only RBAC guard)
+      if (isOwner) {
+        const lateStmts = [];
+        for (const sl of slpRows.slice(-7)) {
+          if (sl.meta.bedMin == null) continue;
+          const bedTs = Date.parse(sl.day + 'T00:00:00Z') + (sl.meta.bedMin > 720 ? sl.meta.bedMin - 1440 : sl.meta.bedMin) * 6e4;
+          for (const s of sess) {
+            const endTs = s.ts + (s.dur_s || 0) * 1e3, diff = bedTs - endTs;
+            if (diff >= 0 && diff <= 108e5) {
+              const offH = -(diff / 36e5).toFixed(1);
+              if (!factors.some(f => f.day === sl.day && f.key === `late_train:${offH}`))
+                lateStmts.push([`INSERT OR IGNORE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'factor',?,1,?,3)`, [sl.day, `late_train:${offH}`, JSON.stringify({ off_h: +offH, sid: s.id, auto: true })]]);
+            }
           }
         }
+        if (lateStmts.length) db.batch(lateStmts, ['daily_bio']).catch(() => {});
       }
-      if (lateStmts.length) db.batch(lateStmts, ['daily_bio']).catch(() => {});
 
       // --- 3-Tier Cross-Modality Load & 60d Z-Scores ---
       const loadByDay = new Map(), minByDay = new Map();
@@ -436,7 +531,7 @@ export default function init(ctx) {
         reason: ctxFlags.includes('illness') ? 'Illness logged' : ctxFlags.includes('injury') ? 'Injury context active' : `Low readiness (${score}/100)`,
         items: plannedToday
       } : null;
-      const rSig = reschedOffer ? `${today}:${reschedOffer.reason}:${plannedToday.map(x => x.id).join(',')}` : '';
+      const rSig = reschedOffer && canPlan() ? `${today}:${reschedOffer.reason}:${plannedToday.map(x => x.id).join(',')}` : '';
       if (rSig && rSig !== lastReschedSig) {
         lastReschedSig = rSig;
         ui.toast(`${reschedOffer.reason} — ${plannedToday.length} planned workout(s) can be shifted`);
@@ -465,43 +560,46 @@ export default function init(ctx) {
       sleepSnap.val = { list: [...slpRows].reverse().slice(0, 21), scs, jetlag, avgH, avgLat, factors, prefs: sPrefs, alarmCtx };
       state.alarmPolicy = effAlarm;
 
-      const alarmSig = JSON.stringify({ ...effAlarm, phone: Boolean(state.phoneId) });
-      if (alarmSig !== lastAlarmSig) {
-        lastAlarmSig = alarmSig;
-        mesh?.rpc?.('notify', 'alarmSync', [effAlarm]).catch?.(() => {});
-        notify?.alarmSync?.(effAlarm);
-      }
+      // Prevent syncing athlete OS alarms/reminders onto delegated Coach or Clinician devices
+      if (isOwner) {
+        const alarmSig = JSON.stringify({ ...effAlarm, phone: Boolean(state.phoneId) });
+        if (alarmSig !== lastAlarmSig) {
+          lastAlarmSig = alarmSig;
+          mesh?.rpc?.('notify', 'alarmSync', [effAlarm]).catch?.(() => {});
+          notify?.alarmSync?.(effAlarm);
+        }
 
-      const windTarget = al.enabled ? autoWind : sPrefs.wind;
-      const remSig = sPrefs.rem ? `${windTarget}|${sPrefs.wake}` : 'off';
-      if (remSig !== lastRemSig) {
-        lastRemSig = remSig;
-        if (!sPrefs.rem) {
-          mesh?.rpc?.('notify', 'cancel', [['jitai:sleep_wind', 'jitai:sleep_wake']]).catch?.(() => {});
-          notify?.cancel?.(['jitai:sleep_wind', 'jitai:sleep_wake']);
-        } else {
+        const windTarget = al.enabled ? autoWind : sPrefs.wind;
+        const remSig = sPrefs.rem ? `${windTarget}|${sPrefs.wake}` : 'off';
+        if (remSig !== lastRemSig) {
+          lastRemSig = remSig;
+          if (!sPrefs.rem) {
+            mesh?.rpc?.('notify', 'cancel', [['jitai:sleep_wind', 'jitai:sleep_wake']]).catch?.(() => {});
+            notify?.cancel?.(['jitai:sleep_wind', 'jitai:sleep_wake']);
+          } else {
+            proposeJitai({
+              id: 'sleep_wind', prio: 2, baseMin: toMin(windTarget), scheduleOnly: true, allowMuted: true,
+              title: 'Wind-Down Reminder', body: `Dim screens and cool room before Quiet Hours (${fmtMin(bedM)}).`,
+              action: { view: 'sleep-suite' }
+            });
+            proposeJitai({
+              id: 'sleep_wake', prio: 1, baseMin: toMin(sPrefs.wake), scheduleOnly: true, allowMuted: true, bypassQuiet: true,
+              title: 'Consistent Wake Anchor', body: `Target wake ${sPrefs.wake} to anchor Sleep Consistency.`,
+              action: { view: 'sleep-suite' }
+            });
+          }
+        }
+
+        if (jetlag > 45 && lastJetlagDay !== today) {
+          lastJetlagDay = today;
           proposeJitai({
-            id: 'sleep_wind', prio: 2, baseMin: toMin(windTarget), scheduleOnly: true, allowMuted: true,
-            title: 'Wind-Down Reminder', body: `Dim screens and cool room before Quiet Hours (${fmtMin(bedM)}).`,
-            action: { view: 'sleep-suite' }
-          });
-          proposeJitai({
-            id: 'sleep_wake', prio: 1, baseMin: toMin(sPrefs.wake), scheduleOnly: true, allowMuted: true, bypassQuiet: true,
-            title: 'Consistent Wake Anchor', body: `Target wake ${sPrefs.wake} to anchor Sleep Consistency.`,
+            id: 'sleep_jetlag', prio: 2, baseMin: normMin(bedM - 90), allowMuted: true,
+            title: `Social Jetlag (${jetlag}m)`,
+            body: `Anchor wake time within 30m of weekdays and aim for bed near ${fmtMin(bedM)}.`,
+            ctxGate: () => sleepSnap.val.jetlag > 45,
             action: { view: 'sleep-suite' }
           });
         }
-      }
-
-      if (jetlag > 45 && lastJetlagDay !== today) {
-        lastJetlagDay = today;
-        proposeJitai({
-          id: 'sleep_jetlag', prio: 2, baseMin: normMin(bedM - 90), allowMuted: true,
-          title: `Social Jetlag (${jetlag}m)`,
-          body: `Anchor wake time within 30m of weekdays and aim for bed near ${fmtMin(bedM)}.`,
-          ctxGate: () => sleepSnap.val.jetlag > 45,
-          action: { view: 'sleep-suite' }
-        });
       }
 
       // --- AR(1) Prewhitened + BH-FDR Insights (n >= 28) ---
@@ -524,10 +622,15 @@ export default function init(ctx) {
       for (let i = 0; i < mT; i++) rawDiag[i].q = Math.min(1, rawDiag[i].p * mT / (i + 1));
       for (let i = mT - 2; i >= 0; i--) rawDiag[i].q = Math.min(rawDiag[i].q, rawDiag[i + 1].q);
       rawDiag.forEach(d => { d.q = +d.q.toFixed(4); });
-      const takeaways = rawDiag.filter(d => d.q <= 0.10).map(d =>
+      const sigTakeaways = rawDiag.filter(d => d.q <= 0.10).map(d =>
         `Higher training load correlates ${d.r > 0 ? 'positively' : 'negatively'} with next-day ${d.label} (r=${d.r}, FDR q=${d.q}).`
       );
-      const insObj = { ready: mT > 0, nMax, takeaways: takeaways.length ? takeaways : [mT ? 'No statistically robust load-to-biometric lag (q <= 0.10) yet.' : `Need 28+ paired days (${nMax}/28 collected).`], diag: rawDiag };
+      const fallbackMsg = mT ? 'No statistically robust load-to-biometric lag (q <= 0.10) yet.' : `Need 28+ paired days (${nMax}/28 collected).`;
+      const insObj = {
+        ready: mT > 0, nMax, sigCount: sigTakeaways.length,
+        takeaways: sigTakeaways.length ? sigTakeaways : [fallbackMsg],
+        diag: rawDiag
+      };
       insightSnap.val = insObj; state.loadInsights = insObj;
 
       // --- Body 7d Median & Steps ---
@@ -580,10 +683,14 @@ export default function init(ctx) {
           h.div({ style: `width:${(v / zSum * 100).toFixed(1)}%;background:${zCols[i]}`, title: `Z${i + 1}: ${Math.round(v / 60)}m` })
         ))
       ) : null,
-      h.label(h.input({
+      canOwn() ? h.label(h.input({
         type: 'checkbox', checked: reportMute,
-        onchange: async e => { reportMute = e.target.checked; await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('report_mute',?)`, [reportMute ? '1' : '0'], ['kv_cfg']); }
-      }), ' Mute auto-open report sheets')
+        onchange: async e => {
+          if (!canOwn()) return;
+          reportMute = e.target.checked;
+          await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('report_mute',?)`, [reportMute ? '1' : '0'], ['kv_cfg']);
+        }
+      }), ' Mute auto-open report sheets') : null
     ));
   };
 
@@ -615,8 +722,11 @@ export default function init(ctx) {
   // --- FACET RENDERS ---
   const renderHomeReadiness = () => h.div({ style: 'display:grid;gap:8px' },
     () => {
-      const r = readySnap.val, l = loadSnap.val, m = musSnap.val.now, pNudge = state.jitaiPassive;
+      const r = readySnap.val, l = loadSnap.val, m = musSnap.val.now, ins = insightSnap.val;
+      const isOwner = canOwn(), mayPlan = canPlan(), pro = hasPro(), pNudge = isOwner ? state.jitaiPassive : null;
+      const showAhaTeaser = isOwner && !pro && !isWorkoutActive() && ins.sigCount > 1 && Date.now() > paywallSnoozeTs.val;
       const saveCheckIn = async (val, flag) => {
+        if (!canOwn()) return;
         const nextCtx = flag ? (r.ctx.includes(flag) ? r.ctx.filter(x => x !== flag) : [...r.ctx, flag]) : r.ctx;
         await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'readiness','main',?,?,1)`,
           [isoDay(), val ?? r.subj ?? 3, JSON.stringify({ ctx: nextCtx })], ['daily_bio']);
@@ -624,25 +734,36 @@ export default function init(ctx) {
         events.emit('biometrics:daily', { day: isoDay(), kind: 'readiness' });
       };
       return h.div({ style: 'display:grid;gap:6px' },
-        h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline' },
-          h.b(`Readiness ${r.score}/100`), h.small(`${l.wkLoad} AU · ${l.whoMin}m WHO · EWMA ${l.ratio}x`)
+        h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap' },
+          h.span(h.b(`Readiness ${r.score}/100`), !isOwner ? h.small({ style: 'margin-left:6px;color:#f59e0b' }, `[${state.activeRole || 'read-only'}]`) : null),
+          h.small(`${l.wkLoad} AU · ${l.whoMin}m WHO · EWMA ${l.ratio}x`)
         ),
         h.small(r.text, r.lutealAdj ? ' · Luteal +0.35 SD adjusted' : ''),
         h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;align-items:center' },
-          h.small('Feel:'), ...[1, 2, 3, 4, 5].map(v => h.button({ 'data-on': () => r.subj === v, style: 'padding:2px 7px', onclick: () => saveCheckIn(v) }, String(v))),
-          ...CONTEXTS.map(c => h.button({ 'data-on': () => r.ctx.includes(c), style: 'padding:2px 6px;font-size:11px', onclick: () => saveCheckIn(null, c) }, c))
+          h.small('Feel:'), ...[1, 2, 3, 4, 5].map(v => h.button({ 'data-on': () => r.subj === v, disabled: !isOwner, style: 'padding:2px 7px', onclick: () => saveCheckIn(v) }, String(v))),
+          ...CONTEXTS.map(c => h.button({ 'data-on': () => r.ctx.includes(c), disabled: !isOwner, style: 'padding:2px 6px;font-size:11px', onclick: () => saveCheckIn(null, c) }, c))
         ),
         r.reschedOffer ? h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:6px;border-color:#f59e0b' },
           h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
             h.b('Soft Reschedule Suggestion'), h.small(r.reschedOffer.reason)
           ),
           h.small(`${r.reschedOffer.items.length} planned workout(s) today (${r.reschedOffer.items.map(x => jParse(x.spec, {}).title || x.kind).join(', ')}).`),
-          h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+          mayPlan ? h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
             h.button({ 'data-on': 'true', style: 'padding:2px 8px;font-size:12px', onclick: () => applySoftResched(r.reschedOffer.items, false) }, 'Shift +1d'),
             h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => applySoftResched(r.reschedOffer.items, true) }, 'Swap to Recovery'),
             h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => { reschedDismissDay = isoDay(); readySnap.val = { ...r, reschedOffer: null }; } }, 'Keep Plan')
-          )
+          ) : h.small('Read-only clinical view — schedule changes disabled.')
         ) : null,
+        showAhaTeaser ? (() => {
+          const ph = resolveProPrice();
+          return h.div({ class: 'pk-card', style: 'padding:6px 8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap' },
+            h.small(`${ins.sigCount - 1} more personal load-recovery correlation${ins.sigCount - 1 > 1 ? 's' : ''} + 60d Z-Score ready`),
+            h.div({ style: 'display:flex;gap:4px;align-items:center' },
+              h.button({ 'data-on': 'true', style: 'padding:2px 8px;font-size:11px', onclick: () => { state.activeView = 'load-insights'; } }, `Preview · ${ph.label}`),
+              h.button({ style: 'padding:2px 6px;font-size:11px', title: 'Snooze 24h', onclick: snoozeTeaser24h }, '×')
+            )
+          );
+        })() : null,
         pNudge ? h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:6px;border-color:var(--ac)' },
           h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
             h.b(pNudge.title), h.small(pNudge.reason ? `Quiet (${pNudge.reason})` : 'Smart Reminder')
@@ -662,22 +783,22 @@ export default function init(ctx) {
   );
 
   const renderStepsWidget = () => () => {
-    const s = stepSnap.val, pct = Math.min(100, Math.round(s.today / Math.max(1, s.target) * 100));
+    const s = stepSnap.val, pct = Math.min(100, Math.round(s.today / Math.max(1, s.target) * 100)), isOwner = canOwn();
     const openDetail = () => {
-      const tIn = h.input({ type: 'number', value: s.target, style: 'width:84px' });
+      const tIn = h.input({ type: 'number', value: s.target, disabled: !isOwner, style: 'width:84px' });
       const sh = ui.sheet(h.div({ style: 'display:grid;gap:8px' },
         h.h3({ style: 'margin:0' }, 'Daily Steps'),
-        h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+        isOwner ? h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
           h.label('Target ', tIn),
           h.label(h.input({
             type: 'checkbox', checked: s.showStreak,
-            onchange: async e => { await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('step_cfg',?)`, [JSON.stringify({ target: +tIn.value || 8000, showStreak: e.target.checked })], ['kv_cfg']); }
+            onchange: async e => { if (!canOwn()) return; await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('step_cfg',?)`, [JSON.stringify({ target: +tIn.value || 8000, showStreak: e.target.checked })], ['kv_cfg']); }
           }), ' Show streak'),
           h.button({
             'data-on': 'true',
-            onclick: async () => { await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('step_cfg',?)`, [JSON.stringify({ target: +tIn.value || 8000, showStreak: s.showStreak })], ['kv_cfg']); sh.close(); }
+            onclick: async () => { if (!canOwn()) return; await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('step_cfg',?)`, [JSON.stringify({ target: +tIn.value || 8000, showStreak: s.showStreak })], ['kv_cfg']); sh.close(); }
           }, 'Save')
-        ),
+        ) : h.small(`Target: ${s.target.toLocaleString()} steps (read-only)`),
         ...s.hist.map(x => h.div({ style: 'display:flex;justify-content:space-between;font-size:13px' }, h.span(x.day), h.b(`${x.steps.toLocaleString()} steps`)))
       ));
     };
@@ -696,6 +817,7 @@ export default function init(ctx) {
       class: 'pk-card', style: 'display:grid;gap:8px',
       onsubmit: async e => {
         e.preventDefault();
+        if (!canOwn()) return;
         const fd = Object.fromEntries(new FormData(f)), bedMin = toMin(fd.bed), wakeMin = toMin(fd.wake);
         const latMin = +fd.lat || 0, awakeMin = +fd.awake || 0;
         const net = Math.max(0, ((wakeMin - bedMin + 1440) % 1440) - latMin - awakeMin), nap = net < 240;
@@ -725,13 +847,15 @@ export default function init(ctx) {
     );
     return h.div({ style: 'display:grid;gap:12px' },
       () => {
-        const s = sleepSnap.val, p = s.prefs, al = p.alarm, ac = s.alarmCtx, ns = nightstand.val;
+        const s = sleepSnap.val, p = s.prefs, al = p.alarm, ac = s.alarmCtx, ns = nightstand.val, isOwner = canOwn();
         const savePrefs = async next => {
+          if (!canOwn()) return;
           const merged = { ...p, ...next };
           lastAlarmSig = ''; lastRemSig = '';
           await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('sleep_prefs',?)`, [JSON.stringify(merged)], ['kv_cfg']);
         };
         const saveAlarm = patch => {
+          if (!canOwn()) return;
           const nextAl = { ...al, ...patch };
           const nextWind = fmtMin(nextAl.deadlineMin - 480 - (p.windDownMin || 45));
           return savePrefs({ alarm: nextAl, wake: fmtMin(nextAl.deadlineMin), wind: nextWind });
@@ -748,26 +872,26 @@ export default function init(ctx) {
           ) : null,
           h.div({ class: 'pk-card', style: 'display:grid;gap:6px;padding:8px' },
             h.div({ style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px' },
-              h.label(h.input({ type: 'checkbox', checked: al.enabled, onchange: e => saveAlarm({ enabled: e.target.checked }) }), h.b(' Smart Alarm & Wake-Window')),
+              h.label(h.input({ type: 'checkbox', checked: al.enabled, disabled: !isOwner, onchange: e => saveAlarm({ enabled: e.target.checked }) }), h.b(' Smart Alarm & Wake-Window')),
               h.small(ac.strictLock ? 'Locked: Strict Deadline (race/travel)' : al.enabled ? `Window ${fmtMin(al.deadlineMin - ac.effective.windowMin)}–${fmtMin(al.deadlineMin)} · Wind-down ${ac.autoWind}` : 'Off')
             ),
             h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px' },
-              h.label('Deadline ', h.input({ type: 'time', value: fmtMin(al.deadlineMin), onchange: e => saveAlarm({ deadlineMin: toMin(e.target.value), skipDay: '' }) })),
-              h.label('Win(m) ', h.input({ type: 'number', min: 0, max: 45, step: 5, value: al.windowMin, style: 'width:54px', onchange: e => saveAlarm({ windowMin: Math.max(0, Math.min(45, +e.target.value || 0)) }) })),
-              h.select({ onchange: e => saveAlarm({ sensorMode: e.target.value }) }, ...[['auto', 'Auto sensor'], ['staged_os', 'Staged OS'], ['strict', 'Strict']].map(([v, l]) => h.option({ value: v, selected: al.sensorMode === v }, l))),
-              h.select({ onchange: e => saveAlarm({ snooze: e.target.value }) }, ...[['off', 'No snooze'], ['single5', '1×5m cap'], ['ramp', 'Gentle ramp']].map(([v, l]) => h.option({ value: v, selected: al.snooze === v }, l))),
-              h.label('Ramp(s) ', h.input({ type: 'number', min: 10, max: 120, value: al.rampS, style: 'width:56px', onchange: e => saveAlarm({ rampS: Math.max(10, Math.min(120, +e.target.value || 45)) }) }))
+              h.label('Deadline ', h.input({ type: 'time', value: fmtMin(al.deadlineMin), disabled: !isOwner, onchange: e => saveAlarm({ deadlineMin: toMin(e.target.value), skipDay: '' }) })),
+              h.label('Win(m) ', h.input({ type: 'number', min: 0, max: 45, step: 5, value: al.windowMin, disabled: !isOwner, style: 'width:54px', onchange: e => saveAlarm({ windowMin: Math.max(0, Math.min(45, +e.target.value || 0)) }) })),
+              h.select({ disabled: !isOwner, onchange: e => saveAlarm({ sensorMode: e.target.value }) }, ...[['auto', 'Auto sensor'], ['staged_os', 'Staged OS'], ['strict', 'Strict']].map(([v, l]) => h.option({ value: v, selected: al.sensorMode === v }, l))),
+              h.select({ disabled: !isOwner, onchange: e => saveAlarm({ snooze: e.target.value }) }, ...[['off', 'No snooze'], ['single5', '1×5m cap'], ['ramp', 'Gentle ramp']].map(([v, l]) => h.option({ value: v, selected: al.snooze === v }, l))),
+              h.label('Ramp(s) ', h.input({ type: 'number', min: 10, max: 120, value: al.rampS, disabled: !isOwner, style: 'width:56px', onchange: e => saveAlarm({ rampS: Math.max(10, Math.min(120, +e.target.value || 45)) }) }))
             ),
             h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;align-items:center' },
-              ...DAYS_LBL.map((d, i) => h.button({ 'data-on': () => Boolean((al.daysMask >> i) & 1), style: 'padding:2px 6px;font-size:11px', onclick: () => saveAlarm({ daysMask: al.daysMask ^ (1 << i) }) }, d)),
-              h.label({ style: 'margin-left:6px;font-size:12px' }, h.input({ type: 'checkbox', checked: al.promptHrvOnWake, onchange: e => saveAlarm({ promptHrvOnWake: e.target.checked }) }), ' Morning HRV handoff'),
-              h.label({ style: 'font-size:12px' }, ' Max drift(m) ', h.input({ type: 'number', min: 15, max: 90, value: al.maxJetlagShiftMin, style: 'width:50px', onchange: e => saveAlarm({ maxJetlagShiftMin: Math.max(15, Math.min(90, +e.target.value || 45)) }) }))
+              ...DAYS_LBL.map((d, i) => h.button({ 'data-on': () => Boolean((al.daysMask >> i) & 1), disabled: !isOwner, style: 'padding:2px 6px;font-size:11px', onclick: () => saveAlarm({ daysMask: al.daysMask ^ (1 << i) }) }, d)),
+              h.label({ style: 'margin-left:6px;font-size:12px' }, h.input({ type: 'checkbox', checked: al.promptHrvOnWake, disabled: !isOwner, onchange: e => saveAlarm({ promptHrvOnWake: e.target.checked }) }), ' Morning HRV handoff'),
+              h.label({ style: 'font-size:12px' }, ' Max drift(m) ', h.input({ type: 'number', min: 15, max: 90, value: al.maxJetlagShiftMin, disabled: !isOwner, style: 'width:50px', onchange: e => saveAlarm({ maxJetlagShiftMin: Math.max(15, Math.min(90, +e.target.value || 45)) }) }))
             ),
-            ac.bridgeMin != null ? h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#f59e0b' },
+            isOwner && ac.bridgeMin != null ? h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#f59e0b' },
               h.span(`Wake shifts ${ac.driftMin}m from 14d anchor (> ${al.maxJetlagShiftMin}m SCS cap).`),
               h.button({ style: 'padding:2px 8px', onclick: () => { saveAlarm({ deadlineMin: ac.bridgeMin }); ui.toast(`Bridged wake to ${fmtMin(ac.bridgeMin)}`); } }, `Bridge Wake (${fmtMin(ac.bridgeMin)})`)
             ) : null,
-            ac.recoveryOffer ? h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ac)' },
+            isOwner && ac.recoveryOffer ? h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ac)' },
               h.span(readySnap.val.ctx.includes('illness') ? 'Illness active — suspend next non-essential alarm?' : `Low 7d sleep (${s.avgH}h) — widen wake window?`),
               h.button({
                 style: 'padding:2px 8px',
@@ -776,7 +900,7 @@ export default function init(ctx) {
                   : (saveAlarm({ windowMin: 45, deadlineMin: normMin(al.deadlineMin + 30) }), ui.toast('Recovery Shift applied (+30m / 45m window)'))
               }, 'Recovery Shift')
             ) : null,
-            !state.phoneId && al.enabled ? h.div({ style: 'display:grid;gap:6px;padding-top:4px;border-top:1px dashed #8884;font-size:12px' },
+            isOwner && !state.phoneId && al.enabled ? h.div({ style: 'display:grid;gap:6px;padding-top:4px;border-top:1px dashed #8884;font-size:12px' },
               h.small('Web fallback (no companion paired): keep plugged in & tab open for Nightstand arousal wake.'),
               ns.ringing ? h.div({ style: 'display:flex;gap:8px;align-items:center' },
                 h.b(`Wake (${ns.trigger})`),
@@ -789,28 +913,29 @@ export default function init(ctx) {
             ) : null
           ),
           h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
-            h.label(h.input({ type: 'checkbox', checked: p.rem, onchange: e => savePrefs({ rem: e.target.checked }) }), ' Circadian Reminders (JITAI)'),
-            h.input({ type: 'time', value: p.wind, onchange: e => savePrefs({ wind: e.target.value }) }),
-            h.input({ type: 'time', value: p.wake, onchange: e => savePrefs({ wake: e.target.value }) })
+            h.label(h.input({ type: 'checkbox', checked: p.rem, disabled: !isOwner, onchange: e => savePrefs({ rem: e.target.checked }) }), ' Circadian Reminders (JITAI)'),
+            h.input({ type: 'time', value: p.wind, disabled: !isOwner, onchange: e => savePrefs({ wind: e.target.value }) }),
+            h.input({ type: 'time', value: p.wake, disabled: !isOwner, onchange: e => savePrefs({ wake: e.target.value }) })
           ),
           h.details(h.summary('Bedroom Environment Checklist'),
             h.div({ style: 'display:grid;gap:4px;margin-top:6px' }, ...BED_CHECKS.map((lbl, i) => h.label(
-              h.input({ type: 'checkbox', checked: Boolean((p.mask >> i) & 1), onchange: () => savePrefs({ mask: p.mask ^ (1 << i) }) }), ` ${lbl}`
+              h.input({ type: 'checkbox', checked: Boolean((p.mask >> i) & 1), disabled: !isOwner, onchange: () => savePrefs({ mask: p.mask ^ (1 << i) }) }), ` ${lbl}`
             )))
           )
         );
       },
-      f,
-      h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+      () => canOwn() ? f : h.small({ class: 'pk-card' }, `Read-only sleep view (${state.activeRole || 'delegated'}) — manual logging disabled.`),
+      () => canOwn() ? h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         h.b('Pre-Sleep Factors (Tap to Log Today)'),
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...FACTORS.map(([k, off]) => h.button({
           onclick: async () => {
+            if (!canOwn()) return;
             await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'factor',?,1,?,1)`,
               [isoDay(), `${k}:${off}`, JSON.stringify({ off_h: off, key: k })], ['daily_bio']);
             ui.toast(`Logged ${k} (${off}h before bed)`);
           }
         }, `${k} (${off}h)`)))
-      ),
+      ) : null,
       h.div({ class: 'pk-card', style: 'display:grid;gap:4px' },
         h.b('Sleep History'),
         () => h.div({ style: 'display:grid;gap:4px' }, ...sleepSnap.val.list.map(r => h.div({ style: 'display:flex;justify-content:space-between;font-size:13px' },
@@ -824,6 +949,7 @@ export default function init(ctx) {
   const renderRecovery = () => {
     const svgHost = h.div();
     const startCooldown = (steps, sport) => {
+      if (!canOwn()) return;
       coolClockOff?.(); let idx = 0, rem = steps[0][1], lastMs = Date.now();
       coolStep.val = steps[0][0]; coolRem.val = rem;
       coolClockOff = clock(async now => {
@@ -833,12 +959,14 @@ export default function init(ctx) {
           if (++idx < steps.length) { rem = steps[idx][1]; coolStep.val = steps[idx][0]; audio.say(coolStep.val); }
           else {
             coolClockOff?.(); coolClockOff = null; coolStep.val = 'Cooldown complete';
-            const dur = steps.reduce((a, b) => a + b[1], 0);
-            await db.exec(`INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,metrics,details,src) VALUES(?,?,?,?,'recovery',?,1,'{}','{}','live')`,
-              [`rec_${Date.now()}`, isoDay(), Date.now(), dur, sport || 'mobility'], ['sessions']);
-            clearRecNudge();
-            recordJitai('recovery_check', 'acted', { via: 'cooldown' });
-            ui.toast('Cooldown logged');
+            if (canOwn()) {
+              const dur = steps.reduce((a, b) => a + b[1], 0);
+              await db.exec(`INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,metrics,details,src) VALUES(?,?,?,?,'recovery',?,1,'{}','{}','live')`,
+                [`rec_${Date.now()}`, isoDay(), Date.now(), dur, sport || 'mobility'], ['sessions']);
+              clearRecNudge();
+              recordJitai('recovery_check', 'acted', { via: 'cooldown' });
+              ui.toast('Cooldown logged');
+            }
           }
         }
       });
@@ -863,28 +991,32 @@ export default function init(ctx) {
       ),
       h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.b('Soreness (Tap 0–3) & Hard Sets'),
-        () => h.div({ style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:6px' }, ...MUSCLES.map(m => {
-          const cur = musSnap.val.sore[m] || { sev: 0, sets: 0 }, rec = musSnap.val.now[m] ?? 100;
-          const saveS = async (sev, sets) => {
-            await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'soreness',?,?,?,1)`,
-              [isoDay(), m, sev, JSON.stringify({ sets, sessionId: musSnap.val.latestSess?.day === isoDay() ? musSnap.val.latestSess.id : null })], ['daily_bio']);
-            clearRecNudge();
-            recordJitai('recovery_check', 'acted', { via: 'soreness' });
-          };
-          return h.div({ class: 'pk-card', style: `padding:6px;display:flex;justify-content:space-between;align-items:center;border-color:${['#8884', '#10b981', '#f59e0b', '#ef4444'][cur.sev]}` },
-            h.span({ style: 'cursor:pointer', onclick: () => saveS((cur.sev + 1) % 4, cur.sets) }, h.b(m), h.div(h.small(`${rec}% · S${cur.sev}`))),
-            h.button({ style: 'padding:2px 6px', onclick: () => saveS(cur.sev, cur.sets + 1) }, `+${cur.sets}`)
-          );
-        }))
+        () => {
+          const isOwner = canOwn();
+          return h.div({ style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:6px' }, ...MUSCLES.map(m => {
+            const cur = musSnap.val.sore[m] || { sev: 0, sets: 0 }, rec = musSnap.val.now[m] ?? 100;
+            const saveS = async (sev, sets) => {
+              if (!canOwn()) return;
+              await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'soreness',?,?,?,1)`,
+                [isoDay(), m, sev, JSON.stringify({ sets, sessionId: musSnap.val.latestSess?.day === isoDay() ? musSnap.val.latestSess.id : null })], ['daily_bio']);
+              clearRecNudge();
+              recordJitai('recovery_check', 'acted', { via: 'soreness' });
+            };
+            return h.div({ class: 'pk-card', style: `padding:6px;display:flex;justify-content:space-between;align-items:center;border-color:${['#8884', '#10b981', '#f59e0b', '#ef4444'][cur.sev]}` },
+              h.span({ style: isOwner ? 'cursor:pointer' : 'default', onclick: () => isOwner && saveS((cur.sev + 1) % 4, cur.sets) }, h.b(m), h.div(h.small(`${rec}% · S${cur.sev}`))),
+              h.button({ style: 'padding:2px 6px', disabled: !isOwner, onclick: () => saveS(cur.sev, cur.sets + 1) }, `+${cur.sets}`)
+            );
+          }));
+        }
       ),
       () => {
-        const s = musSnap.val.latestSess, key = PROTOCOLS[s?.sport] ? s.sport : (PROTOCOLS[s?.kind] ? s.kind : 'mobility'), steps = PROTOCOLS[key];
+        const s = musSnap.val.latestSess, key = PROTOCOLS[s?.sport] ? s.sport : (PROTOCOLS[s?.kind] ? s.kind : 'mobility'), steps = PROTOCOLS[key], isOwner = canOwn();
         return h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
           h.div({ style: 'display:flex;justify-content:space-between;align-items:center' },
             h.b(`Recovery Protocol (${key})`),
-            h.button({ 'data-on': 'true', onclick: () => coolClockOff ? (coolClockOff(), coolClockOff = null, coolRem.val = 0) : startCooldown(steps, key) }, () => coolRem.val ? `${coolStep.val} (${coolRem.val}s)` : 'Start Cooldown')
+            h.button({ 'data-on': 'true', disabled: !isOwner, onclick: () => coolClockOff ? (coolClockOff(), coolClockOff = null, coolRem.val = 0) : startCooldown(steps, key) }, () => coolRem.val ? `${coolStep.val} (${coolRem.val}s)` : 'Start Cooldown')
           ),
-          ...steps.map(([txt, sec]) => h.label(h.input({ type: 'checkbox' }), ` ${txt} (${Math.round(sec / 60)}m)`))
+          ...steps.map(([txt, sec]) => h.label(h.input({ type: 'checkbox', disabled: !isOwner }), ` ${txt} (${Math.round(sec / 60)}m)`))
         );
       }
     );
@@ -894,12 +1026,12 @@ export default function init(ctx) {
     const zHost = h.div();
     return h.div({ style: 'display:grid;gap:12px' },
       () => {
-        const l = loadSnap.val;
+        const l = loadSnap.val, pro = hasPro(), isOwner = canOwn(), ph = resolveProPrice();
         return h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
           h.b('3-Tier Cross-Modality Load'),
           h.div(`Tier 1 (Weekly): ${l.wkLoad} AU · ${l.whoMin} WHO active min (${l.activeDays} active days)`),
           h.div(`Tier 2 (EWMA): 7d ${l.ew7} vs 28d ${l.ew28} (Ratio ${l.ratio}x — steady pacing)`),
-          capabilities.has('opt-in:pro-lab') ? (() => {
+          pro ? (() => {
             const pts = l.z60.map((z, i) => `${(i / 59 * 100).toFixed(1)},${(20 - Math.max(-3, Math.min(3, z)) * 5.5).toFixed(1)}`).join(' ');
             ui.slotSvg(zHost, `<svg viewBox="0 0 100 40" style="width:100%;height:76px;border:1px solid #8883;border-radius:8px"><line x1="0" y1="20" x2="100" y2="20" stroke="#8884" stroke-dasharray="2"/><polyline fill="none" stroke="#2563eb" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${pts}"/></svg>`);
             return h.div({ style: 'display:grid;gap:6px' },
@@ -911,19 +1043,48 @@ export default function init(ctx) {
                 )
               )
             );
-          })() : h.small('Enable Pro-Lab pack in Vault for Tier 3 60d z-score & Bio-Ledger.')
+          })() : isOwner ? h.div({ class: 'pk-card', style: 'padding:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' },
+            h.div(
+              h.b('Tier 3: 60-Day Rolling Z-Score & 14d Raw Bio-Ledger'),
+              ph.badge ? h.div(h.small(ph.badge)) : null
+            ),
+            h.button({ 'data-on': 'true', onclick: () => gatePro('tier3_load') }, `Unlock Pro-Lab · ${ph.label}`)
+          ) : h.small('Tier 3 (60d z-score & Raw Bio-Ledger) locked on this vault.')
         );
       },
       () => {
-        const ins = insightSnap.val;
-        return h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+        const ins = insightSnap.val, pro = hasPro(), isOwner = canOwn(), ph = resolveProPrice();
+        if (pro || !ins.ready) {
+          return h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+            h.b('Load-to-Biometric Insights (AR(1) + BH-FDR)'),
+            ...ins.takeaways.map(t => h.div(t)),
+            h.details(h.summary('Technical AR(1) / FDR Diagnostics'),
+              ins.diag.length ? h.table({ style: 'width:100%;font-size:12px;margin-top:6px' },
+                h.tr(h.th('Biometric'), h.th('n'), h.th('r'), h.th('p'), h.th('FDR q')),
+                ...ins.diag.map(d => h.tr(h.td(d.label), h.td(d.n), h.td(d.r), h.td(d.p), h.td(d.q)))
+              ) : h.small(`Waiting for 28+ paired days (${ins.nMax}/28).`)
+            )
+          );
+        }
+        // Surface A ("Aha-Moment"): First personal takeaway unlocked free; secondary correlations & full diagnostics gated
+        const remCount = Math.max(0, ins.sigCount - 1);
+        const teaserTitle = remCount > 0
+          ? `${remCount} more personal load-recovery correlation${remCount > 1 ? 's' : ''} + 60d Z-Score ready`
+          : `Full ${ins.diag.length}-signal AR(1)/FDR lag diagnostics + 60d Z-Score ready`;
+        return h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
           h.b('Load-to-Biometric Insights (AR(1) + BH-FDR)'),
-          ...ins.takeaways.map(t => h.div(t)),
-          h.details(h.summary('Technical AR(1) / FDR Diagnostics'),
-            ins.diag.length ? h.table({ style: 'width:100%;font-size:12px;margin-top:6px' },
-              h.tr(h.th('Biometric'), h.th('n'), h.th('r'), h.th('p'), h.th('FDR q')),
-              ...ins.diag.map(d => h.tr(h.td(d.label), h.td(d.n), h.td(d.r), h.td(d.p), h.td(d.q)))
-            ) : h.small(`Waiting for 28+ paired days (${ins.nMax}/28).`)
+          h.div(ins.takeaways[0]),
+          remCount > 0 ? h.div({ style: 'display:grid;gap:4px;filter:blur(3.5px);user-select:none;opacity:0.65', 'aria-hidden': 'true' },
+            ...Array.from({ length: remCount }, (_, i) => h.div(`Personal lag correlation #${i + 2} (${ins.diag[i + 1]?.label || 'Biometric'}) ready in Pro-Lab.`))
+          ) : null,
+          h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:6px;border-color:var(--ac)' },
+            h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap' },
+              h.b(teaserTitle),
+              ph.badge ? h.small(ph.badge) : null
+            ),
+            isOwner
+              ? h.button({ 'data-on': 'true', onclick: () => gatePro('ar1_aha') }, `Unlock Your Full Load-Recovery Matrix · ${ph.label}`)
+              : h.small('Pro-Lab diagnostics locked on this vault.')
           )
         );
       }
@@ -957,46 +1118,51 @@ export default function init(ctx) {
             ))
           );
         },
-        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
-          h.select({ onchange: e => { state.hrvMeta = { ...(state.hrvMeta || {}), posture: e.target.value }; } }, ...['seated', 'supine', 'standing'].map(p => h.option({ value: p }, p))),
-          mHrvIn, mRhrIn,
-          h.button({
-            'data-on': 'true',
-            onclick: async () => {
-              const v = +mHrvIn.value; if (!(v > 0)) return;
-              await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv','rmssd:manual',?,?,3)`,
-                [isoDay(), +Math.log(v).toFixed(4), JSON.stringify({ ...(state.hrvMeta || {}), rawMs: v, rhr: +mRhrIn.value || null, sqi: 100, src: 'manual' })], ['daily_bio']);
-              recordJitai('morning_hrv', 'acted', { via: 'manual' });
-              events.emit('biometrics:daily', { day: isoDay(), kind: 'hrv' });
-              mHrvIn.value = ''; ui.toast('Manual HRV saved');
-            }
-          }, 'Log HRV')
-        ),
-        h.details(h.summary('Advanced CSV R-R / Summary Import'),
-          h.div({ style: 'display:grid;gap:6px;margin-top:6px' }, csvIn, h.button({
-            onclick: async () => {
-              const lines = csvIn.value.trim().split(/\r?\n/).filter(Boolean), stmts = [];
-              const nums = csvIn.value.match(/\b\d+(?:\.\d+)?\b/g)?.map(Number) || [];
-              if (lines.length && /^\d{4}-\d{2}-\d{2}/.test(lines[0])) {
-                for (const l of lines) { const [d, v] = l.split(/[,;\t ]+/); if (+v > 0) stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv','rmssd:csv',?,?,3)`, [d, +Math.log(+v).toFixed(4), JSON.stringify({ rawMs: +v, sqi: 100, src: 'csv' })]]); }
-              } else {
-                const rr = nums.map(x => x > 0.25 && x < 2.2 ? x * 1000 : x).filter(x => x >= 250 && x <= 2200);
-                if (rr.length >= 20) stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv','rmssd:csv',NULL,?,3)`, [isoDay(), JSON.stringify({ ...(state.hrvMeta || {}), rr, src: 'csv' })]]);
+        () => canOwn() ? h.div({ style: 'display:grid;gap:8px' },
+          h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
+            h.select({ onchange: e => { state.hrvMeta = { ...(state.hrvMeta || {}), posture: e.target.value }; } }, ...['seated', 'supine', 'standing'].map(p => h.option({ value: p }, p))),
+            mHrvIn, mRhrIn,
+            h.button({
+              'data-on': 'true',
+              onclick: async () => {
+                if (!canOwn()) return;
+                const v = +mHrvIn.value; if (!(v > 0)) return;
+                await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv','rmssd:manual',?,?,3)`,
+                  [isoDay(), +Math.log(v).toFixed(4), JSON.stringify({ ...(state.hrvMeta || {}), rawMs: v, rhr: +mRhrIn.value || null, sqi: 100, src: 'manual' })], ['daily_bio']);
+                recordJitai('morning_hrv', 'acted', { via: 'manual' });
+                events.emit('biometrics:daily', { day: isoDay(), kind: 'hrv' });
+                mHrvIn.value = ''; ui.toast('Manual HRV saved');
               }
-              if (stmts.length) {
-                await db.batch(stmts, ['daily_bio']);
-                recordJitai('morning_hrv', 'acted', { via: 'csv' });
-                csvIn.value = ''; ui.toast(`Imported ${stmts.length} HRV record(s)`);
+            }, 'Log HRV')
+          ),
+          h.details(h.summary('Advanced CSV R-R / Summary Import'),
+            h.div({ style: 'display:grid;gap:6px;margin-top:6px' }, csvIn, h.button({
+              onclick: async () => {
+                if (!canOwn()) return;
+                const lines = csvIn.value.trim().split(/\r?\n/).filter(Boolean), stmts = [];
+                const nums = csvIn.value.match(/\b\d+(?:\.\d+)?\b/g)?.map(Number) || [];
+                if (lines.length && /^\d{4}-\d{2}-\d{2}/.test(lines[0])) {
+                  for (const l of lines) { const [d, v] = l.split(/[,;\t ]+/); if (+v > 0) stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv','rmssd:csv',?,?,3)`, [d, +Math.log(+v).toFixed(4), JSON.stringify({ rawMs: +v, sqi: 100, src: 'csv' })]]); }
+                } else {
+                  const rr = nums.map(x => x > 0.25 && x < 2.2 ? x * 1000 : x).filter(x => x >= 250 && x <= 2200);
+                  if (rr.length >= 20) stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv','rmssd:csv',NULL,?,3)`, [isoDay(), JSON.stringify({ ...(state.hrvMeta || {}), rr, src: 'csv' })]]);
+                }
+                if (stmts.length) {
+                  await db.batch(stmts, ['daily_bio']);
+                  recordJitai('morning_hrv', 'acted', { via: 'csv' });
+                  csvIn.value = ''; ui.toast(`Imported ${stmts.length} HRV record(s)`);
+                }
               }
-            }
-          }, 'Import CSV'))
-        )
+            }, 'Import CSV'))
+          )
+        ) : null
       ),
       h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.b('Body Composition (7d Rolling Median)'),
-        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, wIn, bfIn, waistIn, h.button({
+        () => canOwn() ? h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, wIn, bfIn, waistIn, h.button({
           'data-on': 'true',
           onclick: async () => {
+            if (!canOwn()) return;
             const w = +wIn.value; if (!(w > 0)) return;
             const bf = bfIn.value ? +bfIn.value : null, lbm = bf != null ? +(w * (1 - bf / 100)).toFixed(1) : null;
             await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'body','weight',?,?,1)`,
@@ -1004,7 +1170,7 @@ export default function init(ctx) {
             events.emit('biometrics:daily', { day: isoDay(), kind: 'body', w, lbm });
             wIn.value = bfIn.value = waistIn.value = ''; ui.toast('Body check-in saved');
           }
-        }, 'Log')),
+        }, 'Log')) : null,
         () => {
           const b = bodySnap.val;
           if (b.med7.length >= 2) {
@@ -1026,6 +1192,7 @@ export default function init(ctx) {
   const onNotifAction = async a => {
     const type = String(a?.type || a?.action || '');
     if (type === 'alarm:dismiss') {
+      if (!canOwn()) return;
       const ts = a?.ts || Date.now(), d = new Date(ts), day = isoDay(ts);
       const wakeMin = d.getHours() * 60 + d.getMinutes();
       const patch = { alarmFiredMin: wakeMin, trigger: a?.trigger || a?.data?.trigger || 'deadline', snoozes: Number(a?.snoozes ?? a?.data?.snoozes ?? 0) };
@@ -1061,8 +1228,11 @@ export default function init(ctx) {
   });
 
   events.on('db:changed', tags => {
-    if (tags.includes('*') || tags.includes('daily_bio') || tags.includes('sessions') || tags.includes('schedule') || tags.includes('kv_cfg')) recompute();
+    if (tags.includes('*') || tags.includes('vault_items')) entRev.val++;
+    if (tags.includes('*') || tags.includes('daily_bio') || tags.includes('sessions') || tags.includes('schedule') || tags.includes('kv_cfg') || tags.includes('vault_items')) recompute();
   });
+  events.on('entitle:changed', () => { entRev.val++; });
+  events.on('backup:restored', () => { entRev.val++; recompute(); });
   events.on('biometrics:daily', async d => {
     await recompute();
     if (d?.kind !== 'hrv') maybeProposeMorningHrv(false);
