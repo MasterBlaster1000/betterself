@@ -1,38 +1,28 @@
 /**
-* @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
-* UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
-* (Quiet Hours Enforcement & Conflict Resolution), 5-channel Smart Notification
-* Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`), and OAuth/Passkey
-* auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`, `auth:changed`).
-* - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title`
-*   and `localStorage.ui_theme` (`colorScheme`), resolves `ctx.config.auth` (`rpId`/`redirectUri`),
-*   intercepts & scrubs OAuth callback tokens (`code`, `id_token`, `access_token`, `state`, `error`)
-*   into `state.authCallback`, ingests `?view=`, `?act=`, and `#share=` URL payloads, and initializes
-*   the canonical 6-table SQLite spine (`sessions`, `daily_bio`, `catalog`, `schedule` with
-*   `start_m`/`dur_m`/`prio`, `kv_cfg`, `vault_items`).
-* - Exposes a frozen `ctx` ABI across all sibling cartridges featuring `ctx.config`, an auto-vivifying
-*   VanJS `state` Proxy (initialized with guest `state.auth`), reactive `capabilities` pack registry,
-*   microtask-coalesced `db:changed` EventTarget bus (supporting `auth:changed`), per-cartridge
-*   `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `audio.ramp`, `defer`), lazy
-*   trigger-stub mounting via `window.pocketPlug`, `ctx.sched` (`plan`, `planBatch`, `rippleMissed`,
-*   `notify`, `quietBounds`), unified `ctx.notify` (`send`, `schedule`, prefix-aware `cancel`,
-*   `flushQueue`), and `ctx.jitai` (`propose`, `record`, `setCfg`, `reset`, `cfg`, `state`) enforcing
-*   Behavioral Telemetry, Snooze Shifting, Fatigue Throttling, Contextual Gates, and a Global
-*   Anti-Fatigue Cap.
-* - Renders the 5-pillar navigation dock (`Home`, `Train` + built-in Agenda view, `Sleep`, `Recovery`,
-*   `Body/More`), enforces the max-6 Home widget budget persisted in `localStorage.home_widgets`, and
-*   provides focus-restoring `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and
-*   `DOMParser`/`TreeWalker` SVG sanitization.
-* - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media
-*   `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
-*   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`, `ramp`),
-*   Flexible Scheduler (virtual `prio: 0` Quiet Hours spans, 3-tier gap/displacement/readiness-elastic
-*   conflict solver + 1-tap clash sheet), Smart Notification Policy Gate + Action Relay, and deterministic
-*   JITAI Policy Arbiter (`daily_bio` `kind='jitai'` telemetry + `kv_cfg` `jitai_cfg`/`jitai_state`).
-* - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache`
-*   and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links
-*   on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains
-*   offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (`state.deadLetters`).
+ * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
+ * UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
+ * (Quiet Hours Enforcement & Conflict Resolution), 5-channel Smart Notification
+ * Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`), OAuth/Passkey
+ * auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`, `auth:changed`),
+ * and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`, `state.guestMode`, `guest:changed`).
+ * - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title`
+ *   and `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` (`rpId`/`redirectUri`),
+ *   intercepts & scrubs OAuth callback tokens (`code`, `id_token`, `access_token`, `state`, `error`)
+ *   into `state.authCallback`, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` URL payloads, sweeps
+ *   stale `guest_*` OPFS directories, and initializes the canonical 6-table SQLite spine (`sessions`,
+ *   `daily_bio`, `catalog`, `schedule` with `start_m`/`dur_m`/`prio`, `kv_cfg`, `vault_items`).
+ * - Exposes a frozen `ctx` ABI across all sibling cartridges featuring `ctx.config`, an auto-vivifying
+ *   VanJS `state` Proxy (initialized with guest `state.auth`), reactive `capabilities` pack registry,
+ *   virtualized `ctx.prefs` and `ctx.opfs`, `ctx.guest` (`enter`, `exit`, `clear`, `reseed`, `registerSeeder`),
+ *   microtask-coalesced `db:changed` EventTarget bus (supporting `auth:changed` and `guest:changed`),
+ *   per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `audio.ramp`, `defer`),
+ *   lazy trigger-stub mounting via `window.pocketPlug`, `ctx.sched` (`plan`, `planBatch`, `rippleMissed`,
+ *   `notify`, `quietBounds`), unified `ctx.notify` (`send`, `schedule`, prefix-aware `cancel`,
+ *   `flushQueue`), and `ctx.jitai` (`propose`, `record`, `setCfg`, `reset`, `cfg`, `state`).
+ * - Virtualizes `ctx.db` onto lazy-loaded `@sqlite.org/sqlite-wasm` (`:memory:`), `ctx.assets` onto a
+ *   32 MB RAM `Map`, `ctx.opfs` onto isolated `guest_<dir>` handles, `ctx.prefs` onto an ephemeral `Map`
+ *   overlay, and `ctx.mesh` onto a silent loopback stub whenever Guest Preview Mode is active—supporting
+ *   both unpaired cold-start trials (with `Claim & Pair` outbox migration) and paired Vault Privacy Cloaking.
  */
 import van from 'van';
 import { joinRoom } from 'trystero';
@@ -47,6 +37,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS kv_cfg(k TEXT PRIMARY KEY,v TEXT)`,
   `CREATE TABLE IF NOT EXISTS vault_items(id TEXT PRIMARY KEY,kind TEXT,ts INT,hash TEXT,meta TEXT)`
 ];
+const ALL_TABLES = ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg', 'vault_items'];
+const PERSONAS = ['Holistic Health', 'Runner', 'Strength Lifter', 'Power User'];
 
 let appConfig = Object.freeze({
   auth: Object.freeze({
@@ -61,13 +53,47 @@ const state = new Proxy({}, {
   set: (_, k, v) => (ensure(k).val = v, true)
 });
 
-const capVer = vState(0), capSet = new Set(JSON.parse(localStorage.pk_packs || '["core"]'));
-const saveCaps = () => { localStorage.pk_packs = JSON.stringify([...capSet]); capVer.val++; };
+const prefsVer = vState(0);
+let memPrefs = null;
+const parsePref = (raw, d) => {
+  if (raw == null) return d;
+  try { return JSON.parse(raw); } catch { return raw; }
+};
+const cloneVal = v => (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
+const prefs = {
+  get(k, d = null) {
+    prefsVer.val;
+    if (memPrefs) return memPrefs.has(k) ? cloneVal(memPrefs.get(k)) : d;
+    return parsePref(localStorage.getItem(k), d);
+  },
+  set(k, v) {
+    if (v === undefined) return prefs.del(k);
+    if (memPrefs) memPrefs.set(k, cloneVal(v));
+    else localStorage.setItem(k, JSON.stringify(v));
+    prefsVer.val++;
+    return v;
+  },
+  del(k) {
+    if (memPrefs) memPrefs.delete(k);
+    else localStorage.removeItem(k);
+    prefsVer.val++;
+  }
+};
+
+const capVer = vState(0);
+const liveCapSet = new Set(parsePref(localStorage.getItem('pk_packs'), ['core']));
+let guestCapSet = null;
+const activeCaps = () => guestCapSet || liveCapSet;
+const saveCaps = () => {
+  if (guestCapSet) memPrefs?.set('pk_packs', [...guestCapSet]);
+  else localStorage.pk_packs = JSON.stringify([...liveCapSet]);
+  capVer.val++;
+};
 const capabilities = {
-  has: t => (capVer.val, capSet.has(t)),
-  add: t => (capSet.add(t), saveCaps()),
-  delete: t => (capSet.delete(t), saveCaps()),
-  [Symbol.iterator]: () => (capVer.val, capSet[Symbol.iterator]())
+  has: t => (capVer.val, activeCaps().has(t)),
+  add: t => (activeCaps().add(t), saveCaps()),
+  delete: t => (activeCaps().delete(t), saveCaps()),
+  [Symbol.iterator]: () => (capVer.val, activeCaps()[Symbol.iterator]())
 };
 
 const bus = new EventTarget();
@@ -158,13 +184,34 @@ const bindAudio = defer => ({
 });
 
 const opfsRoot = () => navigator.storage.getDirectory();
+const sweepGuestOpfs = async () => {
+  try {
+    const root = await navigator.storage?.getDirectory?.();
+    if (!root) return;
+    for await (const [k] of root.entries()) {
+      if (k.startsWith('guest_')) await root.removeEntry(k, { recursive: true }).catch(() => {});
+    }
+  } catch {}
+};
+const opfs = async (name = 'assets', opts = { create: true }) => {
+  const clean = String(name).replace(/^guest_/, '');
+  return (await opfsRoot()).getDirectoryHandle(state.guestMode ? `guest_${clean}` : clean, opts);
+};
 const sha256Hex = async blob => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
 const sumDir = async dir => {
   let n = 0;
   for await (const [, hdl] of dir.entries()) n += hdl.kind === 'file' ? (await hdl.getFile()).size : await sumDir(hdl);
   return n;
 };
-const assets = {
+
+const GUEST_ASSET_CAP = 32 * 1024 * 1024;
+let memAssets = new Map();
+const sumMemAssets = () => {
+  let n = 0;
+  for (const b of memAssets.values()) n += b.size || b.byteLength || 0;
+  return n;
+};
+const liveAssets = {
   async put(blob) {
     const hash = await sha256Hex(blob), dir = await (await opfsRoot()).getDirectoryHandle('assets', { create: true });
     const w = await (await dir.getFileHandle(hash, { create: true })).createWritable();
@@ -184,6 +231,32 @@ const assets = {
     const sqliteBytes = await root.getFileHandle('snap.sqlite').then(f => f.getFile()).then(f => f.size).catch(() => 0);
     const mediaBytes = await root.getDirectoryHandle('assets').then(sumDir).catch(() => 0) + await root.getDirectoryHandle('cv_clips').then(sumDir).catch(() => 0);
     return { sqliteBytes, mediaBytes, usage: est.usage || sqliteBytes + mediaBytes, quota: est.quota || 0 };
+  }
+};
+const assets = {
+  async put(blob) {
+    if (!state.guestMode) return liveAssets.put(blob);
+    const nextBytes = sumMemAssets() + (blob.size || 0);
+    if (nextBytes > GUEST_ASSET_CAP) throw new Error('Guest asset cap (32 MB) reached');
+    const hash = await sha256Hex(blob);
+    memAssets.set(hash, blob);
+    return hash;
+  },
+  async get(hash) {
+    if (!state.guestMode) return liveAssets.get(hash);
+    if (!memAssets.has(hash)) throw new Error('NotFoundError');
+    return memAssets.get(hash);
+  },
+  async del(hash) {
+    if (!state.guestMode) return liveAssets.del(hash);
+    memAssets.delete(hash);
+  },
+  async quota() {
+    if (!state.guestMode) return liveAssets.quota();
+    const est = await navigator.storage?.estimate?.() || {};
+    const guestCv = await opfsRoot().then(r => r.getDirectoryHandle('guest_cv_clips')).then(sumDir).catch(() => 0);
+    const mediaBytes = sumMemAssets() + guestCv;
+    return { sqliteBytes: 0, mediaBytes, usage: mediaBytes, quota: est.quota || GUEST_ASSET_CAP, guestCap: GUEST_ASSET_CAP };
   }
 };
 
@@ -321,10 +394,11 @@ const idbRun = async (store, mode, fn) => {
 };
 
 let roomInst, sendRpc, sendPub, snapStream, snapRecv = 0, flushing = false, flushTimer;
+let sqlite3Mod = null, memDb = null, registeredSeeder = null, guestBlanked = false, savedLive = null;
 const rpcWait = new Map();
 
 const flushOutbox = async (resetDead = false) => {
-  if (flushing) return;
+  if (flushing || state.guestMode) return;
   flushing = true;
   clearTimeout(flushTimer);
   try {
@@ -336,7 +410,7 @@ const flushOutbox = async (resetDead = false) => {
     for (const r of rows) {
       if (r.tries < 0) continue;
       try {
-        await mesh.rpc('db', 'batch', [r.stmts]);
+        await liveMesh.rpc('db', 'batch', [r.stmts]);
         await idbRun('outbox', 'readwrite', s => s.delete(r.id));
         (r.tags || []).forEach(t => tags.add(t));
       } catch {
@@ -353,7 +427,7 @@ const flushOutbox = async (resetDead = false) => {
 const connectMesh = async () => {
   await roomInst?.leave?.();
   roomInst = sendRpc = sendPub = null;
-  if (!state.roomId || !joinRoom) return;
+  if (state.guestMode || !state.roomId || !joinRoom) return;
 
   roomInst = joinRoom({ appId: state.appId || 'pocket-v1', password: state.roomPass || '' }, state.roomId);
   const rpcAct = roomInst.makeAction('rpc');
@@ -363,21 +437,24 @@ const connectMesh = async () => {
   sendRpc = (payload, target) => rpcAct.send(payload, { target });
   sendPub = payload => pubAct.send(payload);
 
-  roomInst.onPeerJoin(({ peerId }) => { state.phoneId = peerId; ui.toast('Companion linked'); flushOutbox(); });
+  roomInst.onPeerJoin(({ peerId }) => { if (!state.guestMode) { state.phoneId = peerId; ui.toast('Companion linked'); flushOutbox(); } });
   roomInst.onPeerLeave(({ peerId }) => { if (state.phoneId === peerId) state.phoneId = null; });
 
   rpcAct.onMessage(msg => {
+    if (state.guestMode) return;
     if (!msg?.id && msg?.event) { events.emit(msg.event, msg.payload ?? msg); return; }
     const p = rpcWait.get(msg?.id);
     if (p) { rpcWait.delete(msg.id); msg.err ? p.rej(new Error(msg.err)) : p.res(msg.res); }
   });
 
   pubAct.onMessage((msg, { peerId }) => {
+    if (state.guestMode) return;
     events.emit('mesh:event', { ...msg, peer: peerId });
     if (msg?.topic) events.emit(`mesh:${msg.topic}`, msg.payload);
   });
 
   snapAct.onMessage(async (chunk, { metadata: meta = {} }) => {
+    if (state.guestMode) return;
     if (!snapStream || meta.offset === 0) {
       navigator.storage?.persist?.();
       snapRecv = 0;
@@ -390,7 +467,7 @@ const connectMesh = async () => {
   });
 };
 
-const mesh = {
+const liveMesh = {
   rpc(ns, fn, args = []) {
     if (state.phoneId && sendRpc) {
       const id = crypto.randomUUID();
@@ -410,20 +487,66 @@ const mesh = {
   publish(topic, payload) { sendPub?.({ topic, payload })?.catch?.(() => {}); events.emit('mesh:event', { topic, payload, local: true }); },
   flush: (resetDead = true) => flushOutbox(resetDead)
 };
+
+const mesh = {
+  async rpc(ns, fn, args = []) {
+    if (!state.guestMode) return liveMesh.rpc(ns, fn, args);
+    if (ns === 'db' && fn === 'exportSnap' && memDb && sqlite3Mod?.capi?.sqlite3_js_db_export) {
+      return sqlite3Mod.capi.sqlite3_js_db_export(memDb);
+    }
+    if (ns === 'health' && fn === 'sync') {
+      if (guestBlanked && registeredSeeder) {
+        guestBlanked = false;
+        await registeredSeeder(db, state.guestMode);
+      }
+      return { steps: [], hrv: [], rhr: [], sleep: [], workouts: [], body: [], cycle: [] };
+    }
+    if (ns === 'auth') throw new Error('guest-sandbox');
+    return null;
+  },
+  publish(topic, payload) {
+    if (!state.guestMode) return liveMesh.publish(topic, payload);
+    events.emit('mesh:event', { topic, payload, local: true, guest: true });
+    events.emit(`mesh:${topic}`, payload);
+  },
+  flush: (resetDead = true) => state.guestMode ? Promise.resolve() : flushOutbox(resetDead)
+};
 events.on('mesh:reconnect', connectMesh);
-events.on('outbox:flush', () => flushOutbox(true));
+events.on('outbox:flush', () => { if (!state.guestMode) flushOutbox(true); });
 
 const inferTags = stmts => {
   const s = new Set();
   for (const [sql] of stmts) for (const m of sql.matchAll(/\b(?:INTO|UPDATE|FROM|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)\s+([a-z_]+)/gi)) s.add(m[1].toLowerCase());
   return [...s];
 };
-const db = {
+const normBind = p => p?.length ? p.map(v => v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v) : undefined;
+
+const USER_WHERE = {
+  sessions: `kind != 'ckpt' AND COALESCE(src,'') NOT LIKE 'seed%'`,
+  daily_bio: `kind != 'jitai' AND COALESCE(meta,'') NOT LIKE '%"src":"seed"%'`,
+  catalog: `id NOT LIKE 'seed%' AND COALESCE(spec,'') NOT LIKE '%"src":"seed"%'`,
+  schedule: `id NOT LIKE 'seed%' AND COALESCE(spec,'') NOT LIKE '%"src":"seed"%'`,
+  vault_items: `id NOT LIKE 'seed%' AND COALESCE(meta,'') NOT LIKE '%"src":"seed"%'`
+};
+const refreshGuestCount = () => {
+  if (!memDb) { state.guestUserCount = 0; return 0; }
+  let total = 0;
+  for (const [tbl, wh] of Object.entries(USER_WHERE)) {
+    try {
+      const r = memDb.exec({ sql: `SELECT COUNT(*) AS c FROM ${tbl} WHERE ${wh}`, rowMode: 'object', returnValue: 'resultRows' });
+      total += Number(r?.[0]?.c || 0);
+    } catch {}
+  }
+  state.guestUserCount = total;
+  return total;
+};
+
+const liveDb = {
   async query(sql, p = []) {
     const k = JSON.stringify([sql, p]);
     if (state.phoneId) {
       try {
-        const rows = await mesh.rpc('db', 'query', [sql, p]);
+        const rows = await liveMesh.rpc('db', 'query', [sql, p]);
         idbRun('cache', 'readwrite', s => s.put({ k, rows })).catch(() => {});
         return rows || [];
       } catch {}
@@ -431,14 +554,41 @@ const db = {
     if (globalThis.sqliteDb?.query) return globalThis.sqliteDb.query(sql, p);
     return (await idbRun('cache', 'readonly', s => s.get(k)))?.rows || [];
   },
-  exec: (sql, p = [], tags) => db.batch([[sql, p]], tags),
+  exec: (sql, p = [], tags) => liveDb.batch([[sql, p]], tags),
   async batch(stmts, tags) {
     const tg = tags?.length ? tags : inferTags(stmts);
     if (globalThis.sqliteDb?.batch) await globalThis.sqliteDb.batch(stmts);
     if (state.phoneId) {
-      try { await mesh.rpc('db', 'batch', [stmts]); events.emit('db:changed', tg); return; } catch {}
+      try { await liveMesh.rpc('db', 'batch', [stmts]); events.emit('db:changed', tg); return; } catch {}
     }
     await idbRun('outbox', 'readwrite', s => s.add({ stmts, tags: tg, tries: 0 }));
+    events.emit('db:changed', tg);
+  }
+};
+
+const db = {
+  async query(sql, p = []) {
+    if (!memDb) return liveDb.query(sql, p);
+    const bind = normBind(p);
+    return memDb.exec({ sql, ...(bind ? { bind } : {}), rowMode: 'object', returnValue: 'resultRows' }) || [];
+  },
+  exec: (sql, p = [], tags) => db.batch([[sql, p]], tags),
+  async batch(stmts, tags) {
+    if (!memDb) return liveDb.batch(stmts, tags);
+    if (!stmts?.length) return;
+    const tg = tags?.length ? tags : inferTags(stmts);
+    memDb.exec('BEGIN');
+    try {
+      for (const [sql, p] of stmts) {
+        const bind = normBind(p);
+        memDb.exec(bind ? { sql, bind } : sql);
+      }
+      memDb.exec('COMMIT');
+    } catch (e) {
+      try { memDb.exec('ROLLBACK'); } catch {}
+      throw e;
+    }
+    refreshGuestCount();
     events.emit('db:changed', tg);
   }
 };
@@ -471,23 +621,27 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBound
     db.exec('INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', [k, JSON.stringify(v)], [tag]).catch(() => {});
 
   const hydrate = async () => {
+    log = []; queue = [];
     const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('notif_cfg','notif_log','notif_queue')`).catch(() => []);
+    let foundCfg = null;
     for (const { k, v } of rows) {
       const p = parseJson(v, null);
-      if (k === 'notif_cfg' && p) state.notifCfg = { ...DEF_NOTIF, ...p };
+      if (k === 'notif_cfg' && p) foundCfg = { ...DEF_NOTIF, ...p };
       if (k === 'notif_log' && Array.isArray(p)) log = p.slice(-64);
       if (k === 'notif_queue' && Array.isArray(p)) queue = p;
     }
-    if (!state.notifCfg) state.notifCfg = { ...DEF_NOTIF };
+    state.notifCfg = foundCfg || { ...DEF_NOTIF };
   };
 
   const dispatch = async n => {
-    const c = cfg(), vis = document.visibilityState === 'visible';
-    if (vis && c.ch.inapp && !n.forceNative) {
-      ui.toast(`${n.title}${n.body ? ' — ' + n.body : ''}`, n.undo, n.ttlMs || 4500, n.undoLabel);
-      if (n.prio === 'urgent' || n.cat === 'alarm') {
-        audio.duck(600); audio.beep(880, 140);
-        if (state.phoneId) mesh.rpc('haptics', 'impact', ['HEAVY']).catch(() => {});
+    const c = cfg(), vis = document.visibilityState === 'visible', isGuest = !!state.guestMode;
+    if ((vis && c.ch.inapp && !n.forceNative) || isGuest) {
+      if (vis) {
+        ui.toast(`${n.title}${n.body ? ' — ' + n.body : ''}`, n.undo, n.ttlMs || 4500, n.undoLabel);
+        if (n.prio === 'urgent' || n.cat === 'alarm') {
+          audio.duck(600); audio.beep(880, 140);
+          if (!isGuest && state.phoneId) mesh.rpc('haptics', 'impact', ['HEAVY']).catch(() => {});
+        }
       }
       return true;
     }
@@ -551,7 +705,7 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBound
     const list = [].concat(items || []).filter(n => n?.id);
     if (!list.length) return;
     cancel(list.map(n => n.id));
-    if (state.phoneId && cfg().ch.native) {
+    if (!state.guestMode && state.phoneId && cfg().ch.native) {
       return mesh.rpc('notify', 'schedule', [Array.isArray(items) ? list : list[0]]).catch(() => {});
     }
     for (const n of list) {
@@ -570,7 +724,7 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBound
         clearTimeout(timers.get(id)); timers.delete(id);
       }
     }
-    if (state.phoneId && list.length) mesh.rpc('notify', 'cancel', [list]).catch(() => {});
+    if (!state.guestMode && state.phoneId && list.length) mesh.rpc('notify', 'cancel', [list]).catch(() => {});
   };
 
   clock.on(() => flushQueue());
@@ -580,7 +734,7 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBound
   events.on('backup:restored', hydrate);
   events.on('db:changed', tags => { if (tags.includes('*')) hydrate(); });
   navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'notify:action') events.emit('native:action', e.data.payload); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.clearAppBadge?.().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.guestMode) navigator.clearAppBadge?.().catch(() => {}); });
 
   return { send, schedule, cancel, flushQueue, hydrate };
 };
@@ -617,6 +771,8 @@ const createJitai = ({ db, state, ui, notify, events, clock, getQuietBounds }) =
   };
 
   const hydrate = async () => {
+    cfg = { ...DEF_JITAI, fired: { ...DEF_JITAI.fired } };
+    mem = {};
     const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('jitai_cfg','jitai_state')`).catch(() => []);
     for (const { k, v } of rows) {
       const p = parseJson(v, null);
@@ -1068,6 +1224,193 @@ sched = createSched({ db, state, ui, events, getNotify: () => notify });
 const jitai = createJitai({ db, state, ui, notify, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
 
 const facetsList = vState([sched.agendaFacet()]), loaded = new Map(), stubs = new Map(), manifestMods = new Map();
+
+const CLOAK_KEYS = [
+  'auth', 'phoneId', 'roomId', 'roomPass', 'cohortId', 'cohortKey', 'deadLetters', 'uiTheme',
+  'dailyReadiness', 'hrvReadiness', 'cardioLoad', 'loadInsights', 'sleepScs', 'muscleReadiness',
+  'cardioProf', 'athleteConstraints', 'wearableSleep', 'bleHr', 'jitaiPassive'
+];
+
+const syncPackModules = async () => {
+  for (const [path, m] of manifestMods) {
+    if (!m.tier || m.tier === 'core') continue;
+    if (capabilities.has(m.tier)) {
+      if (!loaded.has(path)) await load(path, m).catch(() => armTriggers(m));
+    } else if (loaded.has(path)) {
+      unload(path);
+    }
+  }
+};
+
+const loadSqliteWasm = async () => {
+  if (sqlite3Mod) return sqlite3Mod;
+  const initFn = globalThis.sqlite3InitModule || (await import('sqlite')).default;
+  sqlite3Mod = await initFn();
+  return sqlite3Mod;
+};
+
+const guest = {
+  isGuest: () => !!state.guestMode,
+  registerSeeder(fn) { if (typeof fn === 'function') registeredSeeder = fn; },
+  async enter(seedFn, persona = appConfig.guest?.defaultPersona || 'Holistic Health', opts = {}) {
+    if (typeof seedFn === 'function') registeredSeeder = seedFn;
+    events.emit('guest:changed', { active: true, persona, preparing: true });
+    let sql3;
+    try {
+      sql3 = await loadSqliteWasm();
+    } catch (e) {
+      if (!state.guestMode) events.emit('guest:changed', { active: false });
+      ui.toast(`Guest SQLite unavailable: ${e.message || 'load failed'}`);
+      return false;
+    }
+
+    if (!state.guestMode) {
+      const snap = {};
+      for (const k of CLOAK_KEYS) snap[k] = cloneVal(state[k]);
+      const [cCnt, oCnt] = await Promise.all([
+        idbRun('cache', 'readonly', s => s.count()).catch(() => 0),
+        idbRun('outbox', 'readonly', s => s.count()).catch(() => 0)
+      ]);
+      savedLive = { snap, cloaked: !!(snap.phoneId || cCnt > 0 || oCnt > 0) };
+      clearTimeout(flushTimer);
+      await roomInst?.leave?.();
+      roomInst = sendRpc = sendPub = null;
+    }
+
+    memDb?.close();
+    const nextDb = new sql3.oo1.DB(':memory:');
+    for (const sql of SCHEMA) nextDb.exec(sql);
+    memDb = nextDb;
+    memAssets = new Map();
+    guestBlanked = false;
+
+    const packs = ['core', 'opt-in:pro-lab', 'opt-in:studio', ...(persona === 'Power User' ? ['opt-in:social'] : [])];
+    memPrefs = new Map([['pk_packs', packs]]);
+    if (state.uiTheme) memPrefs.set('ui_theme', state.uiTheme);
+    guestCapSet = new Set(packs);
+    prefsVer.val++;
+    capVer.val++;
+
+    state.phoneId = null;
+    state.deadLetters = 0;
+    state.cohortId = persona === 'Power User' ? 'demo-cohort' : '';
+    state.cohortKey = '';
+    state.dailyReadiness = null;
+    state.hrvReadiness = null;
+    state.cardioLoad = null;
+    state.loadInsights = null;
+    state.sleepScs = null;
+    state.muscleReadiness = null;
+    state.wearableSleep = null;
+    state.jitaiPassive = {};
+    state.guestCloaked = !!savedLive?.cloaked;
+    state.guestUserCount = 0;
+    state.guestMode = persona;
+    state.auth = { status: 'guest', provider: 'preview', user: { name: persona }, unlocked: false };
+
+    if (!opts.deferSeed) {
+      const fn = seedFn || registeredSeeder;
+      if (fn) await fn(db, persona);
+      else events.emit('guest:seed', { db, persona });
+      refreshGuestCount();
+    }
+
+    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+    if (manifestMods.size) await syncPackModules();
+    events.emit('auth:changed', state.auth);
+    events.emit('guest:changed', { active: true, persona });
+    events.emit('db:changed', [...ALL_TABLES, '*']);
+    return true;
+  },
+  async reseed(persona = state.guestMode || 'Holistic Health') {
+    if (!memDb) return false;
+    guestBlanked = false;
+    if (registeredSeeder) await registeredSeeder(db, persona);
+    else events.emit('guest:seed', { db, persona });
+    refreshGuestCount();
+    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+    events.emit('db:changed', [...ALL_TABLES, '*']);
+    return true;
+  },
+  async clear() {
+    if (!memDb || !sqlite3Mod) return;
+    memDb.close();
+    const nextDb = new sqlite3Mod.oo1.DB(':memory:');
+    for (const sql of SCHEMA) nextDb.exec(sql);
+    memDb = nextDb;
+    memAssets.clear();
+    guestBlanked = true;
+    state.dailyReadiness = null;
+    state.hrvReadiness = null;
+    state.cardioLoad = null;
+    state.loadInsights = null;
+    state.sleepScs = null;
+    state.muscleReadiness = null;
+    state.jitaiPassive = {};
+    state.guestUserCount = 0;
+    await sweepGuestOpfs();
+    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+    events.emit('db:changed', [...ALL_TABLES, '*']);
+    ui.toast('Guest sandbox cleared to blank slate');
+  },
+  async exit(claim = false) {
+    if (!state.guestMode) return;
+    const claimStmts = [], claimBlobs = [];
+    if (claim && memDb && !state.guestCloaked) {
+      const tables = {
+        ...USER_WHERE,
+        ...(guestBlanked ? { kv_cfg: `k NOT IN ('notif_log','notif_queue','jitai_cfg','jitai_state') AND COALESCE(v,'') NOT LIKE '%"src":"seed"%'` } : {})
+      };
+      for (const [tbl, wh] of Object.entries(tables)) {
+        const rows = memDb.exec({ sql: `SELECT * FROM ${tbl} WHERE ${wh}`, rowMode: 'object', returnValue: 'resultRows' }) || [];
+        for (const r of rows) {
+          const cols = Object.keys(r);
+          claimStmts.push([`INSERT OR REPLACE INTO ${tbl}(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`, cols.map(c => r[c])]);
+          if (tbl === 'vault_items' && r.hash && memAssets.has(r.hash)) claimBlobs.push(memAssets.get(r.hash));
+        }
+      }
+    }
+
+    try { memDb?.close(); } catch {}
+    memDb = null;
+    memAssets.clear();
+    memPrefs = null;
+    guestCapSet = null;
+    guestBlanked = false;
+    await sweepGuestOpfs();
+
+    const snap = savedLive?.snap;
+    savedLive = null;
+    state.guestMode = null;
+    state.guestCloaked = false;
+    state.guestUserCount = 0;
+    if (snap) for (const k of CLOAK_KEYS) state[k] = snap[k];
+    else state.auth = { status: 'guest', provider: null, user: null, unlocked: false };
+
+    prefsVer.val++;
+    capVer.val++;
+    await syncPackModules();
+    connectMesh();
+
+    for (const blob of claimBlobs) await liveAssets.put(blob).catch(() => {});
+    if (claimStmts.length) {
+      await liveDb.batch(claimStmts, ALL_TABLES);
+      ui.toast(`Claimed ${claimStmts.length} item${claimStmts.length === 1 ? '' : 's'} to Vault outbox`);
+    }
+
+    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+    flushOutbox(false);
+    events.emit('auth:changed', state.auth);
+    events.emit('guest:changed', { active: false });
+    events.emit('db:changed', [...ALL_TABLES, '*']);
+
+    if (claim && !state.phoneId) {
+      const vf = facetsList.val.find(f => f.kind === 'drawer' && /vault/i.test(f.id));
+      if (vf) ui.sheet(safeRender(vf));
+    }
+  }
+};
+
 const armTriggers = entry => {
   if (!entry?.triggers?.length || loaded.has(entry.path) || stubs.has(entry.path)) return;
   const offs = entry.triggers.map(trig => events.on(trig, async detail => {
@@ -1083,7 +1426,8 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   stubs.get(path)?.forEach(off => off()); stubs.delete(path);
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
   const scopedCtx = Object.freeze({
-    van, config: appConfig, state, capabilities, signal, defer, db, assets, mesh, share, ui, notify,
+    van, config: appConfig, state, capabilities, prefs, guest, opfs,
+    signal, defer, db, assets, mesh, share, ui, notify,
     jitai: {
       propose: jitai.propose, record: jitai.record, setCfg: jitai.setCfg, reset: jitai.reset,
       get cfg() { return jitai.cfg; }, get state() { return jitai.state; }
@@ -1097,6 +1441,7 @@ async function load(path, meta = manifestMods.get(path) || {}) {
     wake: async () => { const s = await navigator.wakeLock?.request?.('screen').catch(() => null); if (s) defer(() => s.release().catch(() => {})); return s; }
   });
   const mod = await import(new URL(path, document.baseURI).href), inst = await (mod.default || mod)(scopedCtx);
+  if (typeof inst?.seedGuest === 'function') guest.registerSeeder(inst.seedGuest);
   const fcs = (Array.isArray(inst) ? inst : inst?.facets || []).map(f => ({ ...f, _owner: path, tier: f.tier ?? meta.tier }));
   if (fcs.length) facetsList.val = [...facetsList.val, ...fcs];
   loaded.set(path, {
@@ -1122,7 +1467,7 @@ const togglePack = async (tier, enable = !capabilities.has(tier)) => {
     else if (loaded.has(path)) unload(path);
   }
 };
-window.pocketPlug = { load, unload, togglePack };
+window.pocketPlug = { load, unload, togglePack, guest };
 
 const PILLARS = ['Home', 'Train', 'Sleep', 'Recovery', 'Body/More'];
 const normPillar = p => PILLARS.includes(p) ? p : (!p || p === 'Body' || p === 'More') ? 'Body/More' : 'Train';
@@ -1131,7 +1476,9 @@ const safeRender = f => { try { return f.render(); } catch (e) { return h.div({ 
 const injectStyles = () => add(document.head, h.style(`
 :root{font:14px/1.45 system-ui,sans-serif;--bg:Canvas;--fg:CanvasText;--bd:#8884;--ac:#2563eb}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);padding-bottom:68px}
-.pk-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:5; & b{margin-right:auto}}
+.pk-head{position:sticky;top:0;background:var(--bg);z-index:6}
+.pk-guest{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--ac) 12%,var(--bg));font-size:12.5px; & .pk-gbadge{font-weight:700;margin-right:auto} & select{border:1px solid var(--bd);background:var(--bg);color:inherit;border-radius:8px;padding:4px 8px}}
+.pk-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--bd); & b{margin-right:auto}}
 .pk-sub{display:flex;gap:6px;padding:8px 14px;overflow-x:auto;border-bottom:1px solid var(--bd)}
 .pk-main{padding:14px;max-width:860px;margin:0 auto;display:grid;gap:12px}
 .pk-card{border:1px solid var(--bd);border-radius:12px;padding:12px}
@@ -1144,23 +1491,40 @@ dialog.pk-sheet{margin:auto auto 0;border-radius:16px 16px 0 0;max-width:680px}
 `));
 
 const renderShell = title => {
-  const homeCfg = vState(JSON.parse(localStorage.home_widgets || 'null'));
-  const saveHome = cfg => { localStorage.home_widgets = JSON.stringify(cfg); homeCfg.val = cfg; };
+  const saveHome = cfg => prefs.set('home_widgets', cfg);
   const vis = derive(() => facetsList.val.filter(f => (!f.tier || capabilities.has(f.tier)) && !f.hiddenWhenEmpty?.()));
 
   return h.div({ class: 'pk-shell' },
-    () => {
-      const topItems = vis.val.filter(f => f.kind === 'action' || f.kind === 'drawer');
-      return h.header({ class: 'pk-top' },
-        h.b(title),
-        ...topItems.map(f => h.button({
-          onclick: () => f.kind === 'drawer' ? ui.sheet(safeRender(f)) : (f.run ? f.run() : ui.modal(safeRender(f)))
-        }, f.title || f.id, () => {
-          const b = f.badge?.() || (/vault/i.test(f.id) ? state.deadLetters : 0);
-          return b ? ` (${b})` : '';
-        }))
-      );
-    },
+    h.div({ class: 'pk-head' },
+      () => {
+        const gm = state.guestMode;
+        if (!gm) return h.span();
+        const uCnt = state.guestUserCount || 0, cloaked = !!state.guestCloaked;
+        const opts = PERSONAS.includes(gm) ? PERSONAS : [gm, ...PERSONAS];
+        return h.div({ class: 'pk-guest' },
+          h.span({ class: 'pk-gbadge' }, cloaked ? 'Guest Preview · Vault Cloaked' : 'Guest Preview · Sandbox'),
+          h.select({
+            'aria-label': 'Guest Persona',
+            onchange: e => guest.enter(null, e.target.value)
+          }, ...opts.map(p => h.option({ value: p, selected: p === gm }, p))),
+          h.button({ onclick: () => guest.clear() }, 'Blank Slate'),
+          (!cloaked && uCnt > 0) ? h.button({ 'data-on': true, onclick: () => guest.exit(true) }, `Claim & Pair (${uCnt})`) : null,
+          h.button({ onclick: () => guest.exit(false) }, 'Exit Guest')
+        );
+      },
+      () => {
+        const topItems = vis.val.filter(f => f.kind === 'action' || f.kind === 'drawer');
+        return h.header({ class: 'pk-top' },
+          h.b(title),
+          ...topItems.map(f => h.button({
+            onclick: () => f.kind === 'drawer' ? ui.sheet(safeRender(f)) : (f.run ? f.run() : ui.modal(safeRender(f)))
+          }, f.title || f.id, () => {
+            const b = f.badge?.() || (!state.guestMode && /vault/i.test(f.id) ? state.deadLetters : 0);
+            return b ? ` (${b})` : '';
+          }))
+        );
+      }
+    ),
     () => {
       const p = state.activePillar || 'Home';
       if (p === 'Home') return h.span();
@@ -1177,7 +1541,7 @@ const renderShell = title => {
         return h.main({ class: 'pk-main' }, tab ? safeRender(tab) : h.div({ class: 'pk-card' }, 'Select a view'));
       }
       const allW = vis.val.filter(f => f.kind === 'widget').sort((a, b) => (a.prio ?? 50) - (b.prio ?? 50));
-      const cfg = homeCfg.val || { order: allW.map(w => w.id), hidden: allW.slice(5).map(w => w.id) };
+      const cfg = prefs.get('home_widgets', null) || { order: allW.map(w => w.id), hidden: allW.slice(5).map(w => w.id) };
       const ordered = [...allW].sort((a, b) => ((cfg.order.indexOf(a.id) + 1) || 999) - ((cfg.order.indexOf(b.id) + 1) || 999));
       const active = ordered.filter(w => !cfg.hidden.includes(w.id)).slice(0, 6);
       const passive = Object.values(state.jitaiPassive || {});
@@ -1228,6 +1592,7 @@ const renderShell = title => {
 };
 
 (async () => {
+  await sweepGuestOpfs();
   const appEl = document.getElementById('app'), raw = appEl?.textContent?.trim();
   const manifest = raw?.startsWith('{') ? JSON.parse(raw) : {};
   const rawAuth = manifest.auth || {};
@@ -1242,9 +1607,12 @@ const renderShell = title => {
   state.auth = { status: 'guest', provider: null, user: null, unlocked: false };
 
   document.title = manifest.title || manifest.name || 'Pocket';
-  state.uiTheme = localStorage.ui_theme || '';
+  let prevTheme = (state.uiTheme = prefs.get('ui_theme', '') || '');
+  document.documentElement.style.colorScheme = prevTheme;
   derive(() => {
-    if (state.uiTheme) { localStorage.ui_theme = state.uiTheme; document.documentElement.style.colorScheme = state.uiTheme; }
+    const t = state.uiTheme || '';
+    document.documentElement.style.colorScheme = t;
+    if (t !== prevTheme) { prevTheme = t; t ? prefs.set('ui_theme', t) : prefs.del('ui_theme'); }
   });
   state.appId = manifest.appId || localStorage.pk_app || 'pocket-v1';
   state.roomId = manifest.room || localStorage.pk_room || '';
@@ -1270,37 +1638,58 @@ const renderShell = title => {
   state.activeView = qs.get('view') || 'home';
   state.activePillar = 'Home';
   const urlAct = qs.get('act');
+  const bootGuest = qs.get('guest') === '1';
+  const bootPersona = qs.get('persona') || manifest.guest?.defaultPersona || 'Holistic Health';
 
   let sharedPayload = null;
   if (isShareHash) {
     try {
       sharedPayload = await share.unpackLink(location.hash);
-      if (sharedPayload.roomId) { state.roomId = localStorage.pk_room = sharedPayload.roomId; state.roomPass = localStorage.pk_pass = sharedPayload.roomPass || ''; }
-      if (sharedPayload.cohortId) { state.cohortId = localStorage.pk_cohort = sharedPayload.cohortId; state.cohortKey = sharedPayload.key || ''; }
+      if (!bootGuest) {
+        if (sharedPayload.roomId) { state.roomId = localStorage.pk_room = sharedPayload.roomId; state.roomPass = localStorage.pk_pass = sharedPayload.roomPass || ''; }
+        if (sharedPayload.cohortId) { state.cohortId = localStorage.pk_cohort = sharedPayload.cohortId; state.cohortKey = sharedPayload.key || ''; }
+      }
     } catch {}
   }
 
   injectStyles();
   const root = appEl && appEl.tagName !== 'SCRIPT' ? (appEl.textContent = '', appEl) : document.body;
   add(root, renderShell(document.title));
-  connectMesh();
-  await db.batch(SCHEMA.map(sql => [sql, []]), ['schema']);
-  await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+
+  let enteredGuest = false;
+  if (bootGuest) enteredGuest = await guest.enter(null, bootPersona, { deferSeed: true });
+  if (!enteredGuest) {
+    connectMesh();
+    await db.batch(SCHEMA.map(sql => [sql, []]), ['schema']);
+    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+  }
 
   for (const m of manifest.modules || []) {
     manifestMods.set(m.path, m);
     const tierOk = !m.tier || capabilities.has(m.tier);
-    if (tierOk && m.defaultBundle !== false && !m.triggers?.length) await load(m.path, m);
-    else if (tierOk && m.defaultBundle !== false && !m.tier) await load(m.path, m);
-    else armTriggers(m);
+    if (enteredGuest && m.tier && m.tier !== 'core' && tierOk) {
+      await load(m.path, m).catch(() => armTriggers(m));
+    } else if (tierOk && m.defaultBundle !== false && !m.triggers?.length) {
+      await load(m.path, m);
+    } else if (tierOk && m.defaultBundle !== false && !m.tier) {
+      await load(m.path, m);
+    } else {
+      armTriggers(m);
+    }
   }
 
+  if (enteredGuest) await guest.reseed(bootPersona);
+
   derive(() => {
-    const v = state.activeView || 'home';
+    const v = state.activeView || 'home', gm = state.guestMode;
     const tab = facetsList.val.find(f => f.kind === 'tab' && f.id === v);
     if (tab) state.activePillar = normPillar(tab.pillar);
     else if (v === 'home') state.activePillar = 'Home';
-    history.replaceState(null, '', v === 'home' ? location.pathname : `${location.pathname}?view=${encodeURIComponent(v)}`);
+    const p = new URLSearchParams();
+    if (gm) p.set('guest', '1');
+    if (v !== 'home') p.set('view', v);
+    const q = p.toString();
+    history.replaceState(null, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash || ''}`);
     events.emit('nav:change', v);
   });
 
