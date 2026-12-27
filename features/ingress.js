@@ -1,12 +1,13 @@
 /**
- * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, and smart BLE health alerts.
+ * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts, and Smart Alarm wake-to-HRV handoff.
  *
  * - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`) across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating hardware lock contention by feeding both live workout `ble:hr` telemetry and the 60–120s Morning HRV Capture sheet (`state.hrvMeta`) from one stream.
  * - Routes urgent mid-workout HR strap disconnect alerts (`ble:drop`, `forceNative: true`) and daily deduplicated low-battery nudges (`<15%`, `dedupKey: 'ble-batt:'+day`) through `ctx.notify`.
  * - Runs an inline 5-beat sliding-median artifact filter (`>20%` deviation threshold) on live BLE captures and any unscored raw R-R rows in `daily_bio` (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard gates, flagging 80–85% SQI as low confidence, and emitting `hrv:inspect` when SQI falls below 80%.
  * - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch` (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`) on web and resetting the anchor point across pauses to prevent distance spikes.
  * - Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, applying SQLite priority resolution on steps, strict `sdnn:hk` vs `rmssd:*` key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
- * - Side effects: Writes to `daily_bio`, `sessions`, and `kv_cfg`, emits `ble:hr`, `gps:delta`, `cardio:track`, `hrv:inspect`, `wearable:sync`, `biometrics:daily`, and `training:load`, dispatches smart notifications via `ctx.notify`, and tears down GATT subscriptions, GPS watchers, timers, and wake locks in `dispose()`.
+ * - Closes the Smart Alarm wake loop by subscribing to `native:action` (`alarm:dismiss`): when `kv_cfg('sleep_prefs').alarm.promptHrvOnWake` is enabled, immediately opens the 60–120s Morning HRV Capture sheet while the athlete is still resting before standing.
+ * - Side effects: Writes to `daily_bio`, `sessions`, and `kv_cfg`, emits `ble:hr`, `gps:delta`, `cardio:track`, `hrv:inspect`, `wearable:sync`, `biometrics:daily`, and `training:load`, dispatches smart notifications via `ctx.notify`, and tears down GATT subscriptions, GPS watchers, open wake sheets, timers, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
   const { van, state, db, mesh, events, ui, notify, clock, wake, defer } = ctx;
@@ -14,7 +15,7 @@ export default function init(ctx) {
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const toMs = t => (t < 1e12 ? t * 1e3 : t);
 
-  let bleDev, hrChar, battVal = null, bleRetry = 0, bleTimer, capBleId, capStopBle;
+  let bleDev, hrChar, battVal = null, bleRetry = 0, bleTimer, capBleId, capStopBle, wakeDlg = null;
   const bleOn = vState(false), capOn = vState(false), capSec = vState(0), capDur = vState(60), capRes = vState(null);
   let capBuf = [], capT0 = 0, capClockOff, scoring = false, syncing = false;
 
@@ -356,13 +357,31 @@ export default function init(ctx) {
     );
   };
 
+  const openHrvSheet = () => {
+    wakeDlg?.close?.();
+    wakeDlg = (ui.sheet || ui.modal)?.(renderHrvSheet()) ?? null;
+  };
+
+  const onNativeAction = async act => {
+    if (act?.type !== 'alarm:dismiss' || capOn.val) return;
+    let prefs = state.sleepPrefs;
+    try {
+      const row = (await db.query(`SELECT v FROM kv_cfg WHERE k='sleep_prefs'`).catch(() => []))[0];
+      if (row?.v) prefs = JSON.parse(row.v);
+    } catch {}
+    if (!prefs?.alarm?.promptHrvOnWake) return;
+    if (ui.sheet || ui.modal) openHrvSheet();
+    else ui.toast?.('Good morning — Capture resting HRV now', openHrvSheet, 12000);
+  };
+
   events.on('mesh:geo', onGpsPt);
   events.on('mesh:ble', d => d && onHrFrame(new DataView(Uint8Array.from(d).buffer)));
   events.on('cardio:pause', p => { if (p) prevPt = null; });
   events.on('db:changed', tags => { if (tags.includes('*') || tags.includes('daily_bio')) scorePending(); });
   events.on('wearable:sync-req', syncWearables);
+  events.on('native:action', onNativeAction);
 
-  const dispose = () => { stopCapture(false); detachBle(); stopGps(); };
+  const dispose = () => { wakeDlg?.close?.(); wakeDlg = null; stopCapture(false); detachBle(); stopGps(); };
   defer(dispose);
   scorePending();
 
