@@ -1,14 +1,15 @@
 /**
-* @fileoverview Vault & Identity configuration drawer, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
-* - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
-* - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `localStorage.home_widgets`.
-* - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
-* - Secures progress photos (`vault_items` `kind='photo'`) behind Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle.
-* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
-* - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF secrets, revokes photo object URLs, and locks the gallery inside `dispose()`.
+ * @fileoverview Vault & Identity configuration drawer, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+ * - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
+ * - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF secrets and photo object URLs on transition, cloaks the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
+ * - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
+ * - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
+ * - Secures progress photos (`vault_items` `kind='photo'`) behind Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle.
+ * - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+ * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF secrets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, config, db, assets, mesh, notify, sched, jitai, events, ui, url, defer } = ctx;
+  const { van, state, capabilities, config, db, assets, mesh, prefs, guest, notify, sched, jitai, events, ui, url, defer } = ctx;
   const { tags: h, state: vState } = van;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social'];
@@ -21,6 +22,21 @@ export default function init(ctx) {
     'Holistic Health': [[], ['readiness', 'steps', 'sleep-scs', 'kine-plan', 'body-trend']],
     'Power User': [PACKS, ['readiness', 'cardio-load', 'cardio-recent', 'strength-plan', 'steps', 'sleep-scs']]
   };
+  const SILHOUETTES = [
+    ['guest_a', 'Day 1 Baseline', '#475569', 'M50 18a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm-20 30c-4 0-7 3-7 7v32h8V62h3v78h13V96h6v44h13V62h3v25h8V55c0-4-3-7-7-7H30z'],
+    ['guest_b', 'Day 45 Preview', '#10b981', 'M50 18a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm-23 29c-4 0-7 3-7 7v33h8V61h5v79h13V95h8v45h13V61h5v26h8V54c0-4-3-7-7-7H27z']
+  ].map(([id, label, fill, path]) => ({
+    id, label,
+    src: `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 160"><rect width="100" height="160" fill="#0f172a"/><path d="${path}" fill="${fill}" opacity="0.88"/><text x="50" y="153" font-family="system-ui,sans-serif" font-size="7" fill="#cbd5e1" text-anchor="middle">${label}</text></svg>`)}`
+  }));
+
+  const guestVal = () => {
+    const g = state.guestMode;
+    return typeof g === 'object' && g !== null && 'val' in g ? g.val : g;
+  };
+  const isGuest = () => !!guestVal();
+  const defPersona = () => (PERSONAS[config?.guest?.defaultPersona] ? config.guest.defaultPersona : 'Holistic Health');
+  const setPref = (k, v) => (prefs?.set ? prefs.set(k, v) : localStorage.setItem(k, JSON.stringify(v)));
 
   const authCfg = () => {
     const a = config?.auth || {};
@@ -38,6 +54,7 @@ export default function init(ctx) {
   const authCreds = vState([]), authCaps = vState({}), authSess = vState(null), hasPrfRoom = vState(false);
   const pinHash = vState(''), photoBak = vState(false), unlocked = vState(false);
   const photos = vState([]), cmpA = vState(''), cmpB = vState(''), split = vState(50), summaryDays = vState(30);
+  const pickedPersona = vState(defPersona()), welcomeDismissed = vState(false);
   const photoUrls = new Map();
   let secretBuf = '', vaultKey = null, prfRoomSecret = '', encTokensRaw = '', condAbort = null;
 
@@ -51,6 +68,169 @@ export default function init(ctx) {
   const parseMin = hhmm => { const [hr, mn] = String(hhmm || '00:00').split(':').map(Number); return ((hr || 0) * 60 + (mn || 0)) % 1440; };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dlBlob = (blob, name) => { const a = h.a({ href: url(blob), download: name }); a.click(); };
+
+  const seedGuest = async (targetDb = db, persona = pickedPersona.val || defPersona()) => {
+    let s = 42;
+    const rnd = () => ((s = (s + 0x6d2b79f5) | 0, Math.imul(s ^ (s >>> 15), 1 | s)) >>> 0) / 4294967296;
+    const now = Date.now(), dayStr = d => new Date(now + d * 864e5).toISOString().slice(0, 10);
+    const isRunner = persona === 'Runner', isLifter = persona === 'Strength Lifter';
+    const stmts = [
+      [`DELETE FROM sessions WHERE src='seed'`, []],
+      [`DELETE FROM daily_bio WHERE meta LIKE '%"src":"seed"%'`, []],
+      [`DELETE FROM catalog WHERE id LIKE 'seed_%'`, []],
+      [`DELETE FROM schedule WHERE id LIKE 'seed_%'`, []]
+    ];
+    let lnPrev = 4.15, prevLoad = 220;
+
+    for (let d = -44; d <= 0; d++) {
+      const day = dayStr(d), ts = now + d * 864e5, dow = new Date(ts).getUTCDay();
+      const rest = dow === 5 && d !== 0;
+      const mode = rest ? 'rest'
+        : d === -3 ? 'run'
+        : d === -6 ? 'cycle'
+        : d === -10 ? 'swim'
+        : isRunner ? (d % 4 === 0 ? 'lift' : d % 5 === 0 ? 'kine' : 'run')
+        : isLifter ? (d % 4 === 0 ? 'run' : d % 5 === 0 ? 'kine' : 'lift')
+        : (d % 3 === 0 ? 'run' : d % 3 === 1 ? 'lift' : 'kine');
+
+      const durMin = rest ? 0 : mode === 'run' ? (d === -3 ? 22 : isRunner ? 52 : 38) : mode === 'cycle' ? 65 : mode === 'swim' ? 34 : mode === 'lift' ? (isLifter ? 58 : 46) : 28;
+      const rpe = rest ? 0 : +(d === -3 || dow === 6 ? 8.6 : 5.8 + rnd() * 2.1).toFixed(1);
+      const load = Math.round(durMin * rpe);
+
+      if (!rest) {
+        const isLoop = mode === 'run' && d === -3;
+        const track = isLoop ? Array.from({ length: 265 }, (_, i) => {
+          const a = (i / 264) * Math.PI * 2;
+          return [
+            +(50.1109 + 0.00751 * Math.sin(a)).toFixed(6),
+            +(8.6821 + 0.0117 * Math.cos(a)).toFixed(6),
+            +(98 + 6 * Math.sin(a * 3)).toFixed(1),
+            ts + i * 5000,
+            Math.round(154 + 18 * (i / 264) + 3 * Math.sin(i * 0.2)),
+            178,
+            Math.round(282 + 12 * Math.sin(a * 2)),
+            6
+          ];
+        }) : null;
+
+        const wkIdx = (d + 44) >> 3;
+        const metrics = mode === 'run'
+          ? { distM: isLoop ? 5245 : Math.round(durMin * (isRunner ? 205 : 185)), eleGainM: isLoop ? 48 : 74, hrAvg: isLoop ? 168 : 152, hrMax: isLoop ? 183 : 174, cadAvg: 176, wattsAvg: isLoop ? 284 : 246, kcal: Math.round(durMin * 11.4), zones: [120, 660, 920, 480, 140], rpe }
+          : mode === 'cycle'
+          ? { distM: 34200, eleGainM: 310, hrAvg: 149, hrMax: 176, wattsAvg: 228, wattsMax: 540, cadAvg: 89, kcal: 690, zones: [300, 1400, 1300, 700, 200], rpe }
+          : mode === 'swim'
+          ? { distM: 1800, hrAvg: 144, hrMax: 166, kcal: 390, zones: [180, 780, 720, 300, 60], rpe }
+          : mode === 'lift'
+          ? { volLoad: Math.round(6400 + wkIdx * 380), kcal: Math.round(durMin * 6.8), hardSets: { quads: 4, chest: 4, lats: 3, glutes: 3, shoulders: 2 }, rpe }
+          : { kcal: Math.round(durMin * 4.2), hardSets: { core: 3, glutes: 2 }, rpe };
+
+        const details = mode === 'lift'
+          ? {
+            muscles: ['quads', 'chest', 'lats', 'glutes', 'shoulders'],
+            sets: [
+              { exId: 'bb_flat_press', w: 80 + wkIdx * 2.5, r: 6, unit: 'kg', rir: 1.5, done: 1 },
+              { exId: 'bb_back_squat', w: 105 + wkIdx * 2.5, r: 5, unit: 'kg', rir: 1.5, done: 1 },
+              { exId: 'db_row', w: 32 + wkIdx * 1, r: 8, unit: 'kg', rir: 2, done: 1 }
+            ]
+          }
+          : isLoop ? { splits: [248, 251, 253, 250, 246] } : { muscles: mode === 'kine' ? ['core', 'glutes', 'hips'] : ['quads', 'calves'] };
+
+        stmts.push([
+          `INSERT OR REPLACE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+          [`seed_${d}`, day, ts, durMin * 60, mode === 'lift' ? 'strength' : mode === 'kine' ? 'kine' : 'cardio', mode === 'kine' ? 'mobility' : mode, load, +(load * 0.68).toFixed(1), JSON.stringify(metrics), JSON.stringify(details), track ? JSON.stringify(track) : null, 'seed']
+        ]);
+      }
+
+      const ln = +(4.16 + 0.45 * (lnPrev - 4.16) - 0.00048 * prevLoad + (rnd() - 0.5) * 0.065).toFixed(3);
+      const rmssd = +Math.exp(ln).toFixed(1), rhr = Math.round(51 + (4.2 - ln) * 16);
+      const rr320 = d === 0 ? Array.from({ length: 410 }, (_, i) => Math.round(785 + 34 * Math.sin(i * 1.23) + 26 * Math.sin(i * 0.49) + (rnd() - 0.5) * 8)) : null;
+      stmts.push([
+        `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+        [day, 'hrv', 'rmssd:ble', ln, JSON.stringify({ rmssd, ln, rhr, sqi: d === 0 ? 98 : 94, durS: d === 0 ? 322 : 90, posture: 'seated', rejected: false, rr: rr320, src: 'seed' }), 1]
+      ]);
+      if (d === -1) {
+        const rrRej = Array.from({ length: 96 }, (_, i) => (i % 6 === 0 ? 1395 : Math.round(785 + (rnd() - 0.5) * 18)));
+        stmts.push([
+          `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+          [day, 'hrv', 'rmssd:ppg', +(ln - 0.12).toFixed(3), JSON.stringify({ rmssd: +(rmssd * 0.88).toFixed(1), ln: +(ln - 0.12).toFixed(3), rhr: rhr + 2, sqi: 74, durS: 75, posture: 'seated', rejected: true, rr: rrRej, src: 'seed' }), 4]
+        ]);
+      }
+      stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`, [day, 'rhr', 'ble', rhr, '{"src":"seed"}', 1]]);
+
+      const wkndShift = dow === 0 || dow === 6 ? 42 : 0, lateLoad = prevLoad > 310;
+      const latMin = Math.round(11 + (lateLoad ? 21 : 0) + rnd() * 6), netMin = Math.round(458 - prevLoad * 0.065 + (rnd() - 0.5) * 22);
+      stmts.push([
+        `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+        [day, 'sleep', 'main', netMin, JSON.stringify({ bedMin: (1390 + wkndShift) % 1440, wakeMin: 430 + wkndShift, latMin, awakeMin: 14, nap: false, src: 'seed' }), 1]
+      ]);
+      if (lateLoad) {
+        stmts.push([
+          `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+          [day, 'factor', 'late_workout:-120', 1, JSON.stringify({ off_h: -2, key: 'late_workout', qty: 1, unit: 'session', src: 'seed' }), 2]
+        ]);
+      }
+      if (dow === 6) {
+        stmts.push([
+          `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+          [day, 'factor', 'caffeine:-240', 2, JSON.stringify({ off_h: -4, key: 'caffeine', qty: 2, unit: 'cups', src: 'seed' }), 2]
+        ]);
+      }
+      stmts.push([
+        `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+        [day, 'steps', 'main', Math.round((isRunner ? 8900 : 7300) + rnd() * 5100), '{"src":"seed"}', 1]
+      ]);
+      if (d % 3 === 0 || d === 0) {
+        const kg = +(76.9 - ((d + 44) / 44) * 0.7 + (rnd() - 0.5) * 0.35).toFixed(1), bf = +(14.6 - ((d + 44) / 44) * 0.4).toFixed(1);
+        stmts.push([
+          `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+          [day, 'body', 'weight', kg, JSON.stringify({ bf, lbm: +(kg * (1 - bf / 100)).toFixed(1), girths: { waist: 81 }, src: 'seed' }), 1]
+        ]);
+      }
+      lnPrev = ln; prevLoad = load;
+    }
+
+    const today = dayStr(0);
+    for (const [m, sev, sets] of [['quads', 2, 4], ['chest', 1, 4], ['lats', 1, 3], ['glutes', 2, 3], ['hamstrings', 1, 2], ['shoulders', 0, 2]]) {
+      stmts.push([
+        `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+        [today, 'soreness', m, sev, JSON.stringify({ sev, sets, src: 'seed' }), 1]
+      ]);
+    }
+    stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`, [today, 'readiness', 'main', 84, '{"subj":4,"ctx":[],"src":"seed"}', 1]]);
+    stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_iv_1', 'interval', '6x3m VO2 Cruise', 'quads,calves', 'none', '', '{"steps":"6x(180@4:Work,90@2:Rest)"}']]);
+    stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_tpl_1', 'tpl', 'Upper / Lower Prime', 'quads,chest,lats', 'barbell,dumbbell', '', '{"sets":[["bb_flat_press",4,6],["bb_back_squat",4,5],["db_row",3,8]]}']]);
+    stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`, ['seed_sch_1', dayStr(1), isLifter ? 'strength' : 'cardio', isLifter ? 'seed_tpl_1' : 'seed_iv_1', '{"src":"seed"}']]);
+    stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['cardio_prof', '{"age":32,"rhr":51,"hrMax":186,"lthr":171,"model":"karvonen"}']]);
+    stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['kine_cfg', '{"calibrated":true,"split":"upper_lower","tone":"concise","durMin":35,"bwKg":76.2,"bpm":60,"equip":["barbell","dumbbell","pullup_bar"],"injuries":[]}']]);
+
+    await targetDb.batch(stmts, ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg']);
+  };
+
+  const enterGuest = async (persona = pickedPersona.val || defPersona()) => {
+    if (!guest?.enter) return ui.toast('Guest virtualizer unavailable in kernel');
+    pickedPersona.val = persona;
+    await guest.enter(seedGuest, persona);
+    const [, widgets] = PERSONAS[persona] || PERSONAS['Holistic Health'];
+    setPref('home_widgets', { order: widgets, hidden: [] });
+    ui.toast(`Guest Preview active (${persona})`);
+  };
+
+  const clearGuestSeed = async () => {
+    if (!isGuest()) return;
+    await db.batch([
+      [`DELETE FROM sessions WHERE src='seed'`, []],
+      [`DELETE FROM daily_bio WHERE meta LIKE '%"src":"seed"%'`, []],
+      [`DELETE FROM catalog WHERE id LIKE 'seed_%'`, []],
+      [`DELETE FROM schedule WHERE id LIKE 'seed_%'`, []]
+    ], ['sessions', 'daily_bio', 'catalog', 'schedule']);
+    ui.toast('Demo data cleared — blank slate ready');
+  };
+
+  const exitGuest = async (claim = false) => {
+    if (!guest?.exit) return;
+    await guest.exit(claim);
+    ui.toast(claim ? 'Your logged entries were claimed into the pairing outbox' : 'Exited Guest Preview');
+  };
 
   const derToRawP256 = der => {
     const u = new Uint8Array(der), rLen = u[3], rStart = 4, sOff = rStart + rLen + 2, sLen = u[sOff - 1];
@@ -74,7 +254,7 @@ export default function init(ctx) {
   };
 
   const derivePrf = async prfBytes => {
-    if (!prfBytes) return;
+    if (!prfBytes || isGuest()) return;
     const raw = prfBytes instanceof Uint8Array || prfBytes instanceof ArrayBuffer ? prfBytes : ub64u(prfBytes);
     const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey', 'deriveBits']);
     const salt = enc.encode(`pocket-vault-v1:${authCfg().rpId}`);
@@ -85,6 +265,10 @@ export default function init(ctx) {
   };
 
   const syncAuthState = async (tokens = null) => {
+    if (isGuest()) {
+      state.auth = { status: 'guest-preview', provider: null, user: { sub: 'guest', name: `${guestVal()} Preview`, email: '' }, unlocked: false, accessToken: null };
+      return;
+    }
     const s = authSess.val;
     let t = tokens;
     if (!t && vaultKey && encTokensRaw) t = await aesDec(encTokensRaw).catch(() => null);
@@ -111,6 +295,7 @@ export default function init(ctx) {
   };
 
   const registerPasskey = async () => {
+    if (isGuest()) return ui.toast('Exit Guest Preview to register passkeys');
     try {
       const { rpId } = authCfg(), salt = b64u(rand(32)), u = authSess.val;
       const jsonOpts = {
@@ -145,6 +330,7 @@ export default function init(ctx) {
   };
 
   const unlockPasskey = async (mediation = 'optional') => {
+    if (isGuest()) return;
     const creds = authCreds.val;
     if (!creds.length && mediation !== 'conditional') return ui.toast('No passkeys registered yet');
     try {
@@ -192,6 +378,7 @@ export default function init(ctx) {
   };
 
   const revokePasskey = async id => {
+    if (isGuest()) return;
     const { rpId } = authCfg();
     const next = authCreds.val.filter(c => c.id !== id);
     authCreds.val = next;
@@ -223,6 +410,7 @@ export default function init(ctx) {
   };
 
   const startSso = async provider => {
+    if (isGuest()) return ui.toast('Exit Guest Preview to sign in');
     const cfg = authCfg();
     if (state.phoneId) {
       try {
@@ -249,6 +437,7 @@ export default function init(ctx) {
   };
 
   const consumeAuthCallback = async () => {
+    if (isGuest()) return;
     const cb = state.authCallback;
     if (!cb) return;
     state.authCallback = null;
@@ -333,7 +522,7 @@ export default function init(ctx) {
   const clearPhotoUrls = () => { photoUrls.forEach(u => URL.revokeObjectURL(u)); photoUrls.clear(); };
   const lockVault = () => {
     condAbort?.abort(); condAbort = null;
-    secretBuf = ''; vaultKey = null; prfRoomSecret = ''; hasPrfRoom.val = false;
+    secretBuf = ''; vaultKey = null; prfRoomSecret = ''; encTokensRaw = ''; hasPrfRoom.val = false;
     unlocked.val = false; clearPhotoUrls(); photos.val = [];
     if (state.auth) state.auth = { ...state.auth, unlocked: false, accessToken: null };
   };
@@ -389,11 +578,11 @@ export default function init(ctx) {
   const loadCfg = async () => {
     const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state','auth_creds','auth_session','auth_tokens_enc')`).catch(() => []);
     const map = Object.fromEntries(rows.map(r => [r.k, r.v]));
-    pinHash.val = map.pin_hash || '';
-    photoBak.val = map.photo_backup === '1';
-    encTokensRaw = map.auth_tokens_enc || '';
-    try { authCreds.val = map.auth_creds ? JSON.parse(map.auth_creds) : []; } catch { authCreds.val = []; }
-    try { authSess.val = map.auth_session ? JSON.parse(map.auth_session) : null; } catch { authSess.val = null; }
+    pinHash.val = isGuest() ? '' : (map.pin_hash || '');
+    photoBak.val = !isGuest() && map.photo_backup === '1';
+    encTokensRaw = isGuest() ? '' : (map.auth_tokens_enc || '');
+    try { authCreds.val = isGuest() ? [] : (map.auth_creds ? JSON.parse(map.auth_creds) : []); } catch { authCreds.val = []; }
+    try { authSess.val = isGuest() ? null : (map.auth_session ? JSON.parse(map.auth_session) : null); } catch { authSess.val = null; }
     if (map.notif_cfg) {
       try { state.notifCfg = { ...DEF_NOTIF, ...JSON.parse(map.notif_cfg) }; } catch {}
     } else if (!state.notifCfg) state.notifCfg = { ...DEF_NOTIF };
@@ -409,7 +598,7 @@ export default function init(ctx) {
   };
 
   const loadPhotos = async () => {
-    if (!unlocked.val) return;
+    if (!unlocked.val || isGuest()) return;
     const rows = await db.query(`SELECT id,ts,hash,meta FROM vault_items WHERE kind='photo' ORDER BY ts DESC`).catch(() => []);
     const list = [];
     for (const r of rows) {
@@ -426,7 +615,7 @@ export default function init(ctx) {
   };
 
   const uploadPhoto = async file => {
-    if (!file) return;
+    if (!file || isGuest()) return;
     const bmp = await createImageBitmap(file);
     const cv = new OffscreenCanvas(bmp.width, bmp.height);
     cv.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
@@ -442,6 +631,7 @@ export default function init(ctx) {
   };
 
   const destructivePinReset = async () => {
+    if (isGuest()) return;
     if (!confirm('Resetting a forgotten PIN permanently deletes all encrypted progress photos. Continue?')) return;
     const rows = await db.query(`SELECT hash FROM vault_items WHERE kind='photo'`).catch(() => []);
     for (const r of rows) if (r.hash) await assets.del(r.hash);
@@ -472,6 +662,7 @@ export default function init(ctx) {
   };
 
   const exportSnap = async () => {
+    if (isGuest()) return ui.toast('snap.sqlite requires a live paired companion');
     try {
       const raw = await mesh.rpc('db', 'exportSnap', []);
       const blob = raw instanceof Blob ? raw : new Blob(Array.isArray(raw) ? raw : [raw], { type: 'application/x-sqlite3' });
@@ -534,7 +725,7 @@ body{font:13px/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;color:#
 table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left}
 @media print{body{margin:0;max-width:none}.box{break-inside:avoid}}
 </style></head><body><h1>Athlete Health & Load Summary (${days} Days)</h1>
-<p>Generated ${new Date().toISOString().slice(0, 10)} · Read-only local export</p>
+<p>Generated ${new Date().toISOString().slice(0, 10)} · Read-only local export${isGuest() ? ' (Guest Preview)' : ''}</p>
 <div class="grid">
 <div class="box"><b>HRV / RHR</b><br>${avg(hrvVals)} ms · ${avg(rhrVals)} bpm</div>
 <div class="box"><b>Sleep / SCS</b><br>${avg(slpVals)} h · SCS ${state.sleepScs?.scs ?? '—'}</div>
@@ -553,14 +744,91 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
 
   const applyPersona = async name => {
     const [packs, widgets] = PERSONAS[name];
-    for (const p of PACKS) await window.pocketPlug?.togglePack(p, packs.includes(p));
-    localStorage.home_widgets = JSON.stringify({ order: widgets, hidden: [] });
-    ui.toast(`Applied ${name} preset`);
+    pickedPersona.val = name;
+    for (const p of PACKS) await window.pocketPlug?.togglePack(p, isGuest() || packs.includes(p));
+    setPref('home_widgets', { order: widgets, hidden: [] });
+    if (isGuest()) await seedGuest(db, name);
+    ui.toast(`Applied ${name} preset${isGuest() ? ' (re-seeded 45d demo)' : ''}`);
   };
+
+  const openPairModal = () => {
+    const rIn = h.input({ placeholder: 'Room ID', value: state.roomId || '' });
+    const pIn = h.input({ type: 'password', placeholder: 'Room password', value: '' });
+    let dlg;
+    const node = h.div({ style: 'display:grid;gap:10px;min-width:260px' },
+      h.h3({ style: 'margin:0' }, 'Pair Companion Phone'),
+      rIn, pIn,
+      h.div({ style: 'display:flex;gap:6px;justify-content:flex-end' },
+        h.button({ type: 'button', onclick: () => dlg?.close?.() }, 'Cancel'),
+        h.button({
+          type: 'button',
+          onclick: async () => {
+            if (isGuest()) await exitGuest(false);
+            state.roomId = localStorage.pk_room = rIn.value.trim();
+            state.roomPass = localStorage.pk_pass = pIn.value;
+            events.emit('mesh:reconnect');
+            dlg?.close?.();
+            ui.toast('Connecting to companion room');
+          }
+        }, 'Pair Now')
+      )
+    );
+    dlg = ui.modal(node);
+  };
+
+  const renderWelcomeWidget = () => h.div(() => {
+    if (config?.guest?.autoOfferUnpaired === false || state.phoneId || isGuest() || welcomeDismissed.val) return h.span({ style: 'display:none' });
+    return h.div({ class: 'pk-card', style: 'display:grid;gap:8px;border:1px solid #2563eb66' },
+      h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' },
+        h.b('Zero-Cloud Companion Unpaired'),
+        h.button({ type: 'button', onclick: () => { welcomeDismissed.val = true; } }, 'Dismiss')
+      ),
+      h.small('Pair your encrypted companion phone or explore a live 45-day in-memory biometric & GPS sandbox with zero cloud traffic.'),
+      h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+        h.select({ onchange: e => { pickedPersona.val = e.target.value; } },
+          ...Object.keys(PERSONAS).map(k => h.option({ value: k, selected: pickedPersona.val === k }, k))
+        ),
+        h.button({ type: 'button', onclick: () => enterGuest(pickedPersona.val) }, 'Explore 45-Day Guest Preview'),
+        h.button({ type: 'button', onclick: openPairModal }, 'Pair Companion Phone')
+      )
+    );
+  });
+
+  const renderGuestSection = () => h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+    h.b('Guest Preview & Privacy Cloak'),
+    () => {
+      if (isGuest()) {
+        return h.div({ style: 'display:grid;gap:6px' },
+          h.small(`Active (${guestVal()}) · Ephemeral :memory: SQLite · Live vault & photos cloaked`),
+          h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
+            h.select({ onchange: e => enterGuest(e.target.value) },
+              ...Object.keys(PERSONAS).map(k => h.option({ value: k, selected: guestVal() === k }, k))
+            ),
+            h.button({ type: 'button', onclick: clearGuestSeed }, 'Blank Slate'),
+            !state.phoneId ? h.button({ type: 'button', onclick: () => exitGuest(true) }, 'Claim & Pair') : null,
+            h.button({ type: 'button', onclick: () => exitGuest(false) }, 'Exit Guest')
+          )
+        );
+      }
+      return h.div({ style: 'display:grid;gap:6px' },
+        h.small(state.phoneId
+          ? 'Temporarily cloak your live vault, credentials, and progress photos behind a 45-day sandbox before handing your device to a coach or friend.'
+          : 'Launch a 45-day multi-sport, AR(1) HRV/sleep, GPS PB, and 12-muscle recovery sandbox in RAM.'),
+        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
+          h.select({ onchange: e => { pickedPersona.val = e.target.value; } },
+            ...Object.keys(PERSONAS).map(k => h.option({ value: k, selected: pickedPersona.val === k }, k))
+          ),
+          h.button({ type: 'button', onclick: () => enterGuest(pickedPersona.val) },
+            state.phoneId ? 'Guest Preview (Cloak My Vault)' : 'Explore 45-Day Guest Preview')
+        )
+      );
+    }
+  );
 
   const renderAuthSection = () => h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
     h.b('Identity, Passkeys & SSO'),
     () => {
+      if (isGuest()) return h.small('Owner passkeys, OAuth sessions, and PRF vault keys are cloaked during Guest Preview.');
       const s = authSess.val, creds = authCreds.val, caps = authCaps.val;
       return h.div({ style: 'display:grid;gap:6px' },
         h.small(s ? `Signed in (${s.provider}): ${s.name}${s.email ? ` · ${s.email}` : ''}` : `Local guest · ${creds.length} passkey${creds.length === 1 ? '' : 's'}${caps['extension:prf'] ? ' · PRF ready' : ''}`),
@@ -665,26 +933,31 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
 
   const renderDrawer = () => {
     refreshQuota();
-    const rIn = h.input({ placeholder: 'Room ID', value: state.roomId || '' });
-    const pIn = h.input({ type: 'password', placeholder: 'Room password', value: state.roomPass || '' });
+    const rIn = h.input({ placeholder: 'Room ID', value: isGuest() ? '' : (state.roomId || '') });
+    const pIn = h.input({ type: 'password', placeholder: 'Room password', value: isGuest() ? '' : (state.roomPass || '') });
     const fIn = h.input({ type: 'file', accept: '.zip,.json', style: 'display:none', onchange: e => restoreBackup(e.target.files[0]) });
     return h.div({ style: 'display:grid;gap:12px' },
       h.h3({ style: 'margin:0' }, 'Vault & Identity'),
+      renderGuestSection(),
       renderAuthSection(),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         h.b('Peer Mesh & Outbox'),
-        h.div({ style: 'display:flex;gap:6px' }, rIn, pIn),
-        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
-          h.button({ onclick: () => { state.roomId = localStorage.pk_room = rIn.value.trim(); state.roomPass = localStorage.pk_pass = pIn.value; events.emit('mesh:reconnect'); ui.toast('Reconnecting mesh'); } }, 'Pair / Reconnect'),
-          () => hasPrfRoom.val ? h.button({ onclick: () => { pIn.value = prfRoomSecret; state.roomPass = localStorage.pk_pass = prfRoomSecret; events.emit('mesh:reconnect'); ui.toast('Room key derived from Passkey PRF'); } }, 'Derive Key from PRF') : null,
-          h.button({ onclick: () => mesh.flush(true) }, () => `Flush Outbox${state.deadLetters ? ` (${state.deadLetters} dead)` : ''}`)
-        )
+        () => isGuest()
+          ? h.small('Trystero P2P transport and live IndexedDB outbox are suspended while Guest Preview is active.')
+          : h.div({ style: 'display:grid;gap:6px' },
+            h.div({ style: 'display:flex;gap:6px' }, rIn, pIn),
+            h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+              h.button({ onclick: () => { state.roomId = localStorage.pk_room = rIn.value.trim(); state.roomPass = localStorage.pk_pass = pIn.value; events.emit('mesh:reconnect'); ui.toast('Reconnecting mesh'); } }, 'Pair / Reconnect'),
+              hasPrfRoom.val ? h.button({ onclick: () => { pIn.value = prfRoomSecret; state.roomPass = localStorage.pk_pass = prfRoomSecret; events.emit('mesh:reconnect'); ui.toast('Room key derived from Passkey PRF'); } }, 'Derive Key from PRF') : null,
+              h.button({ onclick: () => mesh.flush(true) }, () => `Flush Outbox${state.deadLetters ? ` (${state.deadLetters} dead)` : ''}`)
+            )
+          )
       ),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         h.b('Theme & OPFS Storage'),
         h.div({ style: 'display:flex;gap:6px' }, ...['light dark', 'light', 'dark'].map(t => h.button({
           'data-on': () => (state.uiTheme || 'light dark') === t,
-          onclick: () => { state.uiTheme = t; }
+          onclick: () => { state.uiTheme = t; setPref('ui_theme', t); }
         }, t === 'light dark' ? 'System' : t))),
         () => {
           const q = quota.val, tot = Math.max(q.quota || 1, q.sqliteBytes + q.mediaBytes, 1);
@@ -724,6 +997,31 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
   };
 
   const renderPhotos = () => h.div({ style: 'display:grid;gap:12px' }, () => {
+    if (isGuest()) {
+      const [silA, silB] = SILHOUETTES;
+      return h.div({ style: 'display:grid;gap:10px' },
+        h.div({ class: 'pk-card', style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' },
+          h.div({ style: 'display:grid;gap:2px' },
+            h.b('Progress Photos (Guest Preview Cloak)'),
+            h.small('Owner PIN, Keychain biometrics, and real OPFS photos are cloaked. Drag the slider below to preview split-screen comparison.')
+          ),
+          h.button({ type: 'button', onclick: () => exitGuest(false) }, 'Exit Guest')
+        ),
+        h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
+          h.div({ style: `position:relative;aspect-ratio:3/4;max-height:360px;overflow:hidden;border-radius:8px;--split:${split.val}%` },
+            h.img({ src: silA.src, alt: silA.label, style: 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover' }),
+            h.img({ src: silB.src, alt: silB.label, style: 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;clip-path:inset(0 0 0 var(--split))' })
+          ),
+          h.input({ type: 'range', min: 0, max: 100, value: split, oninput: e => { split.val = +e.target.value; } })
+        ),
+        h.div({ style: 'display:grid;grid-template-columns:repeat(2,minmax(100px,160px));gap:8px' }, ...SILHOUETTES.map(p =>
+          h.div({ class: 'pk-card', style: 'padding:6px;display:grid;gap:4px' },
+            h.img({ src: p.src, alt: p.label, style: 'width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px' }),
+            h.small(p.label)
+          )
+        ))
+      );
+    }
     if (!unlocked.val) {
       const pIn = h.input({ type: 'password', inputmode: 'numeric', autocomplete: 'username webauthn', placeholder: pinHash.val ? 'Enter PIN' : 'Create Vault PIN' });
       const submit = async () => {
@@ -783,25 +1081,39 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     );
   });
 
+  events.on('guest:changed', async () => {
+    lockVault();
+    await Promise.all([loadCfg(), refreshQuota()]);
+  });
+  events.on('guest:seed', e => seedGuest(db, e?.detail?.persona || e?.persona || guestVal() || defPersona()));
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('kv_cfg')) loadCfg();
-    if (unlocked.val && (tags.includes('*') || tags.includes('vault_items'))) loadPhotos();
+    if (unlocked.val && !isGuest() && (tags.includes('*') || tags.includes('vault_items'))) loadPhotos();
   });
   events.on('vault:backup', exportBackup);
+  guest?.registerSeeder?.(seedGuest);
   defer(lockVault);
 
   (async () => {
     authCaps.val = await globalThis.PublicKeyCredential?.getClientCapabilities?.().catch(() => ({})) || {};
+    if (new URLSearchParams(location.search).get('guest') === '1' && !isGuest() && guest?.enter) {
+      await enterGuest(defPersona());
+    } else if (isGuest()) {
+      const cnt = await db.query(`SELECT COUNT(*) AS n FROM sessions`).catch(() => [{ n: 0 }]);
+      if (!(cnt[0]?.n > 0)) await seedGuest(db, guestVal() || defPersona());
+    }
     await loadCfg();
     await consumeAuthCallback();
     refreshQuota();
-    if (authCaps.val.conditionalGet && authCreds.val.length && !unlocked.val) unlockPasskey('conditional');
+    if (!isGuest() && authCaps.val.conditionalGet && authCreds.val.length && !unlocked.val) unlockPasskey('conditional');
   })();
 
   return {
     facets: [
-      { kind: 'drawer', id: 'vault', title: 'Vault', badge: () => state.deadLetters || 0, render: renderDrawer },
+      { kind: 'drawer', id: 'vault', title: 'Vault', badge: () => (isGuest() ? 0 : state.deadLetters || 0), render: renderDrawer },
+      { kind: 'widget', id: 'guest-welcome', title: 'Welcome', prio: 0, hiddenWhenEmpty: true, render: renderWelcomeWidget },
       { kind: 'tab', id: 'vault-photos', pillar: 'Body/More', title: 'Photos', render: renderPhotos },
+      { kind: 'action', id: 'vault-guest-cmd', title: 'Guest Preview (Cloak My Vault)', run: () => (isGuest() ? exitGuest(false) : enterGuest(pickedPersona.val)) },
       { kind: 'action', id: 'vault-backup-cmd', title: 'Backup', run: exportBackup }
     ],
     dispose: lockVault
