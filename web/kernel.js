@@ -1,37 +1,37 @@
 /**
-- @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
-- UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
-- Freemium Entitlement Engine (`ctx.entitle`, `state.entitlement`, `entitle:changed`),
-- Cryptographic RBAC & SQLite Boundary Guard (`ctx.rbac`, `ctx.can`, `state.activeRole`,
-- `rbac:changed`), Contextual Paywall & 3-Tier Pricing Localization Engine (`paywall:open`),
-- Flexible Scheduling Engine (Quiet Hours Enforcement & Conflict Resolution), 5-channel
-- Smart Notification Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`),
-- Master Profile, Staged Capture (Day-0 -> JIT) & Adaptive Refresh Engine (`ctx.profile`,
-- `state.profile`, `state.refreshQueue`, derived `state.cardioProf` / `state.athleteConstraints`),
-- OAuth/Passkey auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
-- `auth:changed`), and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`,
-- `state.guestMode`, `guest:changed`).
+* @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
+* UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
+* Freemium Entitlement Engine (`ctx.entitle`, `state.entitlement`, `entitle:changed`),
+* Cryptographic RBAC & SQLite Boundary Guard (`ctx.rbac`, `ctx.can`, `state.activeRole`,
+* `rbac:changed`), Contextual Paywall & 3-Tier Pricing Localization Engine (`paywall:open`),
+* Flexible Scheduling Engine (Quiet Hours Enforcement & Conflict Resolution), 5-channel
+* Smart Notification Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`),
+* Master Profile, Staged Capture (Day-0 -> JIT) & Adaptive Refresh Engine (`ctx.profile`,
+* `state.profile`, `state.refreshQueue`, derived `state.cardioProf` / `state.athleteConstraints`),
+* OAuth/Passkey auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
+* `auth:changed`), and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`,
+* `state.guestMode`, `guest:changed`).
  *
-- - Boots from the declarative JSON manifest inside `#app`, applies `document.title` and
--   `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` and `ctx.config.billing`,
--   intercepts & scrubs OAuth callback params plus `#grant=` / `#role=` capability tokens from
--   the URL, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` payloads, sweeps stale
--   `guest_*` OPFS directories, and bootstraps the canonical 6-table SQLite spine (`sessions`,
--   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
-- - Hydrates versioned Master Profile `kv_cfg('profile')` into `state.profile` with live
--   `van.derive` projections (`state.cardioProf`, `state.athleteConstraints`), provenance
--   precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune Adaptive
--   Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
-- - Verifies offline `Ed25519` (`pck1.`) and paired-companion `HMAC-SHA256` (`pckh.`) grants
--   stored in `vault_items(kind='grant')` with offline grace windows and CRDT set union across
--   StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
--   on subscription lapse.
-- - Enforces bitmask RBAC (`owner`, `coach`, `clinician_ro`, plus cohort `admin`/`member`/`guest`)
--   via self-sovereign `Ed25519` (`pckr.`) capability tokens and revocation tombstones in
--   `vault_items(kind='role')`, guarding `ctx.db` reads/writes and `ctx.assets` mutations.
-- - Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
--   24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
--   (Native StoreKit/Play RPC -> cached 7d Web MoR PPP/VAT quote -> offline 12-currency `Intl` PPP).
+* - Boots from the declarative JSON manifest inside `#app`, applies `document.title` and
+*   `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` and `ctx.config.billing`,
+*   intercepts & scrubs OAuth callback params plus `#grant=` / `#role=` capability tokens from
+*   the URL, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` payloads, sweeps stale
+*   `guest_*` OPFS directories, and bootstraps the canonical 6-table SQLite spine (`sessions`,
+*   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
+* - Hydrates versioned Master Profile `kv_cfg('profile')` into `state.profile` with live
+*   `van.derive` projections (`state.cardioProf`, `state.athleteConstraints`), provenance
+*   precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune Adaptive
+*   Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
+* - Verifies offline `Ed25519` (`pck1.`) and paired-companion `HMAC-SHA256` (`pckh.`) grants
+*   stored in `vault_items(kind='grant')` with offline grace windows and CRDT set union across
+*   StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
+*   on subscription lapse.
+* - Enforces bitmask RBAC (`owner`, `coach`, `clinician_ro`, plus cohort `admin`/`member`/`guest`)
+*   via self-sovereign `Ed25519` (`pckr.`) capability tokens and revocation tombstones in
+*   `vault_items(kind='role')`, guarding `ctx.db` reads/writes and `ctx.assets` mutations.
+* - Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+*   24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+*   (Native StoreKit/Play RPC -> cached 7d Web MoR PPP/VAT quote -> offline 12-currency `Intl` PPP).
  */
 import van from 'van';
 import { joinRoom } from 'trystero';
@@ -157,10 +157,17 @@ const prefs = {
 };
 
 const bus = new EventTarget();
-let pTags = null;
+let pTags = null, navLaunch = null;
 const events = {
   on(t, fn, o) { const cb = e => fn(e.detail, e); bus.addEventListener(t, cb, o); return () => bus.removeEventListener(t, cb, o); },
   emit(t, detail) {
+    if (t == 'nav:change') {
+      if (detail && typeof detail == 'object' && detail.view) {
+        navLaunch = state.pendingLaunch = detail.launch || null;
+        if (state.activeView != detail.view) return state.activeView = detail.view, true;
+        navLaunch = null;
+      } else if (typeof detail == 'string' && state.activeView != detail) return state.activeView = detail, true;
+    }
     if (t != 'db:changed') return bus.dispatchEvent(new CustomEvent(t, { detail }));
     const a = Array.isArray(detail) ? detail : [detail || '*'];
     if (pTags) a.forEach(x => pTags.add(x));
@@ -1474,7 +1481,8 @@ const ingestHash = async () => {
     if (tab) state.activePillar = normP(tab.pillar); else if (v == 'home') state.activePillar = 'Home';
     const p = new URLSearchParams(); if (state.guestMode) p.set('guest', '1'); if (v != 'home') p.set('view', v);
     const q = '' + p; history.replaceState(null, '', L.pathname + (q ? '?' + q : '') + (L.hash || ''));
-    events.emit('nav:change', v);
+    const launch = navLaunch; navLaunch = null;
+    bus.dispatchEvent(new CustomEvent('nav:change', { detail: launch ? { view: v, launch } : v }));
   });
   if (shared) state.pendingShare = shared, events.emit('share:join', shared);
   if (uAct) events.emit('native:action', { type: uAct, action: uAct, actionId: uAct, fromUrl: true });
