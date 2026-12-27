@@ -41,14 +41,15 @@ Supports workout template snapshotting (catalog kind='tpl'), multi-week deload m
 Side effects: Writes to sessions, catalog, schedule, and kv_cfg, invokes ctx.sched, ctx.jitai, and ctx.notify, emits training:load, cv:open, and challenge:proof, attaches document visibility/blur listeners, and releases timers, rAF loops, wake locks, audio nodes, and cast streams in dispose().
 
 ### features/vault.js
-Vault &amp; Identity configuration drawer, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation &amp; Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling &amp; Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+Vault &amp; Identity configuration drawer, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation &amp; Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak &amp; 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling &amp; Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
 
 Manages offline-verifiable WebAuthn L3 Passkeys (kv_cfg('auth_creds')) with local ECDSA P-256 assertion checks, prf HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google &amp; Sign in with Apple OAuth 2.0 PKCE / native companion.js SSO (kv_cfg('auth_session'/'auth_tokens_enc'), state.auth, auth:changed).
-Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and localStorage.home_widgets.
+Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoOfferUnpaired) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF secrets and photo object URLs on transition, cloaks the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
+Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 Embeds collapsible &quot;Smart Reminders (JITAI)&quot;, &quot;Notifications&quot;, and &quot;Quiet Hours &amp; Scheduling&quot; panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, &quot;Send Test Alert&quot; via ctx.notify, Quiet Hours &amp; Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
 Secures progress photos (vault_items kind='photo') behind Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle.
 Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &lt;iframe&gt; PDF printouts.
-Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF secrets, revokes photo object URLs, and locks the gallery inside dispose().
+Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, ctx.prefs, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF secrets, revokes photo object URLs, and locks the gallery inside dispose() and on guest:changed.
 
 ### mobile/companion.js
 Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQLite and native device plugins over Trystero WebRTC.
@@ -60,9 +61,10 @@ Implements native Multi-Channel Smart Notification Delivery (notify.deliver, not
 Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
 
 ### opt/cohort.js
-Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, and 60s burst-coalesced cohort-chat smart notification delivery.
+Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, Passkey/SSO identity binding, and 60s burst-coalesced cohort-chat smart notification delivery.
 
 Remains hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or opt-in:social is enabled in Vault capabilities.
+Resolves verified state.auth.user (sub and display name) on auth:changed to pre-label cohort chat messages and cryptographically bind challenge:proof HMAC-SHA256 digests to a stable identity when signed in, degrading seamlessly to anonymous local actor IDs when signed out.
 Implements keyset-paginated Cohort Chat (vault_items kind='chat', 50 messages per page via &quot;Load older messages&quot;), real-time Trystero mesh.publish('chat') sync, and a localStorage-backed unread dock badge cleared automatically when viewing chat.
 Exposes the &quot;Share Cohort QR&quot; modal packing { cohortId, key } via ctx.share.packLink, sanitizing the QR SVG through DOMParser('image/svg+xml') and ctx.ui.slotSvg, showing a truncated URL preview, and copying the full link to the clipboard.
 Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in challenge:proof drafts, signs digests via HMAC-SHA256 (crypto.subtle), publishes to mesh, and verifies/witnesses incoming peer proofs idempotently in vault_items (kind='proof').
@@ -89,35 +91,25 @@ Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits
 Microkernel substrate, multi-facet cartridge loader, dock shell,
 UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
 (Quiet Hours Enforcement &amp; Conflict Resolution), 5-channel Smart Notification
-Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai), and OAuth/Passkey
-auth boot substrate (ctx.config.auth, state.auth, state.authCallback, auth:changed).
+Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai), OAuth/Passkey
+auth boot substrate (ctx.config.auth, state.auth, state.authCallback, auth:changed),
+and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs, state.guestMode, guest:changed).
 
 Boots the application from the declarative JSON manifest inside #app, applies document.title
-and localStorage.ui_theme (colorScheme), resolves ctx.config.auth (rpId/redirectUri),
+and ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth (rpId/redirectUri),
 intercepts &amp; scrubs OAuth callback tokens (code, id_token, access_token, state, error)
-into state.authCallback, ingests ?view=, ?act=, and #share= URL payloads, and initializes
-the canonical 6-table SQLite spine (sessions, daily_bio, catalog, schedule with
-start_m/dur_m/prio, kv_cfg, vault_items).
+into state.authCallback, ingests ?guest=1, ?view=, ?act=, and #share= URL payloads, sweeps
+stale guest_* OPFS directories, and initializes the canonical 6-table SQLite spine (sessions,
+daily_bio, catalog, schedule with start_m/dur_m/prio, kv_cfg, vault_items).
 Exposes a frozen ctx ABI across all sibling cartridges featuring ctx.config, an auto-vivifying
 VanJS state Proxy (initialized with guest state.auth), reactive capabilities pack registry,
-microtask-coalesced db:changed EventTarget bus (supporting auth:changed), per-cartridge
-AbortController scoping (events.on, timer, url, wake, audio.ramp, defer), lazy
-trigger-stub mounting via window.pocketPlug, ctx.sched (plan, planBatch, rippleMissed,
+virtualized ctx.prefs and ctx.opfs, ctx.guest (enter, exit, clear, reseed, registerSeeder),
+microtask-coalesced db:changed EventTarget bus (supporting auth:changed and guest:changed),
+per-cartridge AbortController scoping (events.on, timer, url, wake, audio.ramp, defer),
+lazy trigger-stub mounting via window.pocketPlug, ctx.sched (plan, planBatch, rippleMissed,
 notify, quietBounds), unified ctx.notify (send, schedule, prefix-aware cancel,
-flushQueue), and ctx.jitai (propose, record, setCfg, reset, cfg, state) enforcing
-Behavioral Telemetry, Snooze Shifting, Fatigue Throttling, Contextual Gates, and a Global
-Anti-Fatigue Cap.
-Renders the 5-pillar navigation dock (Home, Train + built-in Agenda view, Sleep, Recovery,
-Body/More), enforces the max-6 Home widget budget persisted in localStorage.home_widgets, and
-provides focus-restoring &lt;dialog&gt; modals/sheets, a deduplicated max-2 Undo toast stack, and
-DOMParser/TreeWalker SVG sanitization.
-Owns shared runtime primitives: SHA-256 content-addressed OPFS assets with SQLite-mirror vs media
-quota(), deflate-raw Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
-250ms clock, Screen Wake Lock, shared Web Audio master GainNode (duck, beep, say, ramp),
-Flexible Scheduler (virtual prio: 0 Quiet Hours spans, 3-tier gap/displacement/readiness-elastic
-conflict solver + 1-tap clash sheet), Smart Notification Policy Gate + Action Relay, and deterministic
-JITAI Policy Arbiter (daily_bio kind='jitai' telemetry + kv_cfg jitai_cfg/jitai_state).
-Side effects: Mutates DOM/CSS and history.replaceState, opens IndexedDB (pocket_idb cache
-and outbox), joins the configured Trystero WebRTC room (falling back to pocket:// deep links
-on mobile), streams incoming snap.sqlite snapshots to OPFS (mesh:sync-progress), and drains
-offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (state.deadLetters).
+flushQueue), and ctx.jitai (propose, record, setCfg, reset, cfg, state).
+Virtualizes ctx.db onto lazy-loaded @sqlite.org/sqlite-wasm (:memory:), ctx.assets onto a
+32 MB RAM Map, ctx.opfs onto isolated guest_&lt;dir&gt; handles, ctx.prefs onto an ephemeral Map
+overlay, and ctx.mesh onto a silent loopback stub whenever Guest Preview Mode is active—supporting
+both unpaired cold-start trials (with Claim &amp; Pair outbox migration) and paired Vault Privacy Cloaking.
