@@ -29,402 +29,246 @@
  */
 import van from 'van';
 import { joinRoom } from 'trystero';
-globalThis.van = van;
-const { tags: h, state: vState, derive, add } = van;
+const W = globalThis, D = document, L = location, N = navigator, S = localStorage, J = JSON, O = Object, F = O.freeze, M = Math, C = crypto.subtle;
+W.van = van;
+const { tags: h, state: vs, derive, add } = van;
 
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,day TEXT,ts INT,dur_s INT,kind TEXT,sport TEXT,srpe REAL,trimp REAL,metrics TEXT,details TEXT,track TEXT,src TEXT)`,
-  `CREATE TABLE IF NOT EXISTS daily_bio(day TEXT,kind TEXT,key TEXT,val REAL,meta TEXT,prio INT DEFAULT 9,PRIMARY KEY(day,kind,key))`,
-  `CREATE TABLE IF NOT EXISTS catalog(id TEXT PRIMARY KEY,kind TEXT,name TEXT,muscles TEXT,equip TEXT,swap_id TEXT,spec TEXT)`,
-  `CREATE TABLE IF NOT EXISTS schedule(id TEXT PRIMARY KEY,day TEXT,start_m INT,dur_m INT,prio INT DEFAULT 2,kind TEXT,tpl_id TEXT,spec TEXT)`,
-  `CREATE TABLE IF NOT EXISTS kv_cfg(k TEXT PRIMARY KEY,v TEXT)`,
-  `CREATE TABLE IF NOT EXISTS vault_items(id TEXT PRIMARY KEY,kind TEXT,ts INT,hash TEXT,meta TEXT)`
+const TBLS = [
+  ['sessions', 'id TEXT PRIMARY KEY,day TEXT,ts INT,dur_s INT,kind TEXT,sport TEXT,srpe REAL,trimp REAL,metrics TEXT,details TEXT,track TEXT,src TEXT'],
+  ['daily_bio', 'day TEXT,kind TEXT,key TEXT,val REAL,meta TEXT,prio INT DEFAULT 9,PRIMARY KEY(day,kind,key)'],
+  ['catalog', 'id TEXT PRIMARY KEY,kind TEXT,name TEXT,muscles TEXT,equip TEXT,swap_id TEXT,spec TEXT'],
+  ['schedule', 'id TEXT PRIMARY KEY,day TEXT,start_m INT,dur_m INT,prio INT DEFAULT 2,kind TEXT,tpl_id TEXT,spec TEXT'],
+  ['kv_cfg', 'k TEXT PRIMARY KEY,v TEXT'],
+  ['vault_items', 'id TEXT PRIMARY KEY,kind TEXT,ts INT,hash TEXT,meta TEXT']
 ];
-const ALL_TABLES = ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg', 'vault_items'];
-const PERSONAS = ['Holistic Health', 'Runner', 'Strength Lifter', 'Power User'];
-
-const PERM = Object.freeze({
-  READ_BIO: 1,
-  READ_SESS: 2,
-  WRITE_PLAN: 4,
-  MESH_POST: 8,
-  WRITE_OWN: 16,
-  VAULT_SEC: 32,
-  COHORT_ADMIN: 64,
-  ROLE_MINT: 128
-});
-const ROLE_MASKS = Object.freeze({
-  owner: PERM.READ_BIO | PERM.READ_SESS | PERM.WRITE_PLAN | PERM.MESH_POST | PERM.WRITE_OWN | PERM.VAULT_SEC,
-  coach: PERM.READ_BIO | PERM.READ_SESS | PERM.WRITE_PLAN,
-  clinician_ro: PERM.READ_BIO | PERM.READ_SESS,
-  expired: 0
-});
-
-const PPP_BANDS = Object.freeze({
-  USD: [1, 2], EUR: [0.95, 2], GBP: [0.82, 2], CHF: [0.95, 2],
-  CAD: [1.35, 2], AUD: [1.35, 2], PLN: [2.6, 2], BRL: [2.8, 2],
-  MXN: [9.5, 2], INR: [35, 0], JPY: [110, 0], KRW: [950, 0]
-});
-const REGION_CUR = Object.freeze({
-  US: 'USD', GB: 'GBP', UK: 'GBP', CH: 'CHF', LI: 'CHF', CA: 'CAD', AU: 'AUD',
-  PL: 'PLN', BR: 'BRL', MX: 'MXN', IN: 'INR', JP: 'JPY', KR: 'KRW',
-  DE: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR',
-  IE: 'EUR', PT: 'EUR', FI: 'EUR', GR: 'EUR', LU: 'EUR', SI: 'EUR', SK: 'EUR',
-  EE: 'EUR', LV: 'EUR', LT: 'EUR', HR: 'EUR', CY: 'EUR', MT: 'EUR'
-});
-const ED25519_SPKI_PFX = new Uint8Array([0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00]);
-
-let appConfig = Object.freeze({
-  entitlementPubKey: '',
-  billing: Object.freeze({ channel: 'auto', skus: Object.freeze({}) }),
-  auth: Object.freeze({
-    rpId: location.hostname,
-    redirectUri: `${location.origin}${location.pathname}`
-  })
-});
-
-const atoms = new Map(), ensure = (k, d) => (atoms.has(k) || atoms.set(k, vState(d)), atoms.get(k));
-const state = new Proxy({}, {
-  get: (_, k) => typeof k === 'symbol' ? undefined : k[0] === '$' ? ensure(k.slice(1)) : ensure(k).val,
-  set: (_, k, v) => (ensure(k).val = v, true)
-});
-
-const prefsVer = vState(0);
-let memPrefs = null;
-const parsePref = (raw, d) => {
-  if (raw == null) return d;
-  try { return JSON.parse(raw); } catch { return raw; }
+const SCHEMA = TBLS.map(([t, c]) => `CREATE TABLE IF NOT EXISTS ${t}(${c})`), ALL = TBLS.map(x => x[0]);
+const PERSONAS = ['Holistic Health', 'Runner', 'Strength Lifter', 'Power User'], PILLARS = ['Home', 'Train', 'Sleep', 'Recovery', 'Body/More'];
+const PERM = F(O.fromEntries('READ_BIO,READ_SESS,WRITE_PLAN,MESH_POST,WRITE_OWN,VAULT_SEC,COHORT_ADMIN,ROLE_MINT'.split(',').map((k, i) => [k, 1 << i])));
+const RMASK = F({ owner: 63, coach: 7, clinician_ro: 3, expired: 0 });
+const PPP = F({ USD: [1, 2], EUR: [.95, 2], GBP: [.82, 2], CHF: [.95, 2], CAD: [1.35, 2], AUD: [1.35, 2], PLN: [2.6, 2], BRL: [2.8, 2], MXN: [9.5, 2], INR: [35, 0], JPY: [110, 0], KRW: [950, 0] });
+const REGC = F(O.fromEntries('US:USD,GB:GBP,UK:GBP,CH:CHF,LI:CHF,CA:CAD,AU:AUD,PL:PLN,BR:BRL,MX:MXN,IN:INR,JP:JPY,KR:KRW'.split(',').map(x => x.split(':'))));
+const EU_RE = /^(DE|FR|IT|ES|NL|BE|AT|IE|PT|FI|GR|LU|SI|SK|EE|LV|LT|HR|CY|MT)$/;
+const TZC = [[/^Europe\/(Zurich|Vaduz)/i, 'CHF'], [/^Europe\/(London|Belfast)/i, 'GBP'], [/^Europe\/Warsaw/i, 'PLN'], [/^Europe\//i, 'EUR'], [/^Asia\/Tokyo/i, 'JPY'], [/^Asia\/Seoul/i, 'KRW'], [/^Asia\/(Kolkata|Calcutta)/i, 'INR'], [/^America\/(Sao_Paulo|Fortaleza|Recife|Manaus)/i, 'BRL'], [/^America\/(Mexico_City|Monterrey|Cancun|Tijuana)/i, 'MXN'], [/^America\/(Toronto|Vancouver|Montreal|Edmonton|Halifax)/i, 'CAD'], [/^Australia\//i, 'AUD']];
+const SPKI = [48, 42, 48, 5, 6, 3, 43, 101, 112, 3, 33, 0], ED = { name: 'Ed25519' };
+const CLOAK = 'auth,entitlement,activeRole,roleClaims,cohortRole,priceCatalog,phoneId,roomId,roomPass,cohortId,cohortKey,deadLetters,uiTheme,dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness,cardioProf,athleteConstraints,wearableSleep,bleHr,jitaiPassive'.split(',');
+const G_CLEAR = 'dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness'.split(',');
+const USER_W = {
+  sessions: `kind != 'ckpt' AND COALESCE(src,'') NOT LIKE 'seed%'`,
+  daily_bio: `kind != 'jitai' AND COALESCE(meta,'') NOT LIKE '%"src":"seed"%'`,
+  catalog: `id NOT LIKE 'seed%' AND COALESCE(spec,'') NOT LIKE '%"src":"seed"%'`,
+  schedule: `id NOT LIKE 'seed%' AND COALESCE(spec,'') NOT LIKE '%"src":"seed"%'`,
+  vault_items: `id NOT LIKE 'seed%' AND COALESCE(meta,'') NOT LIKE '%"src":"seed"%'`
 };
-const cloneVal = v => (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
+
+const E = new TextEncoder(), TD = new TextDecoder(), enc = s => E.encode(s), dec = b => TD.decode(b);
+const err = (m, code) => O.assign(Error(m), code ? { code } : {});
+const pp = (r, d) => { if (r == null) return d; try { return J.parse(r); } catch { return r; } };
+const pj = (s, d = {}) => typeof s == 'string' ? (() => { try { return J.parse(s); } catch { return d; } })() : (s ?? d);
+const cl = v => v && typeof v == 'object' ? J.parse(J.stringify(v)) : v;
+const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+const addD = (i, d) => new Date(Date.parse(i + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10);
+const fmtM = m => m == null ? '--:--' : `${String(m / 60 | 0).padStart(2, 0)}:${String(m % 60).padStart(2, 0)}`;
+const clamp = (v, lo, hi) => M.max(lo, M.min(hi, v));
+const cdiff = (a, b) => ((a - b + 720) % 1440 + 1440) % 1440 - 720;
+const nowM = (t = Date.now()) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+const nextM = m => { const d = new Date(); d.setHours(m / 60 | 0, m % 60, 0, 0); if (+d <= Date.now()) d.setDate(d.getDate() + 1); return +d; };
+const qSpans = (s, e) => s < e ? [[s, e]] : [[0, e], [s, 1440]];
+const inQ = (m, s, e) => s < e ? m >= s && m < e : m >= s || m < e;
+const t64 = u => btoa(u.reduce((s, b) => s + String.fromCharCode(b), '')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const f64 = s => { s = String(s || '').trim().replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s.padEnd(s.length + (-s.length & 3), '=')), c => c.charCodeAt(0)); };
+const pipe = async (u, st) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(st)).arrayBuffer());
+const sha = async b => [...new Uint8Array(await C.digest('SHA-256', b.arrayBuffer ? await b.arrayBuffer() : b))].map(x => x.toString(16).padStart(2, 0)).join('');
+const GS = 'display:grid;gap:10px', FL = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap', MR = 'margin-right:auto', DM = 'font-size:12px;opacity:.75';
+
+let cfg = F({ entitlementPubKey: '', billing: F({ channel: 'auto', skus: F({}) }), auth: F({ rpId: L.hostname, redirectUri: L.origin + L.pathname }) });
+const atoms = new Map(), at = (k, d) => atoms.get(k) || atoms.set(k, vs(d)).get(k);
+const state = new Proxy({}, { get: (_, k) => typeof k == 'symbol' ? void 0 : k[0] == '$' ? at(k.slice(1)) : at(k).val, set: (_, k, v) => (at(k).val = v, true) });
+
+const pVer = vs(0);
+let memP = null;
 const prefs = {
-  get(k, d = null) {
-    prefsVer.val;
-    if (memPrefs) return memPrefs.has(k) ? cloneVal(memPrefs.get(k)) : d;
-    return parsePref(localStorage.getItem(k), d);
-  },
-  set(k, v) {
-    if (v === undefined) return prefs.del(k);
-    if (memPrefs) memPrefs.set(k, cloneVal(v));
-    else localStorage.setItem(k, JSON.stringify(v));
-    prefsVer.val++;
-    return v;
-  },
-  del(k) {
-    if (memPrefs) memPrefs.delete(k);
-    else localStorage.removeItem(k);
-    prefsVer.val++;
-  }
+  get: (k, d = null) => (pVer.val, memP ? memP.has(k) ? cl(memP.get(k)) : d : pp(S.getItem(k), d)),
+  set: (k, v) => v === void 0 ? prefs.del(k) : (memP ? memP.set(k, cl(v)) : S.setItem(k, J.stringify(v)), pVer.val++, v),
+  del: k => (memP ? memP.delete(k) : S.removeItem(k), pVer.val++)
 };
 
 const bus = new EventTarget();
-let pendingTags = null;
+let pTags = null;
 const events = {
-  on(t, fn, opts) {
-    const cb = e => fn(e.detail, e);
-    bus.addEventListener(t, cb, opts);
-    return () => bus.removeEventListener(t, cb, opts);
-  },
+  on(t, fn, o) { const cb = e => fn(e.detail, e); bus.addEventListener(t, cb, o); return () => bus.removeEventListener(t, cb, o); },
   emit(t, detail) {
-    if (t !== 'db:changed') return bus.dispatchEvent(new CustomEvent(t, { detail }));
-    const list = Array.isArray(detail) ? detail : [detail || '*'];
-    if (!pendingTags) {
-      pendingTags = new Set(list);
-      queueMicrotask(() => {
-        const out = [...pendingTags];
-        pendingTags = null;
-        bus.dispatchEvent(new CustomEvent('db:changed', { detail: out }));
-      });
-    } else list.forEach(x => pendingTags.add(x));
+    if (t != 'db:changed') return bus.dispatchEvent(new CustomEvent(t, { detail }));
+    const a = Array.isArray(detail) ? detail : [detail || '*'];
+    if (pTags) a.forEach(x => pTags.add(x));
+    else { pTags = new Set(a); queueMicrotask(() => { const o = [...pTags]; pTags = null; bus.dispatchEvent(new CustomEvent('db:changed', { detail: o })); }); }
   }
 };
 
-const capVer = vState(0);
-const liveCapSet = new Set(parsePref(localStorage.getItem('pk_packs'), ['core']));
-const disabledCapSet = new Set(parsePref(localStorage.getItem('pk_packs_off'), []));
-const grantCapSet = new Set();
-const gatedCapSet = new Set();
-let guestCapSet = null;
-
-const isBillingEnforced = () => !state.guestMode && Boolean(appConfig.entitlementPubKey || Object.keys(appConfig.billing?.skus || {}).length);
-const isSocialInvited = () => Boolean(state.cohortId && state.cohortRole !== 'revoked');
-
-const hasEntitledCap = cap => {
-  capVer.val;
-  if (!cap || cap === 'core') return true;
-  if (state.guestMode) return guestCapSet ? (guestCapSet.has(cap) || (cap === 'cohort:access' && isSocialInvited())) : true;
-  if (!isBillingEnforced()) return true;
-  if (cap === 'cohort:access' || cap === 'opt-in:social') {
-    return grantCapSet.has('opt-in:social') || grantCapSet.has('cohort:access') || isSocialInvited();
-  }
-  if (gatedCapSet.has(cap)) return grantCapSet.has(cap);
-  return liveCapSet.has(cap) || grantCapSet.has(cap);
+const cVer = vs(0), liveC = new Set(pp(S.getItem('pk_packs'), ['core'])), disC = new Set(pp(S.getItem('pk_packs_off'), [])), grantC = new Set(), gateC = new Set();
+let guestC = null;
+const isBill = () => !state.guestMode && !!(cfg.entitlementPubKey || O.keys(cfg.billing?.skus || {}).length);
+const isSoc = () => !!(state.cohortId && state.cohortRole != 'revoked');
+const hasCap = c => {
+  cVer.val;
+  if (!c || c == 'core') return true;
+  if (state.guestMode) return guestC ? guestC.has(c) || (c == 'cohort:access' && isSoc()) : true;
+  if (!isBill()) return true;
+  if (c == 'cohort:access' || c == 'opt-in:social') return grantC.has('opt-in:social') || grantC.has('cohort:access') || isSoc();
+  return gateC.has(c) ? grantC.has(c) : liveC.has(c) || grantC.has(c);
 };
-
-const effectiveCapSet = () => {
-  capVer.val;
-  if (guestCapSet) return new Set([...guestCapSet, ...(isSocialInvited() ? ['opt-in:social', 'cohort:access'] : [])]);
-  if (!isBillingEnforced()) return new Set(['core', ...liveCapSet, ...grantCapSet]);
-  const out = new Set(['core']);
-  for (const c of liveCapSet) if (!gatedCapSet.has(c) && !disabledCapSet.has(c)) out.add(c);
-  for (const c of grantCapSet) if (!disabledCapSet.has(c)) out.add(c);
-  if (isSocialInvited() && !disabledCapSet.has('opt-in:social')) {
-    out.add('opt-in:social');
-    out.add('cohort:access');
-  }
-  return out;
+const effCaps = () => {
+  cVer.val;
+  if (guestC) return new Set([...guestC, ...(isSoc() ? ['opt-in:social', 'cohort:access'] : [])]);
+  if (!isBill()) return new Set(['core', ...liveC, ...grantC]);
+  const o = new Set(['core']);
+  for (const c of liveC) !gateC.has(c) && !disC.has(c) && o.add(c);
+  for (const c of grantC) !disC.has(c) && o.add(c);
+  if (isSoc() && !disC.has('opt-in:social')) o.add('opt-in:social').add('cohort:access');
+  return o;
 };
-
 const saveCaps = () => {
-  if (guestCapSet) memPrefs?.set('pk_packs', [...guestCapSet]);
-  else {
-    localStorage.pk_packs = JSON.stringify([...liveCapSet]);
-    localStorage.pk_packs_off = JSON.stringify([...disabledCapSet]);
-  }
-  capVer.val++;
+  guestC ? memP?.set('pk_packs', [...guestC]) : (S.pk_packs = J.stringify([...liveC]), S.pk_packs_off = J.stringify([...disC]));
+  cVer.val++;
 };
-
 const capabilities = {
-  has: t => effectiveCapSet().has(t),
+  has: t => effCaps().has(t),
   add(t) {
-    if (guestCapSet) { guestCapSet.add(t); saveCaps(); return; }
-    if (isBillingEnforced() && gatedCapSet.has(t) && !hasEntitledCap(t)) {
-      entitle.gate(t, { src: 'pack_add' });
-      return;
-    }
-    disabledCapSet.delete(t);
-    liveCapSet.add(t);
-    saveCaps();
+    if (guestC) return guestC.add(t), saveCaps();
+    if (isBill() && gateC.has(t) && !hasCap(t)) return entitle.gate(t, { src: 'pack_add' });
+    disC.delete(t); liveC.add(t); saveCaps();
   },
-  delete(t) {
-    if (t === 'core') return;
-    if (guestCapSet) guestCapSet.delete(t);
-    else { liveCapSet.delete(t); disabledCapSet.add(t); }
-    saveCaps();
-  },
-  [Symbol.iterator]: () => effectiveCapSet()[Symbol.iterator]()
+  delete(t) { if (t != 'core') { guestC ? guestC.delete(t) : (liveC.delete(t), disC.add(t)); saveCaps(); } },
+  [Symbol.iterator]: () => effCaps()[Symbol.iterator]()
 };
 
-const isWorkoutActive = () => !!(state.kineActive || state.strWid || state.cardioLive || state.cardioActive);
-
-const effectiveRoleMask = () => {
-  const role = state.activeRole || 'owner';
+const isWkt = () => !!(state.kineActive || state.strWid || state.cardioLive || state.cardioActive);
+const effMask = () => {
+  const r = state.activeRole || 'owner';
   if (state.roleClaims?.exp && Date.now() / 1e3 > state.roleClaims.exp) return 0;
-  let mask = ROLE_MASKS[role] ?? ROLE_MASKS.clinician_ro;
-  if (role === 'owner') {
-    if (state.cohortRole === 'guest' || state.cohortRole === 'revoked') mask &= ~PERM.MESH_POST;
-    if (state.cohortRole === 'admin') mask |= PERM.COHORT_ADMIN;
-    if (hasEntitledCap('role:mint')) mask |= PERM.ROLE_MINT;
+  let m = RMASK[r] ?? RMASK.clinician_ro;
+  if (r == 'owner') {
+    if (state.cohortRole == 'guest' || state.cohortRole == 'revoked') m &= ~PERM.MESH_POST;
+    if (state.cohortRole == 'admin') m |= PERM.COHORT_ADMIN;
+    if (hasCap('role:mint')) m |= PERM.ROLE_MINT;
   }
-  return mask;
+  return m;
+};
+const can = q => { const b = typeof q == 'string' ? PERM[q] ?? 0 : +(q || 0); return (effMask() & b) === b; };
+
+const cSubs = new Set();
+new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(Date.now()),250)'], { type: 'text/javascript' }))).onmessage = e => cSubs.forEach(f => f(e.data));
+const bindClock = sig => {
+  const on = fn => { cSubs.add(fn); const off = () => cSubs.delete(fn); sig?.addEventListener('abort', off, { once: true }); return off; };
+  return O.assign(on, { on, now: () => Date.now() });
 };
 
-const can = req => {
-  const bit = typeof req === 'string' ? (PERM[req] ?? 0) : Number(req || 0);
-  return (effectiveRoleMask() & bit) === bit;
-};
-
-const clockSubs = new Set();
-const clockWorker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(Date.now()),250)'], { type: 'text/javascript' })));
-clockWorker.onmessage = e => clockSubs.forEach(fn => fn(e.data));
-const bindClock = signal => {
-  const on = fn => {
-    clockSubs.add(fn);
-    const off = () => clockSubs.delete(fn);
-    signal?.addEventListener('abort', off, { once: true });
-    return off;
-  };
-  return Object.assign(on, { on, now: () => Date.now() });
-};
-
-let actx, masterGain, duckTimer;
-const ensureAudio = () => {
-  if (!actx) {
-    actx = new AudioContext();
-    masterGain = actx.createGain();
-    masterGain.connect(actx.destination);
-  }
-  if (actx.state === 'suspended') actx.resume();
-  return actx;
-};
+let actx, mGain, dTmr;
+const ensA = () => (actx ||= ((mGain = (actx = new AudioContext()).createGain()).connect(actx.destination), actx), actx.state == 'suspended' && actx.resume(), actx);
 const audio = {
-  get gainNode() { ensureAudio(); return masterGain; },
-  duck(ms = 1000) {
-    if (actx) {
-      masterGain.gain.setTargetAtTime(0.2, actx.currentTime, 0.04);
-      clearTimeout(duckTimer);
-      duckTimer = setTimeout(() => masterGain.gain.setTargetAtTime(1, actx.currentTime, 0.08), ms);
-    }
+  get gainNode() { return ensA(), mGain; },
+  duck(ms = 1e3) {
+    if (actx) { mGain.gain.setTargetAtTime(.2, actx.currentTime, .04); clearTimeout(dTmr); dTmr = setTimeout(() => mGain.gain.setTargetAtTime(1, actx.currentTime, .08), ms); }
     events.emit('audio:duck', { ms });
   },
-  beep(hz = 880, ms = 90) {
-    const c = ensureAudio(), o = c.createOscillator(), g = c.createGain();
-    o.frequency.value = hz; g.gain.value = 0.22;
-    o.connect(g); g.connect(c.destination);
-    o.start(); o.stop(c.currentTime + ms / 1e3);
-  },
-  say(txt, opts = {}) {
-    if (!txt || !globalThis.speechSynthesis) return;
-    audio.duck(Math.max(900, txt.length * 65));
-    if (opts.interrupt !== false) speechSynthesis.cancel();
-    speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(txt), opts));
-  },
-  ramp(hz = 440, rampS = 45) {
-    const c = ensureAudio(), t0 = c.currentTime, o = c.createOscillator(), g = c.createGain();
-    o.setPeriodicWave(c.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 0.3, 0.1])));
-    o.frequency.value = hz;
-    g.gain.setValueAtTime(0.001, t0);
-    g.gain.linearRampToValueAtTime(0.8, t0 + Math.max(1, rampS));
-    o.connect(g); g.connect(masterGain); o.start(t0);
-    let done = false;
-    return () => {
-      if (done) return; done = true;
-      try { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.04); o.stop(t + 0.15); } catch {}
-    };
+  beep(hz = 880, ms = 90) { const c = ensA(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; g.gain.value = .22; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + ms / 1e3); },
+  say(txt, opts = {}) { if (txt && W.speechSynthesis) { audio.duck(M.max(900, txt.length * 65)); if (opts.interrupt !== false) speechSynthesis.cancel(); speechSynthesis.speak(O.assign(new SpeechSynthesisUtterance(txt), opts)); } },
+  ramp(hz = 440, s = 45) {
+    const c = ensA(), t0 = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.setPeriodicWave(c.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, .3, .1])));
+    o.frequency.value = hz; g.gain.setValueAtTime(.001, t0); g.gain.linearRampToValueAtTime(.8, t0 + M.max(1, s));
+    o.connect(g); g.connect(mGain); o.start(t0);
+    let done;
+    return () => { if (!done) { done = 1; try { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(1e-4, t, .04); o.stop(t + .15); } catch {} } };
   }
 };
-const bindAudio = defer => ({
-  get gainNode() { return audio.gainNode; },
-  duck: audio.duck, beep: audio.beep, say: audio.say,
-  ramp: (hz, rampS) => { const stop = audio.ramp(hz, rampS); defer?.(stop); return stop; }
-});
+const bindAudio = defer => ({ get gainNode() { return audio.gainNode; }, duck: audio.duck, beep: audio.beep, say: audio.say, ramp: (hz, s) => { const st = audio.ramp(hz, s); defer?.(st); return st; } });
 
-const opfsRoot = () => navigator.storage.getDirectory();
-const sweepGuestOpfs = async () => {
-  try {
-    const root = await navigator.storage?.getDirectory?.();
-    if (!root) return;
-    for await (const [k] of root.entries()) {
-      if (k.startsWith('guest_')) await root.removeEntry(k, { recursive: true }).catch(() => {});
-    }
-  } catch {}
+const opfsRoot = () => N.storage.getDirectory();
+const sweepGuest = async () => { try { const r = await N.storage?.getDirectory?.(); if (r) for await (const [k] of r.entries()) k.startsWith('guest_') && await r.removeEntry(k, { recursive: true }).catch(() => {}); } catch {} };
+const opfs = async (n = 'assets', o = { create: true }) => {
+  if (!can(PERM.WRITE_OWN) && o?.create) throw err('RBAC: OPFS write denied', 'ERR_RBAC_DENIED');
+  const c = String(n).replace(/^guest_/, '');
+  return (await opfsRoot()).getDirectoryHandle(state.guestMode ? 'guest_' + c : c, o);
 };
-const opfs = async (name = 'assets', opts = { create: true }) => {
-  if (!can(PERM.WRITE_OWN) && opts?.create) throw Object.assign(new Error('RBAC: OPFS write denied'), { code: 'ERR_RBAC_DENIED' });
-  const clean = String(name).replace(/^guest_/, '');
-  return (await opfsRoot()).getDirectoryHandle(state.guestMode ? `guest_${clean}` : clean, opts);
-};
-const sha256Hex = async blob => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
-const sumDir = async dir => {
-  let n = 0;
-  for await (const [, hdl] of dir.entries()) n += hdl.kind === 'file' ? (await hdl.getFile()).size : await sumDir(hdl);
-  return n;
-};
+const sumDir = async d => { let n = 0; for await (const [, h] of d.entries()) n += h.kind == 'file' ? (await h.getFile()).size : await sumDir(h); return n; };
 
-const GUEST_ASSET_CAP = 32 * 1024 * 1024;
-let memAssets = new Map();
-const sumMemAssets = () => {
-  let n = 0;
-  for (const b of memAssets.values()) n += b.size || b.byteLength || 0;
-  return n;
-};
+const G_CAP = 32 << 20;
+let memA = new Map();
+const sumMem = () => [...memA.values()].reduce((n, b) => n + (b.size || b.byteLength || 0), 0);
 const liveAssets = {
-  async put(blob) {
-    const hash = await sha256Hex(blob), dir = await (await opfsRoot()).getDirectoryHandle('assets', { create: true });
-    const w = await (await dir.getFileHandle(hash, { create: true })).createWritable();
-    await w.write(blob); await w.close();
-    return hash;
-  },
-  async get(hash) {
-    const dir = await (await opfsRoot()).getDirectoryHandle('assets');
-    return (await dir.getFileHandle(hash)).getFile();
-  },
-  async del(hash) {
-    const dir = await (await opfsRoot()).getDirectoryHandle('assets', { create: true });
-    await dir.removeEntry(hash).catch(() => {});
-  },
+  async put(b) { const k = await sha(b), d = await (await opfsRoot()).getDirectoryHandle('assets', { create: true }), w = await (await d.getFileHandle(k, { create: true })).createWritable(); await w.write(b); await w.close(); return k; },
+  async get(k) { return (await (await (await opfsRoot()).getDirectoryHandle('assets')).getFileHandle(k)).getFile(); },
+  async del(k) { await (await (await opfsRoot()).getDirectoryHandle('assets', { create: true })).removeEntry(k).catch(() => {}); },
   async quota() {
-    const root = await opfsRoot(), est = await navigator.storage?.estimate?.() || {};
-    const sqliteBytes = await root.getFileHandle('snap.sqlite').then(f => f.getFile()).then(f => f.size).catch(() => 0);
-    const mediaBytes = await root.getDirectoryHandle('assets').then(sumDir).catch(() => 0) + await root.getDirectoryHandle('cv_clips').then(sumDir).catch(() => 0);
-    return { sqliteBytes, mediaBytes, usage: est.usage || sqliteBytes + mediaBytes, quota: est.quota || 0 };
+    const r = await opfsRoot(), e = await N.storage?.estimate?.() || {};
+    const s = await r.getFileHandle('snap.sqlite').then(f => f.getFile()).then(f => f.size).catch(() => 0);
+    const m = await r.getDirectoryHandle('assets').then(sumDir).catch(() => 0) + await r.getDirectoryHandle('cv_clips').then(sumDir).catch(() => 0);
+    return { sqliteBytes: s, mediaBytes: m, usage: e.usage || s + m, quota: e.quota || 0 };
   }
 };
 const assets = {
-  async put(blob) {
-    if (!can(PERM.WRITE_OWN)) throw Object.assign(new Error('RBAC: Asset write denied'), { code: 'ERR_RBAC_DENIED' });
-    if (!state.guestMode) return liveAssets.put(blob);
-    const nextBytes = sumMemAssets() + (blob.size || 0);
-    if (nextBytes > GUEST_ASSET_CAP) throw new Error('Guest asset cap (32 MB) reached');
-    const hash = await sha256Hex(blob);
-    memAssets.set(hash, blob);
-    return hash;
+  async put(b) {
+    if (!can(PERM.WRITE_OWN)) throw err('RBAC: Asset write denied', 'ERR_RBAC_DENIED');
+    if (!state.guestMode) return liveAssets.put(b);
+    if (sumMem() + (b.size || 0) > G_CAP) throw err('Guest asset cap (32 MB) reached');
+    const k = await sha(b); memA.set(k, b); return k;
   },
-  async get(hash) {
-    if (!can(PERM.VAULT_SEC)) throw Object.assign(new Error('RBAC: Private vault asset access denied'), { code: 'ERR_RBAC_DENIED' });
-    if (!state.guestMode) return liveAssets.get(hash);
-    if (!memAssets.has(hash)) throw new Error('NotFoundError');
-    return memAssets.get(hash);
+  async get(k) {
+    if (!can(PERM.VAULT_SEC)) throw err('RBAC: Private vault asset access denied', 'ERR_RBAC_DENIED');
+    if (!state.guestMode) return liveAssets.get(k);
+    if (!memA.has(k)) throw err('NotFoundError');
+    return memA.get(k);
   },
-  async del(hash) {
-    if (!can(PERM.VAULT_SEC)) throw Object.assign(new Error('RBAC: Asset delete denied'), { code: 'ERR_RBAC_DENIED' });
-    if (!state.guestMode) return liveAssets.del(hash);
-    memAssets.delete(hash);
+  async del(k) {
+    if (!can(PERM.VAULT_SEC)) throw err('RBAC: Asset delete denied', 'ERR_RBAC_DENIED');
+    return state.guestMode ? void memA.delete(k) : liveAssets.del(k);
   },
   async quota() {
     if (!state.guestMode) return liveAssets.quota();
-    const est = await navigator.storage?.estimate?.() || {};
-    const guestCv = await opfsRoot().then(r => r.getDirectoryHandle('guest_cv_clips')).then(sumDir).catch(() => 0);
-    const mediaBytes = sumMemAssets() + guestCv;
-    return { sqliteBytes: 0, mediaBytes, usage: mediaBytes, quota: est.quota || GUEST_ASSET_CAP, guestCap: GUEST_ASSET_CAP };
+    const e = await N.storage?.estimate?.() || {}, gc = await opfsRoot().then(r => r.getDirectoryHandle('guest_cv_clips')).then(sumDir).catch(() => 0), m = sumMem() + gc;
+    return { sqliteBytes: 0, mediaBytes: m, usage: m, quota: e.quota || G_CAP, guestCap: G_CAP };
   }
-};
-
-const pipeStream = async (u8, st) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(st)).arrayBuffer());
-const toB64u = u8 => btoa(Array.from(u8, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const fromB64u = s => {
-  const b64 = String(s || '').trim().replace(/-/g, '+').replace(/_/g, '/');
-  return Uint8Array.from(atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=')), c => c.charCodeAt(0));
 };
 
 const qrSvg = str => {
-  const bytes = new TextEncoder().encode(str);
-  const V = [[1,19,7],[1,34,10],[1,55,15],[1,80,20],[1,108,26],[2,68,18],[2,78,20],[2,97,24],[2,116,30]];
-  const vi = V.findIndex(([b, d]) => bytes.length + 2 <= b * d);
-  if (vi < 0) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#fff"/><text x="4" y="18" font-size="5">QR</text></svg>`;
-  const v = vi + 1, [blks, dLen, ecLen] = V[vi], s = 17 + v * 4, totD = blks * dLen, buf = new Uint8Array(totD);
-  let bitP = 0, putB = (val, n) => { for (let i = n - 1; i >= 0; i--, bitP++) if ((val >> i) & 1) buf[bitP >> 3] |= 128 >> (bitP & 7); };
-  putB(4, 4); putB(bytes.length, 8); bytes.forEach(b => putB(b, 8)); putB(0, Math.min(4, totD * 8 - bitP));
-  while (bitP & 7) bitP++;
-  for (let i = bitP >> 3, p = 0; i < totD; i++, p ^= 1) buf[i] = p ? 0x11 : 0xec;
+  const b = enc(str), V = [[1, 19, 7], [1, 34, 10], [1, 55, 15], [1, 80, 20], [1, 108, 26], [2, 68, 18], [2, 78, 20], [2, 97, 24], [2, 116, 30]], vi = V.findIndex(([k, d]) => b.length + 2 <= k * d);
+  if (vi < 0) return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#fff"/><text x="4" y="18" font-size="5">QR</text></svg>';
+  const v = vi + 1, [bl, dL, eL] = V[vi], s = 17 + v * 4, tot = bl * dL, buf = new Uint8Array(tot);
+  let bp = 0, pb = (x, n) => { for (let i = n; i--; bp++) if (x >> i & 1) buf[bp >> 3] |= 128 >> (bp & 7); };
+  pb(4, 4); pb(b.length, 8); b.forEach(x => pb(x, 8)); pb(0, M.min(4, tot * 8 - bp));
+  for (let i = bp + 7 >> 3, p = 0; i < tot; i++, p ^= 1) buf[i] = p ? 17 : 236;
   const gfE = new Uint8Array(512), gfL = new Uint8Array(256);
-  for (let i = 0, x = 1; i < 255; i++) { gfE[i] = gfE[i + 255] = x; gfL[x] = i; x = (x << 1) ^ (x & 128 ? 0x11d : 0); }
-  const mul = (a, b) => a && b ? gfE[gfL[a] + gfL[b]] : 0;
+  for (let i = 0, x = 1; i < 255; i++) gfE[i] = gfE[i + 255] = x, gfL[x] = i, x = x << 1 ^ (x & 128 ? 285 : 0);
+  const mul = (a, c) => a && c ? gfE[gfL[a] + gfL[c]] : 0;
   let gen = [1];
-  for (let i = 0; i < ecLen; i++) {
-    const ng = new Uint8Array(gen.length + 1);
-    for (let j = 0; j < gen.length; j++) { ng[j] ^= gen[j]; ng[j + 1] ^= mul(gen[j], gfE[i]); }
-    gen = ng;
+  for (let i = 0; i < eL; i++) { const ng = new Uint8Array(gen.length + 1); gen.forEach((g, j) => (ng[j] ^= g, ng[j + 1] ^= mul(g, gfE[i]))); gen = ng; }
+  const dB = [], eB = [], out = [];
+  for (let i = 0; i < bl; i++) {
+    const sl = buf.subarray(i * dL, (i + 1) * dL), rem = new Uint8Array(eL);
+    for (const x of sl) { const f = x ^ rem[0]; rem.copyWithin(0, 1); rem[eL - 1] = 0; for (let j = 0; j < eL; j++) rem[j] ^= mul(gen[j + 1], f); }
+    dB.push(sl); eB.push(rem);
   }
-  const dBlks = [], eBlks = [], out = [];
-  for (let b = 0; b < blks; b++) {
-    const sl = buf.subarray(b * dLen, (b + 1) * dLen), rem = new Uint8Array(ecLen);
-    for (const x of sl) { const f = x ^ rem[0]; rem.copyWithin(0, 1); rem[ecLen - 1] = 0; for (let j = 0; j < ecLen; j++) rem[j] ^= mul(gen[j + 1], f); }
-    dBlks.push(sl); eBlks.push(rem);
-  }
-  for (let i = 0; i < dLen; i++) for (let b = 0; b < blks; b++) out.push(dBlks[b][i]);
-  for (let i = 0; i < ecLen; i++) for (let b = 0; b < blks; b++) out.push(eBlks[b][i]);
-  const mat = new Uint8Array(s * s), res = new Uint8Array(s * s), setM = (r, c, d) => { mat[r * s + c] = d; res[r * s + c] = 1; };
+  for (let i = 0; i < dL; i++) for (let k = 0; k < bl; k++) out.push(dB[k][i]);
+  for (let i = 0; i < eL; i++) for (let k = 0; k < bl; k++) out.push(eB[k][i]);
+  const mat = new Uint8Array(s * s), res = new Uint8Array(s * s), sm = (r, c, d) => (mat[r * s + c] = d, res[r * s + c] = 1);
   for (const [oy, ox] of [[0, 0], [0, s - 7], [s - 7, 0]])
     for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++)
       if (oy + r >= 0 && oy + r < s && ox + c >= 0 && ox + c < s)
-        setM(oy + r, ox + c, r >= 0 && r < 7 && c >= 0 && c < 7 && (!r || r === 6 || !c || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4)) ? 1 : 0);
-  const ac = v < 2 ? [] : v < 7 ? [6, s - 7] : [6, (s - 1) >> 1, s - 7];
+        sm(oy + r, ox + c, +(r >= 0 && r < 7 && c >= 0 && c < 7 && (!r || r == 6 || !c || c == 6 || r >= 2 && r <= 4 && c >= 2 && c <= 4)));
+  const ac = v < 2 ? [] : v < 7 ? [6, s - 7] : [6, s - 1 >> 1, s - 7];
   for (const ay of ac) for (const ax of ac) if (!res[ay * s + ax])
-    for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) setM(ay + r, ax + c, Math.max(Math.abs(r), Math.abs(c)) !== 1 ? 1 : 0);
-  for (let i = 8; i < s - 8; i++) { if (!res[6 * s + i]) setM(6, i, (i & 1) ^ 1); if (!res[i * s + 6]) setM(i, 6, (i & 1) ^ 1); }
-  if (v >= 7) {
-    const vb = [0x07c94, 0x085bc, 0x09a99][v - 7];
-    for (let i = 0; i < 18; i++) { const d = (vb >> i) & 1, a = s - 11 + (i % 3), b = (i / 3) | 0; setM(a, b, d); setM(b, a, d); }
-  }
+    for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) sm(ay + r, ax + c, +(M.max(M.abs(r), M.abs(c)) != 1));
+  for (let i = 8; i < s - 8; i++) (!res[6 * s + i] && sm(6, i, ~i & 1), !res[i * s + 6] && sm(i, 6, ~i & 1));
+  if (v >= 7) for (let i = 0, vb = [0x7c94, 0x85bc, 0x9a99][v - 7]; i < 18; i++) { const d = vb >> i & 1, a = s - 11 + i % 3, k = i / 3 | 0; sm(a, k, d); sm(k, a, d); }
   const f1 = [0, 1, 2, 3, 4, 5, 7, 8], f2 = [7, 5, 4, 3, 2, 1, 0];
-  for (let i = 0; i < 8; i++) { setM(8, f1[i], (0x77c4 >> (14 - i)) & 1); setM(8, s - 8 + i, (0x77c4 >> (7 - i)) & 1); }
-  for (let i = 0; i < 7; i++) { setM(f2[i], 8, (0x77c4 >> (6 - i)) & 1); setM(s - 1 - i, 8, (0x77c4 >> (14 - i)) & 1); }
-  setM(s - 8, 8, 1);
-  for (let c = s - 1, up = true, bi = 0; c > 0; c -= 2, up = !up) {
-    if (c === 6) c = 5;
+  for (let i = 0; i < 8; i++) sm(8, f1[i], 0x77c4 >> 14 - i & 1), sm(8, s - 8 + i, 0x77c4 >> 7 - i & 1);
+  for (let i = 0; i < 7; i++) sm(f2[i], 8, 0x77c4 >> 6 - i & 1), sm(s - 1 - i, 8, 0x77c4 >> 14 - i & 1);
+  sm(s - 8, 8, 1);
+  for (let c = s - 1, up = 1, bi = 0; c > 0; c -= 2, up = !up) {
+    if (c == 6) c = 5;
     for (let k = 0; k < s; k++) for (let d = 0, r = up ? s - 1 - k : k; d < 2; d++) {
       const cc = c - d, idx = r * s + cc;
-      if (!res[idx]) { const bit = bi < out.length * 8 ? (out[bi >> 3] >> (7 - (bi & 7))) & 1 : 0; bi++; mat[idx] = bit ^ (((r + cc) & 1) ^ 1); }
+      if (!res[idx]) mat[idx] = (bi < out.length * 8 ? out[bi >> 3] >> 7 - (bi & 7) & 1 : 0) ^ (~(r + cc) & 1), bi++;
     }
   }
   let p = '';
@@ -433,89 +277,60 @@ const qrSvg = str => {
 };
 
 const share = {
-  async packLink(obj) {
-    const raw = new TextEncoder().encode(JSON.stringify(obj));
-    const b64 = toB64u(await pipeStream(raw, new CompressionStream('deflate-raw')));
-    return `${location.origin}${location.pathname}#share=${b64}`;
-  },
-  async unpackLink(str) {
-    const raw = str.includes('#share=') ? str.split('#share=')[1].split('&')[0] : str.replace(/^#?share=/, '');
-    const dec = await pipeStream(fromB64u(raw), new DecompressionStream('deflate-raw'));
-    return JSON.parse(new TextDecoder().decode(dec));
-  },
+  packLink: async o => `${L.origin}${L.pathname}#share=${t64(await pipe(enc(J.stringify(o)), new CompressionStream('deflate-raw')))}`,
+  unpackLink: async s => J.parse(dec(await pipe(f64(s.includes('#share=') ? s.split('#share=')[1].split('&')[0] : s.replace(/^#?share=/, '')), new DecompressionStream('deflate-raw')))),
   qrSvg
 };
 
-const toastMap = new Map(), toastHost = h.div({ class: 'pk-toasts' });
-const openDlg = (cls, node, opts = {}) => {
-  const prev = document.activeElement, dlg = h.dialog({ class: cls }, node);
-  dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
-  dlg.onclose = () => { dlg.remove(); prev?.focus?.(); opts.onClose?.(); };
-  document.body.append(dlg); dlg.showModal();
-  return { el: dlg, close: () => dlg.open && dlg.close() };
+const tMap = new Map(), tHost = h.div({ class: 'pk-toasts' });
+const openDlg = (cls, node, o = {}) => {
+  const prev = D.activeElement, el = h.dialog({ class: cls }, node);
+  el.onclick = e => e.target == el && el.close();
+  el.onclose = () => (el.remove(), prev?.focus?.(), o.onClose?.());
+  D.body.append(el); el.showModal();
+  return { el, close: () => el.open && el.close() };
 };
 const ui = {
-  modal: (node, opts) => openDlg('pk-modal', node, opts),
-  sheet: (node, opts) => openDlg('pk-sheet', node, opts),
-  toast(msg, undoFn, ms = 4000, actionLabel = 'Undo') {
-    if (toastMap.has(msg)) {
-      const cur = toastMap.get(msg);
-      clearTimeout(cur.t);
-      cur.t = setTimeout(() => { cur.el.remove(); toastMap.delete(msg); }, ms);
-      return;
-    }
-    if (toastMap.size >= 2) {
-      const [oldK, oldV] = toastMap.entries().next().value;
-      clearTimeout(oldV.t); oldV.el.remove(); toastMap.delete(oldK);
-    }
-    const dismiss = () => { const r = toastMap.get(msg); if (r) { clearTimeout(r.t); r.el.remove(); toastMap.delete(msg); } };
-    const el = h.div({ class: 'pk-toast' }, h.span(msg), undoFn ? h.button({ onclick: () => { dismiss(); undoFn(); } }, actionLabel) : null);
-    toastMap.set(msg, { el, t: setTimeout(dismiss, ms) });
-    toastHost.append(el);
+  modal: (n, o) => openDlg('pk-modal', n, o),
+  sheet: (n, o) => openDlg('pk-sheet', n, o),
+  toast(m, fn, ms = 4e3, lbl = 'Undo') {
+    const rm = () => { const r = tMap.get(m); if (r) clearTimeout(r.t), r.el.remove(), tMap.delete(m); };
+    if (tMap.has(m)) { const c = tMap.get(m); clearTimeout(c.t); c.t = setTimeout(rm, ms); return; }
+    if (tMap.size >= 2) { const [k, v] = tMap.entries().next().value; clearTimeout(v.t); v.el.remove(); tMap.delete(k); }
+    const el = h.div({ class: 'pk-toast' }, h.span(m), fn ? h.button({ onclick: () => (rm(), fn()) }, lbl) : null);
+    tMap.set(m, { el, t: setTimeout(rm, ms) }); tHost.append(el);
   },
-  slotSvg(target, svgStr) {
-    const doc = new DOMParser().parseFromString(svgStr, 'image/svg+xml');
-    const root = doc.querySelector('svg') || new DOMParser().parseFromString(svgStr, 'text/html').body.firstElementChild;
-    if (!root || /^(script|foreignobject|iframe|object|embed)$/i.test(root.tagName)) return target;
-    const w = document.createTreeWalker(root, 1), kill = [];
+  slotSvg(t, s) {
+    const BAD = /^(script|foreignobject|iframe|object|embed)$/i;
+    const r = new DOMParser().parseFromString(s, 'image/svg+xml').querySelector('svg') || new DOMParser().parseFromString(s, 'text/html').body.firstElementChild;
+    if (!r || BAD.test(r.tagName)) return t;
+    const w = D.createTreeWalker(r, 1), kill = [];
     for (let n = w.currentNode; n; n = w.nextNode()) {
-      if (/^(script|foreignobject|iframe|object|embed)$/i.test(n.tagName)) { kill.push(n); continue; }
-      for (const a of [...n.attributes])
-        if (/^on/i.test(a.name) || (/^(href|xlink:href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name);
+      if (BAD.test(n.tagName)) { kill.push(n); continue; }
+      for (const a of [...n.attributes]) if (/^on/i.test(a.name) || (/^(href|xlink:href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name);
     }
     kill.forEach(n => n.remove());
-    target.replaceChildren(document.importNode(root, true));
-    return target;
+    t.replaceChildren(D.importNode(r, true));
+    return t;
   }
 };
 
 const idbP = new Promise((res, rej) => {
   const r = indexedDB.open('pocket_idb', 1);
-  r.onupgradeneeded = () => {
-    r.result.createObjectStore('cache', { keyPath: 'k' });
-    r.result.createObjectStore('outbox', { keyPath: 'id', autoIncrement: true });
-  };
+  r.onupgradeneeded = () => { r.result.createObjectStore('cache', { keyPath: 'k' }); r.result.createObjectStore('outbox', { keyPath: 'id', autoIncrement: true }); };
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
 });
-const idbRun = async (store, mode, fn) => {
-  const d = await idbP;
-  return new Promise((res, rej) => {
-    const tx = d.transaction(store, mode), req = fn(tx.objectStore(store));
-    tx.oncomplete = () => res(req?.result); tx.onerror = () => rej(tx.error);
-  });
-};
+const idb = async (st, m, fn) => { const d = await idbP; return new Promise((res, rej) => { const tx = d.transaction(st, m), r = fn(tx.objectStore(st)); tx.oncomplete = () => res(r?.result); tx.onerror = () => rej(tx.error); }); };
 
-let roomInst, sendRpc, sendPub, snapStream, snapRecv = 0, flushing = false, flushTimer;
-let sqlite3Mod = null, memDb = null, registeredSeeder = null, guestBlanked = false, savedLive = null;
-const rpcWait = new Map();
+let room, sRpc, sPub, sStr, sRec = 0, flushing, fTmr, sql3M = null, memDb = null, seeder = null, gBlank = false, savedL = null;
+const rpcW = new Map();
 
-const flushOutbox = async (resetDead = false) => {
+const flushOutbox = async (rst = false) => {
   if (flushing || state.guestMode) return;
-  flushing = true;
-  clearTimeout(flushTimer);
+  flushing = 1; clearTimeout(fTmr);
   try {
-    const rows = await idbRun('outbox', 'readonly', s => s.getAll()) || [];
-    if (resetDead) for (const r of rows) if (r.tries < 0) { r.tries = 0; await idbRun('outbox', 'readwrite', s => s.put(r)); }
+    const rows = await idb('outbox', 'readonly', s => s.getAll()) || [];
+    if (rst) for (const r of rows) if (r.tries < 0) r.tries = 0, await idb('outbox', 'readwrite', s => s.put(r));
     state.deadLetters = rows.filter(r => r.tries < 0).length;
     if (!state.phoneId) return;
     const tags = new Set();
@@ -523,502 +338,281 @@ const flushOutbox = async (resetDead = false) => {
       if (r.tries < 0) continue;
       try {
         await liveMesh.rpc('db', 'batch', [r.stmts]);
-        await idbRun('outbox', 'readwrite', s => s.delete(r.id));
+        await idb('outbox', 'readwrite', s => s.delete(r.id));
         (r.tags || []).forEach(t => tags.add(t));
       } catch {
         r.tries = r.tries + 1 >= 5 ? -1 : r.tries + 1;
-        await idbRun('outbox', 'readwrite', s => s.put(r));
+        await idb('outbox', 'readwrite', s => s.put(r));
         if (r.tries < 0) state.deadLetters = (state.deadLetters || 0) + 1;
-        else { flushTimer = setTimeout(() => flushOutbox(false), 2 ** r.tries * 1000); break; }
+        else { fTmr = setTimeout(() => flushOutbox(false), 2 ** r.tries * 1e3); break; }
       }
     }
     if (tags.size) events.emit('db:changed', [...tags]);
-  } finally { flushing = false; }
+  } finally { flushing = 0; }
 };
 
 const connectMesh = async () => {
-  await roomInst?.leave?.();
-  roomInst = sendRpc = sendPub = null;
+  await room?.leave?.(); room = sRpc = sPub = null;
   if (state.guestMode || !state.roomId || !joinRoom) return;
-
-  roomInst = joinRoom({ appId: state.appId || 'pocket-v1', password: state.roomPass || '' }, state.roomId);
-  const rpcAct = roomInst.makeAction('rpc');
-  const pubAct = roomInst.makeAction('pub');
-  const snapAct = roomInst.makeAction('snap');
-
-  sendRpc = (payload, target) => rpcAct.send(payload, { target });
-  sendPub = payload => pubAct.send(payload);
-
-  roomInst.onPeerJoin(({ peerId }) => {
-    if (!state.guestMode) {
-      state.phoneId = peerId;
-      ui.toast('Companion linked');
-      flushOutbox();
-      entitle?.syncNative?.().catch(() => {});
-    }
-  });
-  roomInst.onPeerLeave(({ peerId }) => { if (state.phoneId === peerId) state.phoneId = null; });
-
-  rpcAct.onMessage(msg => {
+  room = joinRoom({ appId: state.appId || 'pocket-v1', password: state.roomPass || '' }, state.roomId);
+  const ra = room.makeAction('rpc'), pa = room.makeAction('pub'), sa = room.makeAction('snap');
+  sRpc = (p, target) => ra.send(p, { target }); sPub = p => pa.send(p);
+  room.onPeerJoin(({ peerId }) => { if (!state.guestMode) { state.phoneId = peerId; ui.toast('Companion linked'); flushOutbox(); entitle?.syncNative?.().catch(() => {}); } });
+  room.onPeerLeave(({ peerId }) => { if (state.phoneId == peerId) state.phoneId = null; });
+  ra.onMessage(m => {
     if (state.guestMode) return;
-    if (!msg?.id && msg?.event) { events.emit(msg.event, msg.payload ?? msg); return; }
-    const p = rpcWait.get(msg?.id);
-    if (p) { rpcWait.delete(msg.id); msg.err ? p.rej(new Error(msg.err)) : p.res(msg.res); }
+    if (!m?.id && m?.event) return events.emit(m.event, m.payload ?? m);
+    const p = rpcW.get(m?.id);
+    if (p) rpcW.delete(m.id), m.err ? p.rej(err(m.err)) : p.res(m.res);
   });
-
-  pubAct.onMessage((msg, { peerId }) => {
+  pa.onMessage((m, { peerId }) => { if (!state.guestMode) { events.emit('mesh:event', { ...m, peer: peerId }); if (m?.topic) events.emit('mesh:' + m.topic, m.payload); } });
+  sa.onMessage(async (ch, { metadata: m = {} }) => {
     if (state.guestMode) return;
-    events.emit('mesh:event', { ...msg, peer: peerId });
-    if (msg?.topic) events.emit(`mesh:${msg.topic}`, msg.payload);
-  });
-
-  snapAct.onMessage(async (chunk, { metadata: meta = {} }) => {
-    if (state.guestMode) return;
-    if (!snapStream || meta.offset === 0) {
-      navigator.storage?.persist?.();
-      snapRecv = 0;
-      snapStream = await (await (await opfsRoot()).getFileHandle('snap.sqlite', { create: true })).createWritable();
-    }
-    await snapStream.write(chunk);
-    snapRecv += chunk.byteLength || chunk.length || 0;
-    events.emit('mesh:sync-progress', { received: snapRecv, total: meta.total || snapRecv, done: !!meta.done });
-    if (meta.done) { await snapStream.close(); snapStream = null; events.emit('db:changed', ['*']); }
+    if (!sStr || m.offset === 0) { N.storage?.persist?.(); sRec = 0; sStr = await (await (await opfsRoot()).getFileHandle('snap.sqlite', { create: true })).createWritable(); }
+    await sStr.write(ch); sRec += ch.byteLength || ch.length || 0;
+    events.emit('mesh:sync-progress', { received: sRec, total: m.total || sRec, done: !!m.done });
+    if (m.done) { await sStr.close(); sStr = null; events.emit('db:changed', ['*']); }
   });
 };
 
 const liveMesh = {
   rpc(ns, fn, args = []) {
-    if (state.phoneId && sendRpc) {
+    if (state.phoneId && sRpc) {
       const id = crypto.randomUUID();
       return new Promise((res, rej) => {
-        const t = setTimeout(() => { rpcWait.delete(id); rej(new Error('rpc-timeout')); }, 12000);
-        const fail = e => { clearTimeout(t); rpcWait.delete(id); rej(e); };
-        rpcWait.set(id, { res: v => (clearTimeout(t), res(v)), rej: fail });
-        sendRpc({ id, ns, fn, args }, state.phoneId).catch(fail);
+        const t = setTimeout(() => (rpcW.delete(id), rej(err('rpc-timeout'))), 12e3);
+        const fail = e => (clearTimeout(t), rpcW.delete(id), rej(e));
+        rpcW.set(id, { res: v => (clearTimeout(t), res(v)), rej: fail });
+        sRpc({ id, ns, fn, args }, state.phoneId).catch(fail);
       });
     }
-    if (ns !== 'db' && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
-      location.href = `pocket://${ns}/${fn}?args=${encodeURIComponent(JSON.stringify(args))}`;
-      return Promise.resolve(null);
-    }
-    return Promise.reject(new Error('offline'));
+    if (ns != 'db' && /Mobi|Android|iPhone/i.test(N.userAgent)) return L.href = `pocket://${ns}/${fn}?args=${encodeURIComponent(J.stringify(args))}`, Promise.resolve(null);
+    return Promise.reject(err('offline'));
   },
   publish(topic, payload) {
-    if (/^(chat|proof)$/i.test(topic) && !can(PERM.MESH_POST)) throw Object.assign(new Error('RBAC: Mesh post denied'), { code: 'ERR_RBAC_DENIED' });
-    sendPub?.({ topic, payload })?.catch?.(() => {});
+    if (/^(chat|proof)$/i.test(topic) && !can(PERM.MESH_POST)) throw err('RBAC: Mesh post denied', 'ERR_RBAC_DENIED');
+    sPub?.({ topic, payload })?.catch?.(() => {});
     events.emit('mesh:event', { topic, payload, local: true });
   },
-  flush: (resetDead = true) => flushOutbox(resetDead)
+  flush: (r = true) => flushOutbox(r)
 };
-
 const mesh = {
   async rpc(ns, fn, args = []) {
     if (!state.guestMode) return liveMesh.rpc(ns, fn, args);
-    if (ns === 'db' && fn === 'exportSnap' && memDb && sqlite3Mod?.capi?.sqlite3_js_db_export) {
-      return sqlite3Mod.capi.sqlite3_js_db_export(memDb);
-    }
-    if (ns === 'health' && fn === 'sync') {
-      if (guestBlanked && registeredSeeder) {
-        guestBlanked = false;
-        await registeredSeeder(rawDb, state.guestMode);
-      }
-      return { steps: [], hrv: [], rhr: [], sleep: [], workouts: [], body: [], cycle: [] };
-    }
-    if (ns === 'billing') return null;
-    if (ns === 'auth') throw new Error('guest-sandbox');
+    if (ns == 'db' && fn == 'exportSnap' && memDb && sql3M?.capi?.sqlite3_js_db_export) return sql3M.capi.sqlite3_js_db_export(memDb);
+    if (ns == 'health' && fn == 'sync') { if (gBlank && seeder) { gBlank = false; await seeder(rawDb, state.guestMode); } return { steps: [], hrv: [], rhr: [], sleep: [], workouts: [], body: [], cycle: [] }; }
+    if (ns == 'auth') throw err('guest-sandbox');
     return null;
   },
   publish(topic, payload) {
     if (!state.guestMode) return liveMesh.publish(topic, payload);
     events.emit('mesh:event', { topic, payload, local: true, guest: true });
-    events.emit(`mesh:${topic}`, payload);
+    events.emit('mesh:' + topic, payload);
   },
-  flush: (resetDead = true) => state.guestMode ? Promise.resolve() : flushOutbox(resetDead)
+  flush: (r = true) => state.guestMode ? Promise.resolve() : flushOutbox(r)
 };
 events.on('mesh:reconnect', connectMesh);
-events.on('outbox:flush', () => { if (!state.guestMode) flushOutbox(true); });
+events.on('outbox:flush', () => !state.guestMode && flushOutbox(true));
 
-const inferTags = stmts => {
-  const s = new Set();
-  for (const [sql] of stmts) for (const m of sql.matchAll(/\b(?:INTO|UPDATE|FROM|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)\s+([a-z_]+)/gi)) s.add(m[1].toLowerCase());
-  return [...s];
-};
-const normBind = p => p?.length ? p.map(v => v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v) : undefined;
-
-const USER_WHERE = {
-  sessions: `kind != 'ckpt' AND COALESCE(src,'') NOT LIKE 'seed%'`,
-  daily_bio: `kind != 'jitai' AND COALESCE(meta,'') NOT LIKE '%"src":"seed"%'`,
-  catalog: `id NOT LIKE 'seed%' AND COALESCE(spec,'') NOT LIKE '%"src":"seed"%'`,
-  schedule: `id NOT LIKE 'seed%' AND COALESCE(spec,'') NOT LIKE '%"src":"seed"%'`,
-  vault_items: `id NOT LIKE 'seed%' AND COALESCE(meta,'') NOT LIKE '%"src":"seed"%'`
-};
-const refreshGuestCount = () => {
-  if (!memDb) { state.guestUserCount = 0; return 0; }
-  let total = 0;
-  for (const [tbl, wh] of Object.entries(USER_WHERE)) {
-    try {
-      const r = memDb.exec({ sql: `SELECT COUNT(*) AS c FROM ${tbl} WHERE ${wh}`, rowMode: 'object', returnValue: 'resultRows' });
-      total += Number(r?.[0]?.c || 0);
-    } catch {}
-  }
-  state.guestUserCount = total;
-  return total;
-};
+const inferTags = st => [...new Set(st.flatMap(([s]) => [...s.matchAll(/\b(?:INTO|UPDATE|FROM|TABLE(?:\s+IF\s+NOT\s+EXISTS)?)\s+([a-z_]+)/gi)].map(m => m[1].toLowerCase())))];
+const normBind = p => p?.length ? p.map(v => v === void 0 ? null : typeof v == 'boolean' ? +v : v) : void 0;
+const refGCnt = () => state.guestUserCount = !memDb ? 0 : O.entries(USER_W).reduce((n, [t, w]) => {
+  try { return n + +(memDb.exec({ sql: `SELECT COUNT(*) AS c FROM ${t} WHERE ${w}`, rowMode: 'object', returnValue: 'resultRows' })?.[0]?.c || 0); } catch { return n; }
+}, 0);
 
 const liveDb = {
   async query(sql, p = []) {
-    const k = JSON.stringify([sql, p]);
-    if (state.phoneId) {
-      try {
-        const rows = await liveMesh.rpc('db', 'query', [sql, p]);
-        idbRun('cache', 'readwrite', s => s.put({ k, rows })).catch(() => {});
-        return rows || [];
-      } catch {}
-    }
-    if (globalThis.sqliteDb?.query) return globalThis.sqliteDb.query(sql, p);
-    return (await idbRun('cache', 'readonly', s => s.get(k)))?.rows || [];
+    const k = J.stringify([sql, p]);
+    if (state.phoneId) try { const r = await liveMesh.rpc('db', 'query', [sql, p]); idb('cache', 'readwrite', s => s.put({ k, rows: r })).catch(() => {}); return r || []; } catch {}
+    if (W.sqliteDb?.query) return W.sqliteDb.query(sql, p);
+    return (await idb('cache', 'readonly', s => s.get(k)))?.rows || [];
   },
-  exec: (sql, p = [], tags) => liveDb.batch([[sql, p]], tags),
-  async batch(stmts, tags) {
-    const tg = tags?.length ? tags : inferTags(stmts);
-    if (globalThis.sqliteDb?.batch) await globalThis.sqliteDb.batch(stmts);
-    if (state.phoneId) {
-      try { await liveMesh.rpc('db', 'batch', [stmts]); events.emit('db:changed', tg); return; } catch {}
-    }
-    await idbRun('outbox', 'readwrite', s => s.add({ stmts, tags: tg, tries: 0 }));
+  exec: (sql, p = [], t) => liveDb.batch([[sql, p]], t),
+  async batch(st, t) {
+    const tg = t?.length ? t : inferTags(st);
+    if (W.sqliteDb?.batch) await W.sqliteDb.batch(st);
+    if (state.phoneId) try { await liveMesh.rpc('db', 'batch', [st]); return events.emit('db:changed', tg); } catch {}
+    await idb('outbox', 'readwrite', s => s.add({ stmts: st, tags: tg, tries: 0 }));
     events.emit('db:changed', tg);
   }
 };
-
 const rawDb = {
   async query(sql, p = []) {
     if (!memDb) return liveDb.query(sql, p);
     const bind = normBind(p);
     return memDb.exec({ sql, ...(bind ? { bind } : {}), rowMode: 'object', returnValue: 'resultRows' }) || [];
   },
-  exec: (sql, p = [], tags) => rawDb.batch([[sql, p]], tags),
-  async batch(stmts, tags) {
-    if (!memDb) return liveDb.batch(stmts, tags);
-    if (!stmts?.length) return;
-    const tg = tags?.length ? tags : inferTags(stmts);
+  exec: (sql, p = [], t) => rawDb.batch([[sql, p]], t),
+  async batch(st, t) {
+    if (!memDb) return liveDb.batch(st, t);
+    if (!st?.length) return;
+    const tg = t?.length ? t : inferTags(st);
     memDb.exec('BEGIN');
-    try {
-      for (const [sql, p] of stmts) {
-        const bind = normBind(p);
-        memDb.exec(bind ? { sql, bind } : sql);
-      }
-      memDb.exec('COMMIT');
-    } catch (e) {
-      try { memDb.exec('ROLLBACK'); } catch {}
-      throw e;
-    }
-    refreshGuestCount();
-    events.emit('db:changed', tg);
+    try { for (const [sql, p] of st) { const bind = normBind(p); memDb.exec(bind ? { sql, bind } : sql); } memDb.exec('COMMIT'); }
+    catch (e) { try { memDb.exec('ROLLBACK'); } catch {} throw e; }
+    refGCnt(); events.emit('db:changed', tg);
   }
 };
 
-const stripSqlLiterals = s => String(s || '').replace(/'[^']*'/g, "''").replace(/\/\*[\s\S]*?\*\/|--.*$/gm, ' ').trim().replace(/;+\s*$/, '');
-const WRITE_SQL_RE = /\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|CREATE|ATTACH|DETACH|VACUUM|PRAGMA\s+\w+\s*=)\b/i;
-const SECRET_KV_RE = /^(pin_hash|vault_auth_key)$/i;
-
-const assertWriteRbac = stmts => {
+const stripSql = s => String(s || '').replace(/'[^']*'/g, "''").replace(/\/\*[\s\S]*?\*\/|--.*$/gm, ' ').trim().replace(/;+\s*$/, '');
+const W_RE = /\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|CREATE|ATTACH|DETACH|VACUUM|PRAGMA\s+\w+\s*=)\b/i;
+const SEC_KV = /^(pin_hash|vault_auth_key)$/i;
+const assertW = st => {
   if (can(PERM.WRITE_OWN)) return;
-  if (!can(PERM.WRITE_PLAN)) {
-    throw Object.assign(new Error('RBAC: Read-only session cannot modify database'), { code: 'ERR_RBAC_RO' });
-  }
-  for (const [sql] of stmts || []) {
-    const clean = stripSqlLiterals(sql);
-    if (!clean) continue;
-    if (clean.includes(';')) throw Object.assign(new Error('RBAC: Multi-statement write blocked'), { code: 'ERR_RBAC_DENIED' });
-    const m = clean.match(/^(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+([a-z_][a-z0-9_]*)\b/i);
-    const tbl = m?.[1]?.toLowerCase();
-    if (tbl !== 'catalog' && tbl !== 'schedule') {
-      throw Object.assign(new Error(`RBAC: Role '${state.activeRole}' may only modify catalog and schedule`), { code: 'ERR_RBAC_DENIED' });
-    }
+  if (!can(PERM.WRITE_PLAN)) throw err('RBAC: Read-only session cannot modify database', 'ERR_RBAC_RO');
+  for (const [sql] of st || []) {
+    const c = stripSql(sql); if (!c) continue;
+    if (c.includes(';')) throw err('RBAC: Multi-statement write blocked', 'ERR_RBAC_DENIED');
+    const tbl = c.match(/^(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+([a-z_][a-z0-9_]*)\b/i)?.[1]?.toLowerCase();
+    if (tbl != 'catalog' && tbl != 'schedule') throw err(`RBAC: Role '${state.activeRole}' may only modify catalog and schedule`, 'ERR_RBAC_DENIED');
   }
 };
-
 const db = {
   async query(sql, p = []) {
-    const clean = stripSqlLiterals(sql);
-    if (WRITE_SQL_RE.test(clean)) {
-      assertWriteRbac([[sql, p]]);
-    }
-    if (!can(PERM.READ_BIO) && !can(PERM.READ_SESS)) {
-      throw Object.assign(new Error('RBAC: Delegated session expired'), { code: 'ERR_RBAC_EXPIRED' });
-    }
-    if (!can(PERM.VAULT_SEC) && /\bvault_items\b/i.test(clean)) return [];
-    const rows = await rawDb.query(sql, p);
-    if (!can(PERM.VAULT_SEC) && /\bkv_cfg\b/i.test(clean)) {
-      return rows.filter(r => !SECRET_KV_RE.test(r?.k || ''));
-    }
-    return rows;
+    const c = stripSql(sql);
+    if (W_RE.test(c)) assertW([[sql, p]]);
+    if (!can(PERM.READ_BIO) && !can(PERM.READ_SESS)) throw err('RBAC: Delegated session expired', 'ERR_RBAC_EXPIRED');
+    if (!can(PERM.VAULT_SEC) && /\bvault_items\b/i.test(c)) return [];
+    const r = await rawDb.query(sql, p);
+    return !can(PERM.VAULT_SEC) && /\bkv_cfg\b/i.test(c) ? r.filter(x => !SEC_KV.test(x?.k || '')) : r;
   },
-  exec: (sql, p = [], tags) => db.batch([[sql, p]], tags),
-  async batch(stmts, tags) {
-    assertWriteRbac(stmts);
-    return rawDb.batch(stmts, tags);
-  }
+  exec: (sql, p = [], t) => db.batch([[sql, p]], t),
+  batch: async (st, t) => (assertW(st), rawDb.batch(st, t))
 };
 
-const importEd25519Pub = async b64 => {
-  const raw = fromB64u(b64);
-  const spki = raw.length === 32 ? (() => { const u = new Uint8Array(44); u.set(ED25519_SPKI_PFX); u.set(raw, 12); return u; })() : raw;
-  return crypto.subtle.importKey('spki', spki, { name: 'Ed25519' }, false, ['verify']);
-};
+const kvPut = (d, k, v, tg = 'kv_cfg') => d.exec('INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', [k, J.stringify(v)], [tg]);
+const vPut = (id, kind, meta, ts = Date.now()) => rawDb.exec('INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)', [id, kind, ts, '', J.stringify(meta)], ['vault_items']);
+const edKey = b => { const r = f64(b); return C.importKey('spki', r.length == 32 ? new Uint8Array([...SPKI, ...r]) : r, ED, false, ['verify']); };
 
-const verifySignedToken = async (tok, expectedPrefix = null) => {
+const VFY = {
+  pck1: async (s, m) => cfg.entitlementPubKey && C.verify(ED, await edKey(cfg.entitlementPubKey), s, m),
+  pckh: async (s, m, c) => { const sec = state.roomPass || cfg.secret || ''; return sec && (!c.appId || c.appId == state.appId) && C.verify('HMAC', await C.importKey('raw', enc(sec), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']), s, m); },
+  pckr: async (s, m, c) => c.iss && C.verify(ED, await edKey(c.iss), s, m)
+};
+const verifyTok = async (tok, exp) => {
   try {
-    if (typeof tok !== 'string') return null;
-    const parts = tok.trim().split('.');
-    if (parts.length !== 3) return null;
-    const [pfx, b64P, b64S] = parts;
-    if (expectedPrefix && pfx !== expectedPrefix) return null;
-    const msg = new TextEncoder().encode(`${pfx}.${b64P}`);
-    const sig = fromB64u(b64S);
-    const claims = JSON.parse(new TextDecoder().decode(fromB64u(b64P)));
-
-    if (pfx === 'pck1') {
-      if (!appConfig.entitlementPubKey) return null;
-      const key = await importEd25519Pub(appConfig.entitlementPubKey);
-      if (!(await crypto.subtle.verify('Ed25519', key, sig, msg))) return null;
-    } else if (pfx === 'pckh') {
-      const sec = state.roomPass || appConfig.secret || '';
-      if (!sec || (claims.appId && claims.appId !== state.appId)) return null;
-      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(sec), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
-      if (!(await crypto.subtle.verify('HMAC', key, sig, msg))) return null;
-    } else if (pfx === 'pckr') {
-      if (!claims.iss) return null;
-      const key = await importEd25519Pub(claims.iss);
-      if (!(await crypto.subtle.verify('Ed25519', key, sig, msg))) return null;
-    } else return null;
-
-    const nowS = Date.now() / 1e3;
-    const graceS = !navigator.onLine ? Number(claims.grace || (pfx === 'pckr' ? 0 : 1209600)) : 0;
-    if (claims.exp && nowS > claims.exp + graceS) return null;
-    return { ...claims, _pfx: pfx, _inGrace: Boolean(claims.exp && nowS > claims.exp) };
-  } catch {
-    return null;
-  }
+    if (typeof tok != 'string') return null;
+    const [pfx, bP, bS, x] = tok.trim().split('.');
+    if (!bS || x !== void 0 || (exp && pfx != exp) || !VFY[pfx]) return null;
+    const c = J.parse(dec(f64(bP)));
+    if (!(await VFY[pfx](f64(bS), enc(`${pfx}.${bP}`), c))) return null;
+    const now = Date.now() / 1e3, gr = !N.onLine ? +(c.grace || (pfx == 'pckr' ? 0 : 1209600)) : 0;
+    return c.exp && now > c.exp + gr ? null : { ...c, _pfx: pfx, _inGrace: !!(c.exp && now > c.exp) };
+  } catch { return null; }
 };
 
-const ensureVaultAuthKey = async () => {
-  const rows = await rawDb.query(`SELECT v FROM kv_cfg WHERE k='vault_auth_key'`).catch(() => []);
-  const saved = rows[0]?.v ? parseJson(rows[0].v, null) : null;
-  if (saved?.priv && saved?.pubSpki) return saved;
-  const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
-  const priv = toB64u(new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)));
-  const pubSpki = toB64u(new Uint8Array(await crypto.subtle.exportKey('spki', kp.publicKey)));
-  const rec = { priv, pubSpki, created: Date.now() };
-  await rawDb.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('vault_auth_key',?)`, [JSON.stringify(rec)], ['kv_cfg']);
+const authKey = async () => {
+  const r = await rawDb.query(`SELECT v FROM kv_cfg WHERE k='vault_auth_key'`).catch(() => []), sv = r[0]?.v ? pj(r[0].v, null) : null;
+  if (sv?.priv && sv?.pubSpki) return sv;
+  const kp = await C.generateKey(ED, true, ['sign', 'verify']);
+  const rec = { priv: t64(new Uint8Array(await C.exportKey('pkcs8', kp.privateKey))), pubSpki: t64(new Uint8Array(await C.exportKey('spki', kp.publicKey))), created: Date.now() };
+  await kvPut(rawDb, 'vault_auth_key', rec);
   return rec;
 };
-
-const signRoleToken = async claims => {
-  const { priv, pubSpki } = await ensureVaultAuthKey();
-  const key = await crypto.subtle.importKey('pkcs8', fromB64u(priv), { name: 'Ed25519' }, false, ['sign']);
-  const payload = { rid: crypto.randomUUID(), iat: Math.floor(Date.now() / 1e3), iss: pubSpki, ...claims };
-  const b64P = toB64u(new TextEncoder().encode(JSON.stringify(payload)));
-  const sig = new Uint8Array(await crypto.subtle.sign('Ed25519', key, new TextEncoder().encode(`pckr.${b64P}`)));
-  return { token: `pckr.${b64P}.${toB64u(sig)}`, claims: payload };
+const signRole = async c => {
+  const { priv, pubSpki } = await authKey(), key = await C.importKey('pkcs8', f64(priv), ED, false, ['sign']);
+  const claims = { rid: crypto.randomUUID(), iat: Date.now() / 1e3 | 0, iss: pubSpki, ...c }, bP = t64(enc(J.stringify(claims)));
+  return { token: `pckr.${bP}.${t64(new Uint8Array(await C.sign(ED, key, enc(`pckr.${bP}`))))}`, claims };
 };
 
-const detectOfflineCurrency = () => {
+const detCur = () => {
   try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    if (/^Europe\/Zurich|^Europe\/Vaduz/i.test(tz)) return 'CHF';
-    if (/^Europe\/London|^Europe\/Belfast/i.test(tz)) return 'GBP';
-    if (/^Europe\/Warsaw/i.test(tz)) return 'PLN';
-    if (/^Europe\//i.test(tz)) return 'EUR';
-    if (/^Asia\/Tokyo/i.test(tz)) return 'JPY';
-    if (/^Asia\/Seoul/i.test(tz)) return 'KRW';
-    if (/^Asia\/(Kolkata|Calcutta)/i.test(tz)) return 'INR';
-    if (/^America\/(Sao_Paulo|Fortaleza|Recife|Manaus)/i.test(tz)) return 'BRL';
-    if (/^America\/(Mexico_City|Monterrey|Cancun|Tijuana)/i.test(tz)) return 'MXN';
-    if (/^America\/(Toronto|Vancouver|Montreal|Edmonton|Halifax)/i.test(tz)) return 'CAD';
-    if (/^Australia\//i.test(tz)) return 'AUD';
-    const reg = (navigator.language || 'en-US').split(/[-_]/)[1]?.toUpperCase();
-    return REGION_CUR[reg] || 'USD';
-  } catch {
-    return 'USD';
-  }
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', m = TZC.find(([r]) => r.test(tz));
+    if (m) return m[1];
+    const reg = (N.language || 'en-US').split(/[-_]/)[1]?.toUpperCase();
+    return REGC[reg] || (EU_RE.test(reg) ? 'EUR' : 'USD');
+  } catch { return 'USD'; }
+};
+const fmtSku = (sku, def, cur) => {
+  const [mul, dec] = PPP[cur] || PPP.USD, base = +(def.baseUsd || 0) * mul;
+  const amt = dec == 0 ? M.max(cur == 'KRW' ? 100 : 10, M.round(base / (cur == 'KRW' ? 100 : 10)) * (cur == 'KRW' ? 100 : 10))
+    : mul != 1 ? M.floor(base) + (base % 1 < .5 ? .49 : .99) : base;
+  return { sku, ...def, amount: amt, currency: cur, displayPrice: new Intl.NumberFormat(N.language || 'en-US', { style: 'currency', currency: cur, minimumFractionDigits: dec, maximumFractionDigits: dec }).format(amt) };
 };
 
-const formatPppSku = (skuId, def, cur) => {
-  const [mul, dec] = PPP_BANDS[cur] || PPP_BANDS.USD;
-  const base = Number(def.baseUsd || 0) * mul;
-  let amt = base;
-  if (dec === 0) {
-    const step = cur === 'KRW' ? 100 : 10;
-    amt = Math.max(step, Math.round(base / step) * step);
-  } else if (mul !== 1) {
-    amt = Math.floor(base) + (base - Math.floor(base) < 0.5 ? 0.49 : 0.99);
-  }
-  const displayPrice = new Intl.NumberFormat(navigator.language || 'en-US', {
-    style: 'currency', currency: cur, minimumFractionDigits: dec, maximumFractionDigits: dec
-  }).format(amt);
-  return { sku: skuId, ...def, amount: amt, currency: cur, displayPrice };
-};
-
-let customPaywallRenderer = null;
-let recomputeBusy = false;
-
-const recomputeAccess = async () => {
-  if (recomputeBusy || state.guestMode) return;
-  recomputeBusy = true;
+let pwRenderer = null, recBusy;
+const recompute = async () => {
+  if (recBusy || state.guestMode) return;
+  recBusy = 1;
   try {
     const rows = await rawDb.query(`SELECT id,kind,meta FROM vault_items WHERE kind IN ('grant','role')`).catch(() => []);
-    const revokedIds = new Set();
-    const grantTokens = [], roleRows = [];
-
-    for (const r of rows) {
-      const m = parseJson(r.meta, {});
-      if (m?.revoked && (m.rid || m.gid)) revokedIds.add(m.rid || m.gid);
-      else if (r.kind === 'grant' && m?.token) grantTokens.push(m.token);
-      else if (r.kind === 'role' && m?.token) roleRows.push(m.token);
-    }
-
-    const validGrants = [];
-    const nextCaps = new Set();
-    let topTier = 'free', maxExp = 0, inGrace = false, hasTrial = false;
-    const sources = new Set();
-    const skusCfg = appConfig.billing?.skus || {};
-
-    for (const tok of grantTokens) {
-      const c = await verifySignedToken(tok);
-      if (!c || (c._pfx !== 'pck1' && c._pfx !== 'pckh')) continue;
-      if (c.gid && revokedIds.has(c.gid)) continue;
-      validGrants.push(c);
-      if (c.src) sources.add(c.src);
+    const rev = new Set(), gT = [], rT = [];
+    for (const r of rows) { const m = pj(r.meta); m?.revoked && (m.rid || m.gid) ? rev.add(m.rid || m.gid) : r.kind == 'grant' && m?.token ? gT.push(m.token) : r.kind == 'role' && m?.token && rT.push(m.token); }
+    const nextC = new Set(), srcs = new Set(), skus = cfg.billing?.skus || {};
+    let tier = 'free', maxE = 0, inGrace = false, trial = false;
+    for (const t of gT) {
+      const c = await verifyTok(t);
+      if (!c || (c._pfx != 'pck1' && c._pfx != 'pckh') || (c.gid && rev.has(c.gid))) continue;
+      if (c.src) srcs.add(c.src);
       if (c._inGrace) inGrace = true;
-      if (c.trial) hasTrial = true;
-      if (c.exp && c.exp > maxExp) maxExp = c.exp;
-      const skuDef = c.sku ? skusCfg[c.sku] : null;
-      const tier = c.tier || skuDef?.tier || 'pro';
-      if (tier === 'coach' || (tier === 'pro' && topTier === 'free')) topTier = tier;
-      for (const cap of [...(c.caps || []), ...(skuDef?.caps || [])]) nextCaps.add(cap);
-      for (const t of c.tiers || []) nextCaps.add(t.includes(':') ? t : `opt-in:${t}`);
+      if (c.trial) trial = true;
+      if (c.exp > maxE) maxE = c.exp;
+      const sd = c.sku ? skus[c.sku] : null, tr = c.tier || sd?.tier || 'pro';
+      if (tr == 'coach' || (tr == 'pro' && tier == 'free')) tier = tr;
+      for (const k of [...(c.caps || []), ...(sd?.caps || [])]) nextC.add(k);
+      for (const k of c.tiers || []) nextC.add(k.includes(':') ? k : 'opt-in:' + k);
     }
-
-    if (state.roleClaims?.rid && revokedIds.has(state.roleClaims.rid)) {
-      state.activeRole = 'expired';
+    if (state.roleClaims?.rid && rev.has(state.roleClaims.rid)) state.activeRole = 'expired';
+    if (state.cohortId) for (const t of rT) {
+      const c = await verifyTok(t, 'pckr');
+      if (!c || c.cid != state.cohortId) continue;
+      if (c.rid && rev.has(c.rid)) { state.cohortRole = 'revoked'; continue; }
+      const pin = prefs.get('cohort_iss_' + c.cid, '');
+      if (!pin || pin == c.iss) { if (!pin) prefs.set('cohort_iss_' + c.cid, c.iss); state.cohortRole = c.role || 'member'; }
     }
-    if (state.cohortId) {
-      for (const tok of roleRows) {
-        const c = await verifySignedToken(tok, 'pckr');
-        if (!c || c.cid !== state.cohortId) continue;
-        if (c.rid && revokedIds.has(c.rid)) { state.cohortRole = 'revoked'; continue; }
-        const pinnedIss = prefs.get(`cohort_iss_${c.cid}`, '');
-        if (!pinnedIss || pinnedIss === c.iss) {
-          if (!pinnedIss) prefs.set(`cohort_iss_${c.cid}`, c.iss);
-          state.cohortRole = c.role || 'member';
-        }
-      }
-    }
-
-    grantCapSet.clear();
-    nextCaps.forEach(c => grantCapSet.add(c));
-    capVer.val++;
-
-    const nextEnt = {
-      tier: topTier,
-      active: topTier !== 'free',
-      caps: [...grantCapSet],
-      exp: maxExp || null,
-      inGrace,
-      trial: hasTrial,
-      sources: [...sources],
-      enforced: isBillingEnforced()
-    };
-    state.entitlement = nextEnt;
-    events.emit('entitle:changed', nextEnt);
-    if (manifestMods.size) await syncPackModules();
-  } finally {
-    recomputeBusy = false;
-  }
+    grantC.clear(); nextC.forEach(c => grantC.add(c)); cVer.val++;
+    const ent = { tier, active: tier != 'free', caps: [...grantC], exp: maxE || null, inGrace, trial, sources: [...srcs], enforced: isBill() };
+    state.entitlement = ent;
+    events.emit('entitle:changed', ent);
+    if (mMods.size) await syncPacks();
+  } finally { recBusy = 0; }
 };
 
 const rbac = {
-  PERM,
-  can,
+  PERM, can,
   async mint({ role = 'clinician_ro', cid = '', ttlDays = 30, scope = '' } = {}) {
-    if (state.activeRole !== 'owner') throw Object.assign(new Error('RBAC: Only owner can mint role links'), { code: 'ERR_RBAC_DENIED' });
-    const needsCoachEnt = role === 'coach' || (cid && role === 'admin');
-    if (needsCoachEnt && !hasEntitledCap('role:mint')) {
-      entitle.gate('role:mint', { src: `mint_${role}` });
-      return null;
-    }
-    if (cid && !can(PERM.COHORT_ADMIN) && !hasEntitledCap('role:mint')) {
-      throw Object.assign(new Error('RBAC: Cohort admin required'), { code: 'ERR_RBAC_DENIED' });
-    }
-    const exp = Math.floor(Date.now() / 1e3) + Math.max(1, ttlDays) * 86400;
-    const { token, claims } = await signRoleToken({
-      role, cid: cid || undefined, scope: scope || undefined, exp,
-      ...(cid ? {} : { roomId: state.roomId || undefined, roomPass: state.roomPass || undefined })
-    });
-    if (cid) prefs.set(`cohort_iss_${cid}`, claims.iss);
-    const url = cid
-      ? await share.packLink({ cohortId: cid, roleToken: token, roomId: state.roomId || undefined })
-      : `${location.origin}${location.pathname}#role=${token}`;
-    return { token, url, claims };
+    if (state.activeRole != 'owner') throw err('RBAC: Only owner can mint role links', 'ERR_RBAC_DENIED');
+    if ((role == 'coach' || (cid && role == 'admin')) && !hasCap('role:mint')) return entitle.gate('role:mint', { src: 'mint_' + role }), null;
+    if (cid && !can(PERM.COHORT_ADMIN) && !hasCap('role:mint')) throw err('RBAC: Cohort admin required', 'ERR_RBAC_DENIED');
+    const exp = (Date.now() / 1e3 | 0) + M.max(1, ttlDays) * 86400;
+    const { token, claims } = await signRole({ role, cid: cid || void 0, scope: scope || void 0, exp, ...(cid ? {} : { roomId: state.roomId || void 0, roomPass: state.roomPass || void 0 }) });
+    if (cid) prefs.set('cohort_iss_' + cid, claims.iss);
+    return { token, claims, url: cid ? await share.packLink({ cohortId: cid, roleToken: token, roomId: state.roomId || void 0 }) : `${L.origin}${L.pathname}#role=${token}` };
   },
   async activateRole(token, { persist = true } = {}) {
-    const c = await verifySignedToken(token, 'pckr');
-    if (!c) { ui.toast('Invalid or expired access token'); return false; }
-    const revRows = await rawDb.query(`SELECT meta FROM vault_items WHERE id=?`, [`rev:${c.rid}`]).catch(() => []);
-    if (revRows.length) { ui.toast('Access token has been revoked'); return false; }
-
+    const c = await verifyTok(token, 'pckr');
+    if (!c) return ui.toast('Invalid or expired access token'), false;
+    if ((await rawDb.query(`SELECT meta FROM vault_items WHERE id=?`, ['rev:' + c.rid]).catch(() => [])).length) return ui.toast('Access token has been revoked'), false;
     if (c.cid) {
-      const pinned = prefs.get(`cohort_iss_${c.cid}`, '');
-      if (pinned && pinned !== c.iss) { ui.toast('Cohort issuer mismatch'); return false; }
-      if (!pinned) prefs.set(`cohort_iss_${c.cid}`, c.iss);
-      state.cohortId = localStorage.pk_cohort = c.cid;
-      state.cohortRole = c.role || 'member';
-      if (persist) {
-        await rawDb.exec(
-          `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
-          [`role:${c.rid}`, 'role', Date.now(), '', JSON.stringify({ rid: c.rid, cid: c.cid, role: c.role, token })],
-          ['vault_items']
-        );
-      }
-      capVer.val++;
-      if (manifestMods.size) await syncPackModules();
+      const pin = prefs.get('cohort_iss_' + c.cid, '');
+      if (pin && pin != c.iss) return ui.toast('Cohort issuer mismatch'), false;
+      if (!pin) prefs.set('cohort_iss_' + c.cid, c.iss);
+      state.cohortId = S.pk_cohort = c.cid; state.cohortRole = c.role || 'member';
+      if (persist) await vPut('role:' + c.rid, 'role', { rid: c.rid, cid: c.cid, role: c.role, token });
+      cVer.val++;
+      if (mMods.size) await syncPacks();
       events.emit('rbac:changed', { activeRole: state.activeRole, cohortRole: state.cohortRole, claims: c });
       return true;
     }
-
-    if (c.role === 'coach' || c.role === 'clinician_ro') {
-      state.roleClaims = c;
-      state.activeRole = c.role;
-      if (c.roomId && !state.guestMode) {
-        state.roomId = c.roomId;
-        state.roomPass = c.roomPass || '';
-        connectMesh();
-      }
+    if (c.role == 'coach' || c.role == 'clinician_ro') {
+      state.roleClaims = c; state.activeRole = c.role;
+      if (c.roomId && !state.guestMode) { state.roomId = c.roomId; state.roomPass = c.roomPass || ''; connectMesh(); }
       events.emit('rbac:changed', { activeRole: c.role, cohortRole: state.cohortRole, claims: c });
-      ui.toast(`Viewing as ${c.role === 'coach' ? 'Coach (Plan Write)' : 'Clinician (Read-Only)'}`);
+      ui.toast(`Viewing as ${c.role == 'coach' ? 'Coach (Plan Write)' : 'Clinician (Read-Only)'}`);
       return true;
     }
     return false;
   },
   async revoke(rid) {
-    if (!rid || (!can(PERM.VAULT_SEC) && !can(PERM.COHORT_ADMIN))) {
-      throw Object.assign(new Error('RBAC: Revoke denied'), { code: 'ERR_RBAC_DENIED' });
-    }
-    const meta = { rid, revoked: true, ts: Date.now() };
-    await rawDb.exec(
-      `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
-      [`rev:${rid}`, 'role', Date.now(), '', JSON.stringify(meta)],
-      ['vault_items']
-    );
-    liveMesh.publish('rbac:revoke', meta);
-    await recomputeAccess();
+    if (!rid || (!can(PERM.VAULT_SEC) && !can(PERM.COHORT_ADMIN))) throw err('RBAC: Revoke denied', 'ERR_RBAC_DENIED');
+    const m = { rid, revoked: true, ts: Date.now() };
+    await vPut('rev:' + rid, 'role', m);
+    liveMesh.publish('rbac:revoke', m);
+    await recompute();
   },
   exitRole() {
-    state.roleClaims = null;
-    state.activeRole = 'owner';
-    state.roomId = appConfig.room || localStorage.pk_room || '';
-    state.roomPass = appConfig.password || appConfig.secret || localStorage.pk_pass || '';
+    state.roleClaims = null; state.activeRole = 'owner';
+    state.roomId = cfg.room || S.pk_room || ''; state.roomPass = cfg.password || cfg.secret || S.pk_pass || '';
     connectMesh();
     events.emit('rbac:changed', { activeRole: 'owner', cohortRole: state.cohortRole, claims: null });
     ui.toast('Returned to Owner Vault');
@@ -1026,1440 +620,659 @@ const rbac = {
 };
 
 const entitle = {
-  has: hasEntitledCap,
-  isGated: cap => isBillingEnforced() && gatedCapSet.has(cap),
-  setRenderer(fn) { customPaywallRenderer = typeof fn === 'function' ? fn : null; },
+  has: hasCap,
+  isGated: c => isBill() && gateC.has(c),
+  setRenderer: fn => pwRenderer = typeof fn == 'function' ? fn : null,
   async quote({ force = false } = {}) {
-    const skusCfg = appConfig.billing?.skus || {};
-    const skuIds = Object.keys(skusCfg);
-    if (!skuIds.length) return { channel: 'none', currency: 'USD', allowExternalLink: true, items: [] };
-
-    if (!state.guestMode && state.phoneId && appConfig.billing?.channel !== 'web') {
-      try {
-        const nat = await liveMesh.rpc('billing', 'catalog', [skuIds]);
-        if (nat?.items?.length) {
-          const res = {
-            channel: 'native', storefront: nat.storefront || '', currency: nat.currency || 'USD',
-            allowExternalLink: nat.allowExternalLink ?? false,
-            items: nat.items.map(it => ({ ...skusCfg[it.sku], ...it }))
-          };
-          state.priceCatalog = res;
-          return res;
-        }
-      } catch {}
-    }
-
+    const skus = cfg.billing?.skus || {}, ids = O.keys(skus);
+    if (!ids.length) return { channel: 'none', currency: 'USD', allowExternalLink: true, items: [] };
+    if (!state.guestMode && state.phoneId && cfg.billing?.channel != 'web') try {
+      const n = await liveMesh.rpc('billing', 'catalog', [ids]);
+      if (n?.items?.length) return state.priceCatalog = { channel: 'native', storefront: n.storefront || '', currency: n.currency || 'USD', allowExternalLink: n.allowExternalLink ?? false, items: n.items.map(i => ({ ...skus[i.sku], ...i })) };
+    } catch {}
     if (!force) {
-      const cachedRows = await rawDb.query(`SELECT v FROM kv_cfg WHERE k='price_quote'`).catch(() => []);
-      const cached = cachedRows[0]?.v ? parseJson(cachedRows[0].v, null) : null;
-      if (cached?.items?.length && Date.now() - (cached.ts || 0) < 7 * 864e5) {
-        state.priceCatalog = cached;
-        return cached;
-      }
+      const r = await rawDb.query(`SELECT v FROM kv_cfg WHERE k='price_quote'`).catch(() => []), cv = r[0]?.v ? pj(r[0].v, null) : null;
+      if (cv?.items?.length && Date.now() - (cv.ts || 0) < 7 * 864e5) return state.priceCatalog = cv;
     }
-
-    if (navigator.onLine && appConfig.billing?.quoteUrl) {
-      try {
-        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-        const u = new URL(appConfig.billing.quoteUrl, location.origin);
-        u.searchParams.set('skus', skuIds.join(','));
-        u.searchParams.set('locale', navigator.language || 'en-US');
-        u.searchParams.set('tz', tz);
-        const r = await fetch(u, { signal: AbortSignal.timeout?.(3500) });
-        if (r.ok) {
-          const q = await r.json();
-          if (q?.items?.length) {
-            const res = {
-              channel: 'web_mor', currency: q.currency || 'USD', country: q.country || '',
-              vatIncluded: !!q.vatIncluded, pppBadge: q.pppBadge || '', allowExternalLink: true,
-              ts: Date.now(), items: q.items.map(it => ({ ...skusCfg[it.sku], ...it }))
-            };
-            if (can(PERM.WRITE_OWN)) {
-              rawDb.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('price_quote',?)`, [JSON.stringify(res)], ['price_internal']).catch(() => {});
-            }
-            state.priceCatalog = res;
-            return res;
-          }
+    if (N.onLine && cfg.billing?.quoteUrl) try {
+      const u = new URL(cfg.billing.quoteUrl, L.origin);
+      u.searchParams.set('skus', ids.join(',')); u.searchParams.set('locale', N.language || 'en-US'); u.searchParams.set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+      const r = await fetch(u, { signal: AbortSignal.timeout?.(3500) });
+      if (r.ok) {
+        const q = await r.json();
+        if (q?.items?.length) {
+          const res = { channel: 'web_mor', currency: q.currency || 'USD', country: q.country || '', vatIncluded: !!q.vatIncluded, pppBadge: q.pppBadge || '', allowExternalLink: true, ts: Date.now(), items: q.items.map(i => ({ ...skus[i.sku], ...i })) };
+          if (can(PERM.WRITE_OWN)) kvPut(rawDb, 'price_quote', res, 'price_internal').catch(() => {});
+          return state.priceCatalog = res;
         }
-      } catch {}
-    }
-
-    const cur = detectOfflineCurrency();
-    const fallback = {
-      channel: 'offline_est', currency: cur, estimated: true, allowExternalLink: true,
-      items: skuIds.map(id => formatPppSku(id, skusCfg[id], cur))
-    };
-    state.priceCatalog = fallback;
-    return fallback;
+      }
+    } catch {}
+    const cur = detCur();
+    return state.priceCatalog = { channel: 'offline_est', currency: cur, estimated: true, allowExternalLink: true, items: ids.map(id => fmtSku(id, skus[id], cur)) };
   },
   async activateGrant(token, { silent = false } = {}) {
-    const c = await verifySignedToken(token);
-    if (!c || (c._pfx !== 'pck1' && c._pfx !== 'pckh')) {
-      if (!silent) ui.toast('Invalid or expired license key');
-      return false;
-    }
-    const id = `grant:${c.gid || (await sha256Hex(new Blob([token]))).slice(0, 16)}`;
-    await rawDb.exec(
-      `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
-      [id, 'grant', Date.now(), '', JSON.stringify({ gid: c.gid, tier: c.tier, sku: c.sku, src: c.src || 'web', exp: c.exp, token })],
-      ['vault_items']
-    );
-    await recomputeAccess();
+    const c = await verifyTok(token);
+    if (!c || (c._pfx != 'pck1' && c._pfx != 'pckh')) return !silent && ui.toast('Invalid or expired license key'), false;
+    await vPut('grant:' + (c.gid || (await sha(enc(token))).slice(0, 16)), 'grant', { gid: c.gid, tier: c.tier, sku: c.sku, src: c.src || 'web', exp: c.exp, token });
+    await recompute();
     if (!silent) ui.toast(`Unlocked ${(state.entitlement?.tier || 'Pro').toUpperCase()} entitlements`);
     return true;
   },
   async syncNative() {
     if (state.guestMode || !state.phoneId) return false;
-    const res = await liveMesh.rpc('billing', 'restore', []).catch(() => null);
-    const list = Array.isArray(res) ? res : (res?.grants || []);
-    for (const g of list) if (g?.token || typeof g === 'string') await entitle.activateGrant(g.token || g, { silent: true });
-    await recomputeAccess();
-    return list.length > 0;
+    const r = await liveMesh.rpc('billing', 'restore', []).catch(() => null), l = Array.isArray(r) ? r : r?.grants || [];
+    for (const g of l) if (g?.token || typeof g == 'string') await entitle.activateGrant(g.token || g, { silent: true });
+    await recompute();
+    return l.length > 0;
   },
-  async purchase(skuId) {
+  async purchase(sku) {
     const cat = state.priceCatalog || await entitle.quote();
-    if (cat.channel === 'native' && state.phoneId) {
-      const res = await liveMesh.rpc('billing', 'purchase', [skuId]);
-      if (res?.token) await entitle.activateGrant(res.token);
-      else await recomputeAccess();
-      return !!res;
+    if (cat.channel == 'native' && state.phoneId) {
+      const r = await liveMesh.rpc('billing', 'purchase', [sku]);
+      r?.token ? await entitle.activateGrant(r.token) : await recompute();
+      return !!r;
     }
-    if (cat.channel === 'native' && !cat.allowExternalLink) {
-      ui.toast('Complete purchase through the companion mobile app');
-      return false;
-    }
-    const base = appConfig.billing?.checkoutUrl;
-    if (!base) { ui.toast('Paste a pck1... license key below to unlock offline'); return false; }
-    const u = new URL(base, location.origin);
-    u.searchParams.set('sku', skuId);
-    u.searchParams.set('currency', cat.currency || 'USD');
-    u.searchParams.set('return_url', `${location.origin}${location.pathname}`);
-    window.open(u.href, '_blank', 'noopener');
+    if (cat.channel == 'native' && !cat.allowExternalLink) return ui.toast('Complete purchase through the companion mobile app'), false;
+    const base = cfg.billing?.checkoutUrl;
+    if (!base) return ui.toast('Paste a pck1... license key below to unlock offline'), false;
+    const u = new URL(base, L.origin);
+    u.searchParams.set('sku', sku); u.searchParams.set('currency', cat.currency || 'USD'); u.searchParams.set('return_url', L.origin + L.pathname);
+    open(u.href, '_blank', 'noopener');
     return true;
   },
   async restore() {
-    const ok = await entitle.syncNative();
-    await recomputeAccess();
-    ui.toast(state.entitlement?.active ? `Active: ${state.entitlement.tier.toUpperCase()}` : (ok ? 'Purchases synced' : 'No active purchases found'));
+    const ok = await entitle.syncNative(); await recompute();
+    ui.toast(state.entitlement?.active ? `Active: ${state.entitlement.tier.toUpperCase()}` : ok ? 'Purchases synced' : 'No active purchases found');
     return !!state.entitlement?.active;
   },
-  openPaywall(rawMeta = {}) {
-    const meta = typeof rawMeta === 'string' ? { cap: rawMeta, src: rawMeta } : rawMeta;
-    const cap = meta.cap || 'opt-in:pro-lab';
-    const src = meta.src || cap;
-    const workout = isWorkoutActive();
-    if (state.activeRole === 'clinician_ro') return false;
-    if (meta.soft && (workout || prefs.get(`pw_snooze_${src}`, 0) > Date.now())) return false;
-
-    const req = { ...meta, cap, src, workoutActive: workout, handled: false };
+  openPaywall(raw = {}) {
+    const m = typeof raw == 'string' ? { cap: raw, src: raw } : raw, cap = m.cap || 'opt-in:pro-lab', src = m.src || cap, wkt = isWkt();
+    if (state.activeRole == 'clinician_ro' || (m.soft && (wkt || prefs.get('pw_snooze_' + src, 0) > Date.now()))) return false;
+    const req = { ...m, cap, src, workoutActive: wkt, handled: false };
     events.emit('paywall:open', req);
     if (req.handled) return true;
-    if (customPaywallRenderer) { customPaywallRenderer(req); return true; }
-
-    const catS = vState(state.priceCatalog || {
-      channel: 'offline_est', currency: detectOfflineCurrency(), estimated: true,
-      items: Object.entries(appConfig.billing?.skus || {}).map(([id, d]) => formatPppSku(id, d, detectOfflineCurrency()))
-    });
-    entitle.quote().then(q => { catS.val = q; }).catch(() => {});
-    const licS = vState('');
-
-    const dlg = ui.sheet(h.div({ style: 'display:grid;gap:10px' },
-      workout ? h.button({ 'data-on': true, onclick: () => dlg.close() }, '← Workout Active · Return to Timer') : null,
-      h.div(
-        h.b(meta.title || (cap === 'role:mint' ? 'Unlock Coach & Cohort Hosting' : cap === 'opt-in:studio' ? 'Unlock AI Camera Form Studio' : 'Unlock Pro-Lab Analytics')),
-        h.div({ style: 'font-size:12.5px;opacity:.8;margin-top:2px' },
-          'Your core logs, backups, and exports stay local & free. Upgrade across all paired devices with offline capability tokens.')
-      ),
+    if (pwRenderer) return pwRenderer(req), true;
+    const cur = detCur(), catS = vs(state.priceCatalog || { channel: 'offline_est', currency: cur, estimated: true, items: O.entries(cfg.billing?.skus || {}).map(([i, d]) => fmtSku(i, d, cur)) }), licS = vs('');
+    entitle.quote().then(q => catS.val = q).catch(() => {});
+    const ttl = { 'role:mint': 'Unlock Coach & Cohort Hosting', 'opt-in:studio': 'Unlock AI Camera Form Studio' }[cap] || 'Unlock Pro-Lab Analytics';
+    const d = ui.sheet(h.div({ style: GS },
+      wkt ? h.button({ 'data-on': true, onclick: () => d.close() }, '← Workout Active · Return to Timer') : null,
+      h.div(h.b(m.title || ttl), h.div({ style: 'font-size:12.5px;opacity:.8;margin-top:2px' }, 'Your core logs, backups, and exports stay local & free. Upgrade across all paired devices with offline capability tokens.')),
       () => {
-        const cat = catS.val;
-        const rel = (cat.items || []).filter(it => !cap || (it.caps || []).includes(cap) || it.tier === 'coach');
-        const list = rel.length ? rel : (cat.items || []);
-        return h.div({ style: 'display:grid;gap:8px' },
-          ...list.map(it => h.div({ class: 'pk-card', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
-            h.div({ style: 'margin-right:auto' },
-              h.b(`${(it.tier || 'Pro').toUpperCase()} · ${it.displayPrice || ('$' + it.baseUsd)}/${it.period || 'yr'}`),
-              h.div({ style: 'font-size:12px;opacity:.75' },
-                [it.trialDays ? `${it.trialDays}-day free trial` : '', cat.pppBadge || '', cat.vatIncluded ? 'VAT incl.' : '', cat.estimated ? `Est. ${cat.currency} regional price` : ''].filter(Boolean).join(' · ') || 'Cross-device offline license')
-            ),
-            h.button({ 'data-on': true, onclick: async () => {
-              const ok = await entitle.purchase(it.sku);
-              if (ok && hasEntitledCap(cap)) { dlg.close(); meta.onUnlock?.(); }
-            } }, it.trialDays ? 'Start Trial' : 'Unlock')
-          ))
-        );
+        const cat = catS.val, rel = (cat.items || []).filter(i => !cap || (i.caps || []).includes(cap) || i.tier == 'coach'), list = rel.length ? rel : cat.items || [];
+        return h.div({ style: 'display:grid;gap:8px' }, ...list.map(i => h.div({ class: 'pk-card', style: FL },
+          h.div({ style: MR }, h.b(`${(i.tier || 'Pro').toUpperCase()} · ${i.displayPrice || '$' + i.baseUsd}/${i.period || 'yr'}`),
+            h.div({ style: DM }, [i.trialDays && `${i.trialDays}-day free trial`, cat.pppBadge, cat.vatIncluded && 'VAT incl.', cat.estimated && `Est. ${cat.currency} regional price`].filter(Boolean).join(' · ') || 'Cross-device offline license')),
+          h.button({ 'data-on': true, onclick: async () => { if (await entitle.purchase(i.sku) && hasCap(cap)) d.close(), m.onUnlock?.(); } }, i.trialDays ? 'Start Trial' : 'Unlock')
+        )));
       },
-      h.details({ class: 'pk-card' },
-        h.summary('Activate Offline License Key (pck1...)'),
+      h.details({ class: 'pk-card' }, h.summary('Activate Offline License Key (pck1...)'),
         h.div({ style: 'display:flex;gap:6px;margin-top:8px' },
-          h.input({
-            placeholder: 'pck1...', style: 'flex:1;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:inherit',
-            oninput: e => { licS.val = e.target.value; }
-          }),
-          h.button({ 'data-on': true, onclick: async () => {
-            if (await entitle.activateGrant(licS.val)) { dlg.close(); meta.onUnlock?.(); }
-          } }, 'Activate')
-        )
-      ),
+          h.input({ placeholder: 'pck1...', style: 'flex:1;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:inherit', oninput: e => licS.val = e.target.value }),
+          h.button({ 'data-on': true, onclick: async () => { if (await entitle.activateGrant(licS.val)) d.close(), m.onUnlock?.(); } }, 'Activate'))),
       h.div({ style: 'display:flex;gap:8px;flex-wrap:wrap' },
-        h.button({ onclick: async () => { if (await entitle.restore() && hasEntitledCap(cap)) { dlg.close(); meta.onUnlock?.(); } } }, 'Restore Purchases'),
-        !state.guestMode && !workout ? h.button({ onclick: () => { dlg.close(); guest.enter(); } }, 'Try in Guest Sandbox') : null,
-        h.button({ style: 'margin-left:auto', onclick: () => {
-          prefs.set(`pw_snooze_${src}`, Date.now() + 864e5);
-          dlg.close();
-        } }, 'Not now (24h)')
-      )
+        h.button({ onclick: async () => { if (await entitle.restore() && hasCap(cap)) d.close(), m.onUnlock?.(); } }, 'Restore Purchases'),
+        !state.guestMode && !wkt ? h.button({ onclick: () => (d.close(), guest.enter()) }, 'Try in Guest Sandbox') : null,
+        h.button({ style: 'margin-left:auto', onclick: () => (prefs.set('pw_snooze_' + src, Date.now() + 864e5), d.close()) }, 'Not now (24h)'))
     ));
     return true;
   },
-  gate(cap, rawMeta = {}, onPass) {
-    if (hasEntitledCap(cap)) { onPass?.(); return true; }
-    const meta = typeof rawMeta === 'string' ? { src: rawMeta } : rawMeta;
-    entitle.openPaywall({ ...meta, cap, onUnlock: onPass });
-    return false;
-  }
+  gate: (cap, raw = {}, pass) => hasCap(cap) ? (pass?.(), true) : (entitle.openPaywall({ ...(typeof raw == 'string' ? { src: raw } : raw), cap, onUnlock: pass }), false)
 };
 
-events.on('mesh:rbac:revoke', async d => {
-  if (!d?.rid) return;
-  await rawDb.exec(
-    `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
-    [`rev:${d.rid}`, 'role', d.ts || Date.now(), '', JSON.stringify({ rid: d.rid, revoked: true })],
-    ['vault_items']
-  ).catch(() => {});
-  recomputeAccess();
-});
-events.on('db:changed', tags => {
-  if (tags.includes('*') || tags.includes('vault_items')) recomputeAccess();
-});
-globalThis.addEventListener?.('online', () => { recomputeAccess(); flushOutbox(false); });
+events.on('mesh:rbac:revoke', async d => { if (d?.rid) await vPut('rev:' + d.rid, 'role', { rid: d.rid, revoked: true }, d.ts || Date.now()).catch(() => {}), recompute(); });
+events.on('db:changed', t => (t.includes('*') || t.includes('vault_items')) && recompute());
+W.addEventListener?.('online', () => (recompute(), flushOutbox(false)));
 
-const DEF_QUIET = { startM: 1320, endM: 420, syncSleep: true, bufferM: 15, autoShift: true, allow: ['wake_alarm', 'race'] };
-const quietSpans = (s, e) => s < e ? [[s, e]] : [[0, e], [s, 1440]];
-const inQuietM = (m, s, e) => s < e ? (m >= s && m < e) : (m >= s || m < e);
-const dayIso = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
-const addDays = (iso, d) => new Date(Date.parse(iso + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10);
-const fmtM = m => m == null ? '--:--' : `${String((m / 60) | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const parseJson = (s, d = {}) => typeof s === 'string' ? (() => { try { return JSON.parse(s); } catch { return d; } })() : (s ?? d);
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const circDiffM = (a, b) => { const d = ((a - b + 720) % 1440 + 1440) % 1440 - 720; return d; };
-const nextTsForMin = m => { const d = new Date(); d.setHours((m / 60) | 0, m % 60, 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); };
+const DEF_Q = { startM: 1320, endM: 420, syncSleep: true, bufferM: 15, autoShift: true, allow: ['wake_alarm', 'race'] };
+const DEF_N = { ch: { inapp: 1, web: 1, native: 1, mesh: 1 }, dailyCap: 3, quiet: [1320, 420], autoSleep: 1, dnd: 0, webhook: '' };
+const DEF_J = { capDay: 2, minGapMin: 180, quietStart: 1320, quietEnd: 420, customQuiet: false, paused: false, fired: { day: '', n: 0, ts: 0 } };
+const J_COOL = [0, 0, 1, 3, 7], J_ACT = [{ id: 'DONE', title: 'Done' }, { id: 'SNOOZE', title: 'Snooze +15m' }, { id: 'DISMISS', title: 'Dismiss' }];
+const J_NORM = { DONE: 'acted', SNOOZE: 'snoozed', DISMISS: 'dismissed', acted: 'acted', snoozed: 'snoozed', dismissed: 'dismissed', expired: 'expired' };
 
-const DEF_NOTIF = {
-  ch: { inapp: 1, web: 1, native: 1, mesh: 1 },
-  dailyCap: 3, quiet: [1320, 420], autoSleep: 1, dnd: 0, webhook: ''
-};
-
-const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBounds }) => {
-  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-  const cfg = () => ({ ...DEF_NOTIF, ...(state.notifCfg || {}) });
-  const quietWin = c => getQuietBounds?.() || c.quiet;
-  const activeSession = isWorkoutActive;
-  const timers = new Map();
-  let log = [], queue = [], lastCheckMin = -1;
-
-  const saveKv = (k, v, tag = 'notif_internal') =>
-    can(PERM.WRITE_OWN) ? db.exec('INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', [k, JSON.stringify(v)], [tag]).catch(() => {}) : Promise.resolve();
-
+let sched;
+const notify = (() => {
+  const nCfg = () => ({ ...DEF_N, ...(state.notifCfg || {}) }), qW = c => sched?.quietBounds?.() || c.quiet, tmrs = new Map();
+  let log = [], q = [], lastM = -1;
+  const save = (k, v) => can(PERM.WRITE_OWN) ? kvPut(rawDb, k, v, 'notif_internal').catch(() => {}) : Promise.resolve();
   const hydrate = async () => {
-    log = []; queue = [];
-    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('notif_cfg','notif_log','notif_queue')`).catch(() => []);
-    let foundCfg = null;
-    for (const { k, v } of rows) {
-      const p = parseJson(v, null);
-      if (k === 'notif_cfg' && p) foundCfg = { ...DEF_NOTIF, ...p };
-      if (k === 'notif_log' && Array.isArray(p)) log = p.slice(-64);
-      if (k === 'notif_queue' && Array.isArray(p)) queue = p;
+    log = []; q = []; let fc = null;
+    for (const { k, v } of await rawDb.query(`SELECT k,v FROM kv_cfg WHERE k IN ('notif_cfg','notif_log','notif_queue')`).catch(() => [])) {
+      const p = pj(v, null);
+      if (k == 'notif_cfg' && p) fc = { ...DEF_N, ...p };
+      if (k == 'notif_log' && Array.isArray(p)) log = p.slice(-64);
+      if (k == 'notif_queue' && Array.isArray(p)) q = p;
     }
-    state.notifCfg = foundCfg || { ...DEF_NOTIF };
+    state.notifCfg = fc || { ...DEF_N };
   };
-
   const dispatch = async n => {
-    const c = cfg(), vis = document.visibilityState === 'visible', isGuest = !!state.guestMode;
-    if ((vis && c.ch.inapp && !n.forceNative) || isGuest) {
+    const c = nCfg(), vis = D.visibilityState == 'visible', g = !!state.guestMode;
+    if ((vis && c.ch.inapp && !n.forceNative) || g) {
       if (vis) {
-        ui.toast(`${n.title}${n.body ? ' — ' + n.body : ''}`, n.undo, n.ttlMs || 4500, n.undoLabel);
-        if (n.prio === 'urgent' || n.cat === 'alarm') {
-          audio.duck(600); audio.beep(880, 140);
-          if (!isGuest && state.phoneId) mesh.rpc('haptics', 'impact', ['HEAVY']).catch(() => {});
-        }
+        ui.toast(n.title + (n.body ? ' — ' + n.body : ''), n.undo, n.ttlMs || 4500, n.undoLabel);
+        if (n.prio == 'urgent' || n.cat == 'alarm') { audio.duck(600); audio.beep(880, 140); !g && state.phoneId && mesh.rpc('haptics', 'impact', ['HEAVY']).catch(() => {}); }
       }
       return true;
     }
-    if (c.ch.native && state.phoneId) {
-      mesh.rpc('notify', 'deliver', [n]).catch(() => {});
-    } else if (c.ch.web && globalThis.Notification?.permission === 'granted') {
-      const reg = await navigator.serviceWorker?.ready.catch(() => null);
-      const opts = {
-        body: n.body, tag: n.group || n.dedupKey || n.id, data: n,
-        actions: (n.actions || []).slice(0, 2).map(a => typeof a === 'string' ? { action: a, title: a } : { action: a.id || a.action, title: a.title || a.id })
-      };
+    if (c.ch.native && state.phoneId) mesh.rpc('notify', 'deliver', [n]).catch(() => {});
+    else if (c.ch.web && W.Notification?.permission == 'granted') {
+      const reg = await N.serviceWorker?.ready.catch(() => null), opts = { body: n.body, tag: n.group || n.dedupKey || n.id, data: n, actions: (n.actions || []).slice(0, 2).map(a => typeof a == 'string' ? { action: a, title: a } : { action: a.id || a.action, title: a.title || a.id }) };
       reg?.showNotification ? reg.showNotification(n.title, opts) : new Notification(n.title, opts);
-      navigator.setAppBadge?.(Math.max(1, queue.length)).catch(() => {});
+      N.setAppBadge?.(M.max(1, q.length)).catch(() => {});
     }
-    if (c.ch.mesh && (n.prio === 'urgent' || n.cat === 'alarm')) mesh.publish('notify:relay', n);
-    if (c.webhook && n.prio !== 'low') {
-      fetch(c.webhook, { method: 'POST', headers: { Title: n.title, Priority: n.prio || 'default' }, body: n.body || n.title }).catch(() => {});
-    }
+    if (c.ch.mesh && (n.prio == 'urgent' || n.cat == 'alarm')) mesh.publish('notify:relay', n);
+    if (c.webhook && n.prio != 'low') fetch(c.webhook, { method: 'POST', headers: { Title: n.title, Priority: n.prio || 'default' }, body: n.body || n.title }).catch(() => {});
     return true;
   };
-
   const send = async n => {
     if (!n?.title) return false;
-    const c = cfg(), day = dayIso(), urgent = n.prio === 'urgent' || n.cat === 'alarm';
-    if (c.dnd && !urgent) return false;
-    if (n.dedupKey && log.some(e => e.k === n.dedupKey)) return false;
-    if (!urgent && n.cat === 'nudge' && !n.jitaiManaged) {
-      if (activeSession()) return false;
-      const ctxFlags = [].concat(state.dailyReadiness?.ctx || []);
-      if (ctxFlags.includes('race')) return false;
-      if (!n.gentle && ctxFlags.some(k => /^(illness|injury|travel)$/.test(k))) return false;
-      if (log.filter(e => e.d === day && e.c === 'nudge').length >= c.dailyCap) return false;
+    const c = nCfg(), d = day(), urg = n.prio == 'urgent' || n.cat == 'alarm';
+    if ((c.dnd && !urg) || (n.dedupKey && log.some(e => e.k == n.dedupKey))) return false;
+    if (!urg && n.cat == 'nudge' && !n.jitaiManaged) {
+      const fl = [].concat(state.dailyReadiness?.ctx || []);
+      if (isWkt() || fl.includes('race') || (!n.gentle && fl.some(k => /^(illness|injury|travel)$/.test(k))) || log.filter(e => e.d == d && e.c == 'nudge').length >= c.dailyCap) return false;
     }
-    log = [...log.slice(-63), { k: n.dedupKey || n.id, d: day, c: n.cat || 'nudge' }];
-    saveKv('notif_log', log);
-    const [qs, qe] = quietWin(c);
-    if (!urgent && !n.bypassQuiet && inQuietM(nowMin(), qs, qe)) {
-      queue = [...queue.filter(q => q.id !== n.id), n];
-      saveKv('notif_queue', queue);
-      return 'queued';
-    }
+    log = [...log.slice(-63), { k: n.dedupKey || n.id, d, c: n.cat || 'nudge' }]; save('notif_log', log);
+    if (!urg && !n.bypassQuiet && inQ(nowM(), ...qW(c))) return q = [...q.filter(x => x.id != n.id), n], save('notif_queue', q), 'queued';
     return dispatch(n);
   };
-
   const flushQueue = async () => {
-    if (!queue.length) return;
-    const curMin = nowMin();
-    if (curMin === lastCheckMin) return;
-    lastCheckMin = curMin;
-    const [qs, qe] = quietWin(cfg());
-    if (inQuietM(curMin, qs, qe) || activeSession()) return;
-    const batch = queue.splice(0);
-    saveKv('notif_queue', []);
-    await dispatch(batch.length === 1 ? batch[0] : {
-      id: 'digest:' + dayIso(), cat: 'nudge', prio: 'normal',
-      title: `${batch.length} Morning Updates`, body: batch.map(x => x.title).join(' · ')
-    });
+    const cm = nowM();
+    if (!q.length || cm == lastM) return;
+    lastM = cm;
+    if (inQ(cm, ...qW(nCfg())) || isWkt()) return;
+    const b = q.splice(0); save('notif_queue', []);
+    await dispatch(b.length == 1 ? b[0] : { id: 'digest:' + day(), cat: 'nudge', prio: 'normal', title: `${b.length} Morning Updates`, body: b.map(x => x.title).join(' · ') });
   };
-
-  const schedule = async items => {
-    const list = [].concat(items || []).filter(n => n?.id);
-    if (!list.length) return;
-    cancel(list.map(n => n.id));
-    if (!state.guestMode && state.phoneId && cfg().ch.native) {
-      return mesh.rpc('notify', 'schedule', [Array.isArray(items) ? list : list[0]]).catch(() => {});
-    }
-    for (const n of list) {
-      const wait = Math.max(0, (n.at || Date.now()) - Date.now());
-      timers.set(n.id, setTimeout(() => { timers.delete(n.id); send(n); }, Math.min(wait, 2147483647)));
-    }
-  };
-
   const cancel = ids => {
-    const list = [].concat(ids || []).filter(Boolean);
-    for (const id of list) {
-      if (id.endsWith('*')) {
-        const pfx = id.slice(0, -1);
-        for (const [k, t] of timers) if (k.startsWith(pfx)) { clearTimeout(t); timers.delete(k); }
-      } else {
-        clearTimeout(timers.get(id)); timers.delete(id);
-      }
-    }
-    if (!state.guestMode && state.phoneId && list.length) mesh.rpc('notify', 'cancel', [list]).catch(() => {});
+    const l = [].concat(ids || []).filter(Boolean);
+    for (const id of l) if (id.endsWith('*')) { const px = id.slice(0, -1); for (const [k, t] of tmrs) if (k.startsWith(px)) clearTimeout(t), tmrs.delete(k); } else clearTimeout(tmrs.get(id)), tmrs.delete(id);
+    if (!state.guestMode && state.phoneId && l.length) mesh.rpc('notify', 'cancel', [l]).catch(() => {});
   };
-
-  clock.on(() => flushQueue());
+  const schedule = async items => {
+    const l = [].concat(items || []).filter(n => n?.id); if (!l.length) return;
+    cancel(l.map(n => n.id));
+    if (!state.guestMode && state.phoneId && nCfg().ch.native) return mesh.rpc('notify', 'schedule', [Array.isArray(items) ? l : l[0]]).catch(() => {});
+    for (const n of l) tmrs.set(n.id, setTimeout(() => (tmrs.delete(n.id), send(n)), clamp((n.at || Date.now()) - Date.now(), 0, 2147483647)));
+  };
+  bindClock().on(() => flushQueue());
   events.on('native:action', d => events.emit('notify:action', d));
   events.on('mesh:native:action', d => events.emit('native:action', d));
-  events.on('mesh:notify:relay', d => { if (d && !document.hidden) dispatch({ ...d, forceNative: false }); });
+  events.on('mesh:notify:relay', d => d && !D.hidden && dispatch({ ...d, forceNative: false }));
   events.on('backup:restored', hydrate);
-  events.on('db:changed', tags => { if (tags.includes('*')) hydrate(); });
-  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'notify:action') events.emit('native:action', e.data.payload); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.guestMode) navigator.clearAppBadge?.().catch(() => {}); });
-
+  events.on('db:changed', t => t.includes('*') && hydrate());
+  N.serviceWorker?.addEventListener('message', e => e.data?.type == 'notify:action' && events.emit('native:action', e.data.payload));
+  D.addEventListener('visibilitychange', () => !D.hidden && !state.guestMode && N.clearAppBadge?.().catch(() => {}));
   return { send, schedule, cancel, flushQueue, hydrate };
-};
+})();
 
-const DEF_JITAI = {
-  capDay: 2, minGapMin: 180, quietStart: 1320, quietEnd: 420,
-  customQuiet: false, paused: false, fired: { day: '', n: 0, ts: 0 }
-};
-const JITAI_COOLS = [0, 0, 1, 3, 7];
-const JITAI_ACTIONS = [
-  { id: 'DONE', title: 'Done' },
-  { id: 'SNOOZE', title: 'Snooze +15m' },
-  { id: 'DISMISS', title: 'Dismiss' }
-];
-const NORM_JITAI_ACT = { DONE: 'acted', SNOOZE: 'snoozed', DISMISS: 'dismissed', acted: 'acted', snoozed: 'snoozed', dismissed: 'dismissed', expired: 'expired' };
-
-const createJitai = ({ db, state, ui, notify, events, clock, getQuietBounds }) => {
-  let cfg = { ...DEF_JITAI, fired: { ...DEF_JITAI.fired } }, mem = {}, lastExpMin = -1;
-  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-  const syncState = () => { state.jitaiCfg = { ...cfg, fired: { ...cfg.fired } }; state.jitaiState = { ...mem }; };
-  const setPassive = (id, entry) => {
-    const next = { ...(state.jitaiPassive || {}) };
-    entry ? (next[id] = entry) : delete next[id];
-    state.jitaiPassive = next;
+sched = (() => {
+  const qCfg = () => ({ ...DEF_Q, ...(state.quietHours || {}) });
+  const quietBounds = () => {
+    const q = qCfg();
+    if (q.syncSleep) { const s = state.sleepScs, w = state.sleepWindow, bm = s?.bedM ?? s?.bedMin ?? w?.[0], wm = s?.wakeM ?? s?.wakeMin ?? w?.[1]; if (bm != null && wm != null) return [bm, wm]; }
+    return [q.startM, q.endM];
   };
-  const quietWin = () => (!cfg.customQuiet && getQuietBounds?.()) || [cfg.quietStart, cfg.quietEnd];
-
-  const persist = () => {
-    syncState();
-    if (!can(PERM.WRITE_OWN)) return Promise.resolve();
-    return db.batch([
-      ['INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', ['jitai_cfg', JSON.stringify(cfg)]],
-      ['INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', ['jitai_state', JSON.stringify(mem)]]
-    ], ['jitai_internal']).catch(() => {});
+  const hydrate = async () => { const r = await db.query(`SELECT v FROM kv_cfg WHERE k='quiet_hours'`).catch(() => []); state.quietHours = { ...DEF_Q, ...pj(r[0]?.v) }; };
+  events.on('backup:restored', hydrate);
+  events.on('db:changed', t => (t.includes('*') || t.includes('kv_cfg')) && hydrate());
+  const up = r => [`INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`, [r.id, r.day, r.start_m, r.dur_m ?? 45, r.prio ?? 2, r.kind || 'cardio', r.tpl_id || null, typeof r.spec == 'string' ? r.spec : J.stringify(r.spec || {})]];
+  const dayRows = async (d, ex, ov) => {
+    const m = new Map();
+    for (const r of [...(await db.query('SELECT * FROM schedule WHERE day=?', [d]).catch(() => [])), ...(ov.get(d) || [])]) if (!ex.has(r.id)) m.set(r.id, { ...r, spec: pj(r.spec) });
+    return [...m.values()].filter(r => r.spec?.status != 'cancelled');
   };
-
-  const hydrate = async () => {
-    cfg = { ...DEF_JITAI, fired: { ...DEF_JITAI.fired } };
-    mem = {};
-    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('jitai_cfg','jitai_state')`).catch(() => []);
-    for (const { k, v } of rows) {
-      const p = parseJson(v, null);
-      if (k === 'jitai_cfg' && p) cfg = { ...DEF_JITAI, ...p, fired: { ...DEF_JITAI.fired, ...(p.fired || {}) } };
-      if (k === 'jitai_state' && p && typeof p === 'object') mem = p;
+  const gap = (busy, lo, hi, dur, pref) => {
+    let cur = lo, best = null, maxGap = 0, maxGapStart = lo;
+    for (const b of [...busy, { a: hi, b: hi }]) {
+      const end = M.min(b.a, hi), sp = end - cur;
+      if (sp > maxGap) maxGap = sp, maxGapStart = cur;
+      if (sp >= dur) { const c = clamp(pref, cur, end - dur); if (best === null || M.abs(c - pref) < M.abs(best - pref)) best = c; }
+      cur = M.max(cur, b.b);
     }
-    syncState();
+    return { best, maxGap, maxGapStart };
   };
-
-  const scheduleOs = (id, r, p, atTs) => notify.schedule({
-    id: `jitai:${id}`, at: atTs, cat: 'nudge', prio: p.prio || 'normal',
-    title: p.title, body: p.body || '', jitaiManaged: true,
-    bypassQuiet: !!p.allowMuted, group: `jitai:${id}`,
-    actionTypeId: 'JITAI_ACTIONS', actions: JITAI_ACTIONS
-  });
-
-  const record = async (id, rawAct, extra = {}) => {
-    if (!id) return;
-    const act = NORM_JITAI_ACT[rawAct] || rawAct;
-    const ts = Date.now(), m = nowMin();
-    const r = (mem[id] ||= { baseMin: extra.baseMin ?? m, shiftMin: 0, sSnz: 0, sDis: 0, coolUntil: 0, lastTs: 0, emaAct: null, nAct: 0 });
-    const lat = r.lastTs ? Math.round((ts - r.lastTs) / 1e3) : -1;
-
-    if (act === 'acted') {
-      r.sDis = 0; r.coolUntil = 0; r.sSnz = 0; r.pending = null;
-      r.nAct = (r.nAct || 0) + 1;
-      r.emaAct = r.emaAct == null ? m : (r.emaAct + Math.round(circDiffM(m, r.emaAct) * 0.3) + 1440) % 1440;
-      const target = (r.baseMin + r.shiftMin + 1440) % 1440;
-      const diff = circDiffM(r.emaAct, target);
-      if (r.nAct >= 3 && Math.abs(diff) > 15) r.shiftMin = clamp(r.shiftMin + Math.sign(diff) * 15, -120, 120);
-      notify.cancel(`jitai:${id}`);
-      setPassive(id, null);
-    } else if (act === 'snoozed') {
-      const snz = extra.snoozeMin || 15;
-      if (++r.sSnz >= 2) {
-        r.shiftMin = clamp(r.shiftMin + snz, -120, 120);
-        r.sSnz = 0;
-      }
-      if (r.lastSpec) {
-        const nextAt = ts + snz * 6e4;
-        r.pending = { ts: nextAt, title: r.lastSpec.title };
-        scheduleOs(id, r, r.lastSpec, nextAt);
-      }
-    } else if (act === 'dismissed' || act === 'expired') {
-      r.sDis = Math.min(4, (r.sDis || 0) + 1);
-      r.coolUntil = ts + JITAI_COOLS[r.sDis] * 864e5;
-      r.pending = null;
-      notify.cancel(`jitai:${id}`);
-      if (act === 'dismissed') setPassive(id, null);
+  const ready = (d, fl, rows) => {
+    if (!qCfg().autoShift || !fl) return true;
+    if (d == day()) {
+      const rs = state.dailyReadiness?.score, mr = state.muscleReadiness || {};
+      if ((fl.readinessMin != null && rs != null && rs < fl.readinessMin) || (fl.muscles || []).some(m => (mr[m] ?? 100) < 60)) return false;
     }
-
-    if (can(PERM.WRITE_OWN)) {
-      await db.exec(
-        'INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,9)',
-        [dayIso(ts), 'jitai', `${id}:${ts}`, act === 'suppressed' || act === 'expired' ? -1 : lat, JSON.stringify({
-          act, shiftMin: r.shiftMin, localMin: m, reason: extra.reason || '',
-          ctx: [].concat(state.dailyReadiness?.ctx || []), ...extra
-        })],
-        ['daily_bio']
-      ).catch(() => {});
-    }
-    await persist();
-  };
-
-  const propose = async p => {
-    if (!p?.id || !p?.title) return false;
-    const ts = Date.now(), d = dayIso(ts), m = nowMin();
-    const baseMin = p.baseMin ?? (p.at ? (new Date(p.at).getHours() * 60 + new Date(p.at).getMinutes()) : m);
-    const r = (mem[p.id] ||= { baseMin, shiftMin: 0, sSnz: 0, sDis: 0, coolUntil: 0, lastTs: 0, emaAct: null, nAct: 0 });
-    r.baseMin = baseMin;
-    r.lastSpec = { title: p.title, body: p.body || '', prio: p.prio || 'normal', allowMuted: !!p.allowMuted };
-
-    if (cfg.fired.day !== d) cfg.fired = { day: d, n: 0, ts: 0 };
-    const [qs, qe] = quietWin();
-    const ctxFlags = [].concat(state.dailyReadiness?.ctx || []);
-    const active = isWorkoutActive();
-    const ctxMute = active || (!p.allowMuted && ctxFlags.some(k => /^(illness|injury|race)$/i.test(k)));
-    const reason = cfg.paused ? 'paused'
-      : ctxMute ? 'context'
-      : (!p.scheduleOnly && !p.allowMuted && inQuietM(m, qs, qe)) ? 'quiet'
-      : ts < (r.coolUntil || 0) ? 'throttle'
-      : cfg.fired.n >= clamp(cfg.capDay ?? 2, 0, 4) ? 'cap'
-      : (cfg.fired.ts && ts - cfg.fired.ts < (cfg.minGapMin ?? 180) * 6e4) ? 'gap'
-      : (p.ctxGate && !p.ctxGate(state)) ? 'gate' : '';
-
-    if (reason) {
-      setPassive(p.id, { id: p.id, title: p.title, body: p.body || '', ts, reason, action: p.action });
-      await record(p.id, 'suppressed', { reason, baseMin });
-      return false;
-    }
-
-    const effMin = (baseMin + r.shiftMin + 1440) % 1440;
-    const effAt = p.at ? (p.at + r.shiftMin * 6e4) : nextTsForMin(effMin);
-    r.lastTs = ts;
-    r.pending = { ts: p.scheduleOnly ? effAt : ts, title: p.title };
-    cfg.fired.n++;
-    cfg.fired.ts = ts;
-    await persist();
-
-    const silent = (r.sDis || 0) >= 4 || p.channel === 'silent';
-    if (silent) {
-      setPassive(p.id, { id: p.id, title: p.title, body: p.body || '', ts, reason: 'demoted', action: p.action });
-      return true;
-    }
-    setPassive(p.id, null);
-    if (p.scheduleOnly) {
-      await scheduleOs(p.id, r, p, effAt);
-    } else if (document.visibilityState === 'visible') {
-      ui.toast(`${p.title}${p.body ? ' — ' + p.body : ''}`, () => record(p.id, 'snoozed', { snoozeMin: 15 }), 6000, 'Snooze +15m');
-    } else {
-      await notify.send({
-        id: `jitai:${p.id}`, cat: 'nudge', prio: p.prio || 'normal',
-        title: p.title, body: p.body || '', jitaiManaged: true,
-        bypassQuiet: !!p.allowMuted, actionTypeId: 'JITAI_ACTIONS', actions: JITAI_ACTIONS
-      });
-    }
+    if (fl.muscles?.length) { const pm = new Set(rows.flatMap(r => r.spec?.flex?.muscles || [])); if (fl.muscles.some(m => pm.has(m))) return false; }
     return true;
   };
+  const mkBusy = (list, q, qs, qe, bypass) => [...(bypass ? [] : qSpans(qs, qe).map(([a, b]) => ({ a, b, prio: 0 }))), ...list.filter(r => r.start_m != null).map(r => ({ a: r.start_m - q.bufferM, b: r.start_m + (r.dur_m || 45) + q.bufferM, prio: r.prio ?? 2, row: r }))].sort((x, y) => x.a - y.a);
 
-  clock.on(now => {
-    const curMin = (now / 6e4) | 0;
-    if (curMin === lastExpMin) return;
-    lastExpMin = curMin;
-    for (const [id, r] of Object.entries(mem)) {
-      if (r?.pending?.ts && now - r.pending.ts >= 72e5) {
-        r.pending = null;
-        record(id, 'expired', { auto: true });
-      }
+  const resolve = async (item, ov = new Map(), o = {}, dep = 0) => {
+    const q = qCfg(), [qs, qe] = quietBounds(), spec = pj(item.spec), fl = spec.flex || {}, { day: d, dur_m = 45, prio = 2 } = item;
+    const lo = fl.minM ?? 0, hi = fl.maxM ?? 1440, shD = o.shiftD ?? fl.shiftD ?? 2, byp = spec.bypassQuiet && (!spec.tag || q.allow.includes(spec.tag));
+    const ex = new Set([item.id, ...(o.exclude || [])]), rows = await dayRows(d, ex, ov), pref = item.start_m ?? M.max(lo, qe);
+    if (o.forceDay || ready(d, fl, rows)) { const { best } = gap(mkBusy(rows, q, qs, qe, byp), lo, hi, dur_m, pref); if (best !== null) return { day: d, start_m: best, dur_m, displaced: [], shifted: best != item.start_m }; }
+    if (dep < 3) for (const v of rows.filter(r => (r.prio ?? 2) > prio && r.start_m != null).sort((a, b) => (b.prio ?? 2) - (a.prio ?? 2))) {
+      const { best } = gap(mkBusy(rows.filter(r => r.id != v.id), q, qs, qe, byp), lo, hi, dur_m, pref);
+      if (best === null) continue;
+      const nov = new Map(ov); nov.set(d, [...(nov.get(d) || []).filter(x => x.id != v.id && x.id != item.id), { ...item, day: d, start_m: best, dur_m, prio, spec }]);
+      const mv = await resolve({ ...v, day: addD(d, 1) }, nov, { exclude: [item.id] }, dep + 1);
+      if (mv) return { day: d, start_m: best, dur_m, displaced: [{ ...v, day: mv.day, start_m: mv.start_m, spec: { ...v.spec, status: 'shifted' } }, ...mv.displaced], shifted: true };
     }
-  });
+    if (shD > 0) {
+      const cands = [];
+      for (let i = 1; i <= shD; i++) { const nd = addD(d, i), nr = await dayRows(nd, ex, ov); cands.push({ nd, sc: nr.filter(r => (r.prio ?? 2) <= 2).length * 10 + (ready(nd, fl, nr) ? 0 : 25) + i }); }
+      for (const { nd } of cands.sort((a, b) => a.sc - b.sc)) { const res = await resolve({ ...item, day: nd }, ov, { ...o, shiftD: 0, forceDay: true }, 3); if (res) return { ...res, shifted: true }; }
+    }
+    return null;
+  };
+  const promptClash = async (item, ov) => {
+    const q = qCfg(), [qs, qe] = quietBounds(), spec = pj(item.spec), rows = await dayRows(item.day, new Set([item.id]), ov), pref = item.start_m ?? qe;
+    const clashRow = rows.find(r => r.start_m != null && M.abs(r.start_m - pref) < (item.dur_m || 45) + q.bufferM) || rows[0];
+    const { maxGap, maxGapStart } = gap(mkBusy(rows, q, qs, qe, spec.bypassQuiet), 0, 1440, item.dur_m || 45, pref);
+    return new Promise(res => {
+      let done; const pick = v => !done && (done = 1, d.close(), res(v));
+      const d = ui.sheet(h.div({ style: GS },
+        h.b(`Schedule Clash on ${item.day}`),
+        h.p({ style: 'margin:0;opacity:.8' }, `${spec.title || item.kind} (${item.dur_m || 45}m at ${fmtM(pref)}) overlaps ${clashRow?.spec?.title || clashRow?.kind || 'Quiet Hours'}.`),
+        h.div({ style: 'display:flex;flex-wrap:wrap;gap:8px' },
+          h.button({ 'data-on': true, onclick: async () => { const r = await resolve(item, ov, { shiftD: 7, forceDay: true }, 3); pick(r ? { mode: 'slide', res: r } : { mode: 'defer' }); } }, 'Auto-Slide'),
+          clashRow ? h.button({ onclick: () => pick({ mode: 'swap', clashRow }) }, 'Swap Blocks') : null,
+          h.button({ onclick: () => pick({ mode: 'defer' }) }, 'Defer +1d'),
+          maxGap >= 15 ? h.button({ onclick: () => pick({ mode: 'shorten', start_m: maxGapStart, dur_m: maxGap }) }, `Shorten (${maxGap}m)`) : null,
+          h.button({ onclick: () => pick({ mode: 'keep' }) }, 'Keep Both'))
+      ), { onClose: () => !done && (done = 1, res({ mode: 'cancel' })) });
+    });
+  };
+  const commit = async (item, res, ov) => {
+    const fin = { ...item, id: item.id || crypto.randomUUID(), day: res.day, start_m: res.start_m, dur_m: res.dur_m ?? item.dur_m ?? 45, prio: item.prio ?? 2, spec: { ...pj(item.spec), status: res.shifted ? 'shifted' : item.spec?.status || 'planned' } };
+    const all = [fin, ...(res.displaced || [])];
+    if (ov) { for (const r of all) ov.set(r.day, [...(ov.get(r.day) || []).filter(x => x.id != r.id), r]); return { status: res.shifted ? 'shifted' : 'placed', item: fin, displaced: res.displaced || [], all }; }
+    await db.batch(all.map(up), ['schedule']);
+    return { status: res.shifted ? 'shifted' : 'placed', item: fin, displaced: res.displaced || [] };
+  };
+  const plan = async (raw, o = {}, ov = null) => {
+    if (!can(PERM.WRITE_PLAN)) throw err('RBAC: Schedule write denied', 'ERR_RBAC_RO');
+    const item = { id: crypto.randomUUID(), day: day(), dur_m: 45, prio: 2, kind: 'cardio', ...raw, spec: pj(raw.spec) }, map = ov || new Map(), r = await resolve(item, map, o, 0);
+    if (r) return commit(item, r, ov);
+    if (o.noPrompt) return { status: 'clash', item, displaced: [] };
+    const ch = await promptClash(item, map);
+    if (ch.mode == 'cancel') return { status: 'cancelled', item, displaced: [] };
+    if (ch.mode == 'slide') return commit(item, ch.res, ov);
+    if (ch.mode == 'shorten') return commit(item, { day: item.day, start_m: ch.start_m, dur_m: ch.dur_m, displaced: [], shifted: true }, ov);
+    if (ch.mode == 'keep') return commit(item, { day: item.day, start_m: item.start_m ?? quietBounds()[1], dur_m: item.dur_m, displaced: [], shifted: false }, ov);
+    if (ch.mode == 'defer') return commit(item, { ...(await resolve({ ...item, day: addD(item.day, 1) }, map, { shiftD: 7, forceDay: true }, 3) || { day: addD(item.day, 1), start_m: item.start_m ?? quietBounds()[1], dur_m: item.dur_m, displaced: [] }), shifted: true }, ov);
+    if (ch.mode == 'swap' && ch.clashRow) {
+      const c = ch.clashRow, mc = await resolve({ ...c, day: addD(c.day, 1) }, map, { shiftD: 7, forceDay: true, exclude: [item.id] }, 3) || { day: addD(c.day, 1), start_m: c.start_m, dur_m: c.dur_m, displaced: [] };
+      return commit(item, { day: item.day, start_m: c.start_m, dur_m: item.dur_m, displaced: [{ ...c, day: mc.day, start_m: mc.start_m, spec: { ...c.spec, status: 'shifted' } }], shifted: false }, ov);
+    }
+    return { status: 'prompted', item, displaced: [] };
+  };
+  const planBatch = async (items = [], o = {}) => {
+    if (!can(PERM.WRITE_PLAN)) throw err('RBAC: Schedule write denied', 'ERR_RBAC_RO');
+    const ov = new Map(), st = [], res = [];
+    for (const raw of items) { const out = await plan(raw, { noPrompt: true, ...o }, ov); if (out.all) st.push(...out.all.map(up)); res.push(out); }
+    if (st.length) await db.batch(st, ['schedule']);
+    return res;
+  };
+  const rippleMissed = async (from = day()) => {
+    if (!can(PERM.WRITE_PLAN)) throw err('RBAC: Schedule write denied', 'ERR_RBAC_RO');
+    const todo = (await db.query('SELECT * FROM schedule WHERE day < ? ORDER BY day ASC, prio ASC, start_m ASC', [from]).catch(() => [])).map(r => ({ ...r, spec: pj(r.spec) })).filter(r => !r.spec.status || r.spec.status == 'planned' || r.spec.status == 'shifted');
+    if (!todo.length) return [];
+    const ov = new Map(), st = [], moved = []; let cur = from;
+    for (const r of todo) for (let i = 0; i < 14; i++) {
+      const cd = addD(cur, i), dr = await dayRows(cd, new Set([r.id]), ov);
+      if ((r.prio ?? 2) <= 2 && dr.some(x => (x.prio ?? 2) <= 2)) continue;
+      const out = await plan({ ...r, day: cd }, { shiftD: 0, noPrompt: true }, ov);
+      if (out.all) { st.push(...out.all.map(up)); moved.push(out.item); cur = addD(cd, 1); break; }
+    }
+    if (st.length) await db.batch(st, ['schedule']), ui.toast(`Rippled ${moved.length} missed session${moved.length > 1 ? 's' : ''}`);
+    return moved;
+  };
+  const clampN = req => {
+    const q = qCfg(), [qs, qe] = quietBounds(), at = req.at || Date.now();
+    if (req.cat == 'alarm' || (req.bypassQuiet && (!req.tag || q.allow.includes(req.tag)))) return { ...req, at, bypassQuiet: true };
+    const d = new Date(at), m = nowM(at);
+    if (!inQ(m, qs, qe)) return { ...req, at };
+    if (qs > qe && m >= qs) d.setDate(d.getDate() + 1);
+    d.setHours(qe / 60 | 0, qe % 60, 0, 0);
+    return { ...req, at: +d, clamped: true };
+  };
+  const agendaFacet = () => {
+    const rs = vs([]), ref = async () => rs.val = (await db.query('SELECT * FROM schedule WHERE day >= ? ORDER BY day ASC, start_m ASC', [addD(day(), -3)]).catch(() => [])).map(r => ({ ...r, spec: pj(r.spec) })).filter(r => r.spec.status != 'cancelled');
+    events.on('db:changed', t => (t.includes('*') || t.includes('schedule')) && ref()); ref();
+    return {
+      id: 'train-agenda', kind: 'tab', pillar: 'Train', title: 'Agenda', tier: 'core', _owner: 'web/kernel.js',
+      render: () => {
+        const [qs, qe] = quietBounds();
+        return h.div({ style: GS },
+          h.div({ class: 'pk-card', style: FL }, h.b({ style: MR }, `Schedule · Quiet ${fmtM(qs)}–${fmtM(qe)}`), can(PERM.WRITE_PLAN) ? h.button({ onclick: () => rippleMissed() }, 'Ripple Missed') : null),
+          () => {
+            const l = rs.val, ed = can(PERM.WRITE_PLAN);
+            return !l.length ? h.div({ class: 'pk-card', style: 'opacity:.75' }, 'No scheduled workouts yet.') : h.div({ style: 'display:grid;gap:8px' }, ...l.map(r => h.div({ class: 'pk-card', style: FL },
+              h.div({ style: MR }, h.b(`${r.day} ${fmtM(r.start_m)} · ${r.spec.title || r.kind}`), h.div({ style: DM }, `${r.dur_m || 45}m · P${r.prio ?? 2} · ${r.spec.status || 'planned'}`)),
+              ed && r.spec.status != 'done' ? h.button({ onclick: () => db.exec(...up({ ...r, spec: { ...r.spec, status: 'done' } }), ['schedule']) }, 'Done') : null,
+              ed ? h.button({ onclick: () => plan({ ...r, day: addD(r.day, 1) }) }, 'Move +1d') : null,
+              ed ? h.button({ onclick: () => db.exec('DELETE FROM schedule WHERE id=?', [r.id], ['schedule']) }, '×') : null)));
+          });
+      }
+    };
+  };
+  return { plan, planBatch, rippleMissed, notify: r => notify.schedule(Array.isArray(r) ? r.map(clampN) : clampN(r)), quietBounds, hydrate, agendaFacet };
+})();
 
+const jitai = (() => {
+  let jc = { ...DEF_J, fired: { ...DEF_J.fired } }, mem = {}, lastE = -1;
+  const sync = () => (state.jitaiCfg = { ...jc, fired: { ...jc.fired } }, state.jitaiState = { ...mem });
+  const setP = (id, v) => { const n = { ...(state.jitaiPassive || {}) }; v ? n[id] = v : delete n[id]; state.jitaiPassive = n; };
+  const qW = () => (!jc.customQuiet && sched?.quietBounds?.()) || [jc.quietStart, jc.quietEnd];
+  const persist = () => (sync(), can(PERM.WRITE_OWN) ? rawDb.batch([['INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', ['jitai_cfg', J.stringify(jc)]], ['INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', ['jitai_state', J.stringify(mem)]]], ['jitai_internal']).catch(() => {}) : Promise.resolve());
+  const hydrate = async () => {
+    jc = { ...DEF_J, fired: { ...DEF_J.fired } }; mem = {};
+    for (const { k, v } of await rawDb.query(`SELECT k,v FROM kv_cfg WHERE k IN ('jitai_cfg','jitai_state')`).catch(() => [])) {
+      const p = pj(v, null);
+      if (k == 'jitai_cfg' && p) jc = { ...DEF_J, ...p, fired: { ...DEF_J.fired, ...(p.fired || {}) } };
+      if (k == 'jitai_state' && p && typeof p == 'object') mem = p;
+    }
+    sync();
+  };
+  const osSched = (id, p, at) => notify.schedule({ id: 'jitai:' + id, at, cat: 'nudge', prio: p.prio || 'normal', title: p.title, body: p.body || '', jitaiManaged: true, bypassQuiet: !!p.allowMuted, group: 'jitai:' + id, actionTypeId: 'JITAI_ACTIONS', actions: J_ACT });
+  const record = async (id, rawA, ex = {}) => {
+    if (!id) return;
+    const act = J_NORM[rawA] || rawA, ts = Date.now(), m = nowM(ts);
+    const r = mem[id] ||= { baseMin: ex.baseMin ?? m, shiftMin: 0, sSnz: 0, sDis: 0, coolUntil: 0, lastTs: 0, emaAct: null, nAct: 0 };
+    const lat = r.lastTs ? M.round((ts - r.lastTs) / 1e3) : -1;
+    if (act == 'acted') {
+      r.sDis = r.coolUntil = r.sSnz = 0; r.pending = null; r.nAct = (r.nAct || 0) + 1;
+      r.emaAct = r.emaAct == null ? m : (r.emaAct + M.round(cdiff(m, r.emaAct) * .3) + 1440) % 1440;
+      const df = cdiff(r.emaAct, (r.baseMin + r.shiftMin + 1440) % 1440);
+      if (r.nAct >= 3 && M.abs(df) > 15) r.shiftMin = clamp(r.shiftMin + M.sign(df) * 15, -120, 120);
+      notify.cancel('jitai:' + id); setP(id, null);
+    } else if (act == 'snoozed') {
+      const snz = ex.snoozeMin || 15;
+      if (++r.sSnz >= 2) r.shiftMin = clamp(r.shiftMin + snz, -120, 120), r.sSnz = 0;
+      if (r.lastSpec) { const at = ts + snz * 6e4; r.pending = { ts: at, title: r.lastSpec.title }; osSched(id, r.lastSpec, at); }
+    } else if (act == 'dismissed' || act == 'expired') {
+      r.sDis = M.min(4, (r.sDis || 0) + 1); r.coolUntil = ts + J_COOL[r.sDis] * 864e5; r.pending = null;
+      notify.cancel('jitai:' + id); if (act == 'dismissed') setP(id, null);
+    }
+    if (can(PERM.WRITE_OWN)) await rawDb.exec('INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,9)', [day(ts), 'jitai', `${id}:${ts}`, act == 'suppressed' || act == 'expired' ? -1 : lat, J.stringify({ act, shiftMin: r.shiftMin, localMin: m, reason: ex.reason || '', ctx: [].concat(state.dailyReadiness?.ctx || []), ...ex })], ['daily_bio']).catch(() => {});
+    await persist();
+  };
+  const propose = async p => {
+    if (!p?.id || !p?.title) return false;
+    const ts = Date.now(), d = day(ts), m = nowM(ts), baseMin = p.baseMin ?? (p.at ? nowM(p.at) : m);
+    const r = mem[p.id] ||= { baseMin, shiftMin: 0, sSnz: 0, sDis: 0, coolUntil: 0, lastTs: 0, emaAct: null, nAct: 0 };
+    r.baseMin = baseMin; r.lastSpec = { title: p.title, body: p.body || '', prio: p.prio || 'normal', allowMuted: !!p.allowMuted };
+    if (jc.fired.day != d) jc.fired = { day: d, n: 0, ts: 0 };
+    const ctxM = isWkt() || (!p.allowMuted && [].concat(state.dailyReadiness?.ctx || []).some(k => /^(illness|injury|race)$/i.test(k)));
+    const reason = jc.paused ? 'paused' : ctxM ? 'context' : !p.scheduleOnly && !p.allowMuted && inQ(m, ...qW()) ? 'quiet' : ts < (r.coolUntil || 0) ? 'throttle' : jc.fired.n >= clamp(jc.capDay ?? 2, 0, 4) ? 'cap' : jc.fired.ts && ts - jc.fired.ts < (jc.minGapMin ?? 180) * 6e4 ? 'gap' : p.ctxGate && !p.ctxGate(state) ? 'gate' : '';
+    if (reason) return setP(p.id, { id: p.id, title: p.title, body: p.body || '', ts, reason, action: p.action }), await record(p.id, 'suppressed', { reason, baseMin }), false;
+    const effAt = p.at ? p.at + r.shiftMin * 6e4 : nextM((baseMin + r.shiftMin + 1440) % 1440);
+    r.lastTs = ts; r.pending = { ts: p.scheduleOnly ? effAt : ts, title: p.title }; jc.fired.n++; jc.fired.ts = ts;
+    await persist();
+    if ((r.sDis || 0) >= 4 || p.channel == 'silent') return setP(p.id, { id: p.id, title: p.title, body: p.body || '', ts, reason: 'demoted', action: p.action }), true;
+    setP(p.id, null);
+    if (p.scheduleOnly) await osSched(p.id, p, effAt);
+    else if (D.visibilityState == 'visible') ui.toast(p.title + (p.body ? ' — ' + p.body : ''), () => record(p.id, 'snoozed', { snoozeMin: 15 }), 6e3, 'Snooze +15m');
+    else await notify.send({ id: 'jitai:' + p.id, cat: 'nudge', prio: p.prio || 'normal', title: p.title, body: p.body || '', jitaiManaged: true, bypassQuiet: !!p.allowMuted, actionTypeId: 'JITAI_ACTIONS', actions: J_ACT });
+    return true;
+  };
+  bindClock().on(now => { const cm = now / 6e4 | 0; if (cm != lastE) { lastE = cm; for (const [id, r] of O.entries(mem)) if (r?.pending?.ts && now - r.pending.ts >= 72e5) r.pending = null, record(id, 'expired', { auto: true }); } });
   events.on('native:action', d => {
     if (!d) return;
-    const rawId = d.id || d.notificationId || '';
-    const isJitai = d.kind === 'jitai' || (typeof rawId === 'string' && rawId.startsWith('jitai:'));
-    if (!isJitai) return;
-    const id = typeof rawId === 'string' ? rawId.replace(/^jitai:/, '') : d.id;
-    const act = d.act || d.actionId || d.action;
+    const raw = d.id || d.notificationId || '';
+    if (d.kind != 'jitai' && !(typeof raw == 'string' && raw.startsWith('jitai:'))) return;
+    const id = typeof raw == 'string' ? raw.replace(/^jitai:/, '') : d.id, act = d.act || d.actionId || d.action;
     if (id && act) record(id, act, { snoozeMin: d.snoozeMin || 15, fromNative: true });
   });
   events.on('training:load', () => record('workout', 'acted', { auto: true }));
   events.on('backup:restored', hydrate);
-  events.on('db:changed', tags => { if (tags.includes('*')) hydrate(); });
-
-  const setCfg = async next => {
-    cfg = { ...cfg, ...(next || {}) };
-    if (next?.capDay != null) cfg.capDay = clamp(+next.capDay, 0, 4);
-    await persist();
+  events.on('db:changed', t => t.includes('*') && hydrate());
+  return {
+    propose, record, hydrate,
+    setCfg: async n => { jc = { ...jc, ...(n || {}) }; if (n?.capDay != null) jc.capDay = clamp(+n.capDay, 0, 4); await persist(); },
+    reset: async () => { O.keys(mem).forEach(i => notify.cancel('jitai:' + i)); mem = {}; state.jitaiPassive = {}; await persist(); },
+    get cfg() { return jc; }, get state() { return mem; }
   };
-  const reset = async () => {
-    for (const id of Object.keys(mem)) notify.cancel(`jitai:${id}`);
-    mem = {};
-    state.jitaiPassive = {};
-    await persist();
-  };
+})();
 
-  return { propose, record, setCfg, reset, hydrate, get cfg() { return cfg; }, get state() { return mem; } };
-};
-
-const createSched = ({ db, state, ui, events, getNotify }) => {
-  const qCfg = () => ({ ...DEF_QUIET, ...(state.quietHours || {}) });
-  const quietBounds = () => {
-    const q = qCfg();
-    if (q.syncSleep) {
-      const s = state.sleepScs, w = state.sleepWindow;
-      const bm = s?.bedM ?? s?.bedMin ?? w?.[0], wm = s?.wakeM ?? s?.wakeMin ?? w?.[1];
-      if (bm != null && wm != null) return [bm, wm];
-    }
-    return [q.startM, q.endM];
-  };
-
-  const hydrate = async () => {
-    const rows = await db.query(`SELECT v FROM kv_cfg WHERE k='quiet_hours'`).catch(() => []);
-    state.quietHours = { ...DEF_QUIET, ...parseJson(rows[0]?.v, {}) };
-  };
-  events.on('backup:restored', hydrate);
-  events.on('db:changed', tags => { if (tags.includes('*') || tags.includes('kv_cfg')) hydrate(); });
-
-  const upsertStmt = r => [
-    `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`,
-    [r.id, r.day, r.start_m, r.dur_m ?? 45, r.prio ?? 2, r.kind || 'cardio', r.tpl_id || null, typeof r.spec === 'string' ? r.spec : JSON.stringify(r.spec || {})]
-  ];
-
-  const rowsForDay = async (day, excludeIds, overlay) => {
-    const dbRows = await db.query('SELECT * FROM schedule WHERE day=?', [day]).catch(() => []);
-    const map = new Map();
-    for (const r of dbRows) if (!excludeIds.has(r.id)) map.set(r.id, { ...r, spec: parseJson(r.spec, {}) });
-    for (const r of overlay.get(day) || []) if (!excludeIds.has(r.id)) map.set(r.id, { ...r, spec: parseJson(r.spec, {}) });
-    return [...map.values()].filter(r => r.spec?.status !== 'cancelled');
-  };
-
-  const findGap = (busy, minM, maxM, durM, pref) => {
-    let cur = minM, best = null, maxGap = 0, maxGapStart = minM;
-    for (const b of [...busy, { a: maxM, b: maxM }]) {
-      const end = Math.min(b.a, maxM), span = end - cur;
-      if (span > maxGap) { maxGap = span; maxGapStart = cur; }
-      if (span >= durM) {
-        const cand = Math.min(Math.max(pref, cur), end - durM);
-        if (best === null || Math.abs(cand - pref) < Math.abs(best - pref)) best = cand;
-      }
-      cur = Math.max(cur, b.b);
-    }
-    return { best, maxGap, maxGapStart };
-  };
-
-  const dayReady = (day, flex, dayRows) => {
-    const q = qCfg();
-    if (!q.autoShift || !flex) return true;
-    if (day === dayIso()) {
-      const rScore = state.dailyReadiness?.score;
-      if (flex.readinessMin != null && rScore != null && rScore < flex.readinessMin) return false;
-      const mReady = state.muscleReadiness || {};
-      if ((flex.muscles || []).some(m => (mReady[m] ?? 100) < 60)) return false;
-    }
-    if (flex.muscles?.length) {
-      const plannedM = new Set(dayRows.flatMap(r => r.spec?.flex?.muscles || []));
-      if (flex.muscles.some(m => plannedM.has(m))) return false;
-    }
-    return true;
-  };
-
-  const resolveSlot = async (item, overlay = new Map(), opts = {}, depth = 0) => {
-    const q = qCfg(), [qs, qe] = quietBounds();
-    const spec = parseJson(item.spec, {}), flex = spec.flex || {};
-    const { day, dur_m = 45, prio = 2 } = item;
-    const minM = flex.minM ?? 0, maxM = flex.maxM ?? 1440;
-    const shiftD = opts.shiftD ?? flex.shiftD ?? 2;
-    const allowBypass = spec.bypassQuiet && (!spec.tag || q.allow.includes(spec.tag));
-    const excl = new Set([item.id, ...(opts.exclude || [])]);
-    const dayRows = await rowsForDay(day, excl, overlay);
-
-    const buildBusy = list => [
-      ...(allowBypass ? [] : quietSpans(qs, qe).map(([a, b]) => ({ a, b, prio: 0 }))),
-      ...list.filter(r => r.start_m != null).map(r => ({
-        a: r.start_m - q.bufferM, b: r.start_m + (r.dur_m || 45) + q.bufferM, prio: r.prio ?? 2, row: r
-      }))
-    ].sort((x, y) => x.a - y.a);
-
-    const busy = buildBusy(dayRows);
-    const pref = item.start_m ?? Math.max(minM, qe);
-
-    if (opts.forceDay || dayReady(day, flex, dayRows)) {
-      const { best } = findGap(busy, minM, maxM, dur_m, pref);
-      if (best !== null) return { day, start_m: best, dur_m, displaced: [], shifted: best !== item.start_m };
-    }
-
-    if (depth < 3) {
-      const victims = dayRows.filter(r => (r.prio ?? 2) > prio && r.start_m != null)
-        .sort((a, b) => (b.prio ?? 2) - (a.prio ?? 2));
-      for (const v of victims) {
-        const reduced = buildBusy(dayRows.filter(r => r.id !== v.id));
-        const { best } = findGap(reduced, minM, maxM, dur_m, pref);
-        if (best === null) continue;
-        const nextOv = new Map(overlay);
-        const placed = { ...item, day, start_m: best, dur_m, prio, spec };
-        nextOv.set(day, [...(nextOv.get(day) || []).filter(x => x.id !== v.id && x.id !== item.id), placed]);
-        const moved = await resolveSlot({ ...v, day: addDays(day, 1) }, nextOv, { exclude: [item.id] }, depth + 1);
-        if (moved) {
-          const movedV = { ...v, day: moved.day, start_m: moved.start_m, spec: { ...v.spec, status: 'shifted' } };
-          return { day, start_m: best, dur_m, displaced: [movedV, ...moved.displaced], shifted: true };
-        }
-      }
-    }
-
-    if (shiftD > 0) {
-      const cands = [];
-      for (let d = 1; d <= shiftD; d++) {
-        const nd = addDays(day, d), nr = await rowsForDay(nd, excl, overlay);
-        const heavy = nr.filter(r => (r.prio ?? 2) <= 2).length;
-        cands.push({ nd, score: heavy * 10 + (dayReady(nd, flex, nr) ? 0 : 25) + d });
-      }
-      cands.sort((a, b) => a.score - b.score);
-      for (const { nd } of cands) {
-        const res = await resolveSlot({ ...item, day: nd }, overlay, { ...opts, shiftD: 0, forceDay: true }, 3);
-        if (res) return { ...res, shifted: true };
-      }
-    }
-    return null;
-  };
-
-  const promptClash = async (item, overlay) => {
-    const q = qCfg(), [qs, qe] = quietBounds();
-    const spec = parseJson(item.spec, {}), excl = new Set([item.id]);
-    const dayRows = await rowsForDay(item.day, excl, overlay);
-    const busy = [
-      ...(spec.bypassQuiet ? [] : quietSpans(qs, qe).map(([a, b]) => ({ a, b, prio: 0 }))),
-      ...dayRows.filter(r => r.start_m != null).map(r => ({ a: r.start_m - q.bufferM, b: r.start_m + (r.dur_m || 45) + q.bufferM, row: r }))
-    ].sort((x, y) => x.a - y.a);
-    const pref = item.start_m ?? qe;
-    const clashRow = dayRows.find(r => r.start_m != null && Math.abs(r.start_m - pref) < (item.dur_m || 45) + q.bufferM) || dayRows[0];
-    const { maxGap, maxGapStart } = findGap(busy, 0, 1440, item.dur_m || 45, pref);
-
-    return new Promise(resolve => {
-      let done = false;
-      const pick = val => { if (done) return; done = true; dlg.close(); resolve(val); };
-      const dlg = ui.sheet(h.div({ style: 'display:grid;gap:10px' },
-        h.b(`Schedule Clash on ${item.day}`),
-        h.p({ style: 'margin:0;opacity:.8' }, `${spec.title || item.kind} (${item.dur_m || 45}m at ${fmtM(pref)}) overlaps ${clashRow?.spec?.title || clashRow?.kind || 'Quiet Hours'}.`),
-        h.div({ style: 'display:flex;flex-wrap:wrap;gap:8px' },
-          h.button({ 'data-on': true, onclick: async () => {
-            const r = await resolveSlot(item, overlay, { shiftD: 7, forceDay: true }, 3);
-            pick(r ? { mode: 'slide', res: r } : { mode: 'defer' });
-          } }, 'Auto-Slide'),
-          clashRow ? h.button({ onclick: () => pick({ mode: 'swap', clashRow }) }, 'Swap Blocks') : null,
-          h.button({ onclick: () => pick({ mode: 'defer' }) }, 'Defer +1d'),
-          maxGap >= 15 ? h.button({ onclick: () => pick({ mode: 'shorten', start_m: maxGapStart, dur_m: maxGap }) }, `Shorten (${maxGap}m)`) : null,
-          h.button({ onclick: () => pick({ mode: 'keep' }) }, 'Keep Both')
-        )
-      ), { onClose: () => { if (!done) { done = true; resolve({ mode: 'cancel' }); } } });
-    });
-  };
-
-  const commitResolved = async (item, res, overlay) => {
-    const spec = { ...parseJson(item.spec, {}), status: res.shifted ? 'shifted' : (item.spec?.status || 'planned') };
-    const finalItem = { ...item, id: item.id || crypto.randomUUID(), day: res.day, start_m: res.start_m, dur_m: res.dur_m ?? item.dur_m ?? 45, prio: item.prio ?? 2, spec };
-    const all = [finalItem, ...(res.displaced || [])];
-    if (overlay) {
-      for (const r of all) {
-        const list = (overlay.get(r.day) || []).filter(x => x.id !== r.id);
-        list.push(r);
-        overlay.set(r.day, list);
-      }
-      return { status: res.shifted ? 'shifted' : 'placed', item: finalItem, displaced: res.displaced || [], all };
-    }
-    await db.batch(all.map(upsertStmt), ['schedule']);
-    return { status: res.shifted ? 'shifted' : 'placed', item: finalItem, displaced: res.displaced || [] };
-  };
-
-  const plan = async (raw, opts = {}, overlay = null) => {
-    if (!can(PERM.WRITE_PLAN)) throw Object.assign(new Error('RBAC: Schedule write denied'), { code: 'ERR_RBAC_RO' });
-    const item = { id: crypto.randomUUID(), day: dayIso(), dur_m: 45, prio: 2, kind: 'cardio', ...raw, spec: parseJson(raw.spec, {}) };
-    const res = await resolveSlot(item, overlay || new Map(), opts, 0);
-    if (res) return commitResolved(item, res, overlay);
-    if (opts.noPrompt) return { status: 'clash', item, displaced: [] };
-    const choice = await promptClash(item, overlay || new Map());
-    if (choice.mode === 'cancel') return { status: 'cancelled', item, displaced: [] };
-    if (choice.mode === 'slide') return commitResolved(item, choice.res, overlay);
-    if (choice.mode === 'shorten') return commitResolved(item, { day: item.day, start_m: choice.start_m, dur_m: choice.dur_m, displaced: [], shifted: true }, overlay);
-    if (choice.mode === 'keep') return commitResolved(item, { day: item.day, start_m: item.start_m ?? quietBounds()[1], dur_m: item.dur_m, displaced: [], shifted: false }, overlay);
-    if (choice.mode === 'defer') {
-      const next = await resolveSlot({ ...item, day: addDays(item.day, 1) }, overlay || new Map(), { shiftD: 7, forceDay: true }, 3)
-        || { day: addDays(item.day, 1), start_m: item.start_m ?? quietBounds()[1], dur_m: item.dur_m, displaced: [], shifted: true };
-      return commitResolved(item, { ...next, shifted: true }, overlay);
-    }
-    if (choice.mode === 'swap' && choice.clashRow) {
-      const c = choice.clashRow;
-      const movedC = await resolveSlot({ ...c, day: addDays(c.day, 1) }, overlay || new Map(), { shiftD: 7, forceDay: true, exclude: [item.id] }, 3)
-        || { day: addDays(c.day, 1), start_m: c.start_m, dur_m: c.dur_m, displaced: [] };
-      const displaced = [{ ...c, day: movedC.day, start_m: movedC.start_m, spec: { ...c.spec, status: 'shifted' } }];
-      return commitResolved(item, { day: item.day, start_m: c.start_m, dur_m: item.dur_m, displaced, shifted: false }, overlay);
-    }
-    return { status: 'prompted', item, displaced: [] };
-  };
-
-  const planBatch = async (items = [], opts = {}) => {
-    if (!can(PERM.WRITE_PLAN)) throw Object.assign(new Error('RBAC: Schedule write denied'), { code: 'ERR_RBAC_RO' });
-    const overlay = new Map(), stmts = [], results = [];
-    for (const raw of items) {
-      const out = await plan(raw, { noPrompt: true, ...opts }, overlay);
-      if (out.all) stmts.push(...out.all.map(upsertStmt));
-      results.push(out);
-    }
-    if (stmts.length) await db.batch(stmts, ['schedule']);
-    return results;
-  };
-
-  const rippleMissed = async (fromDay = dayIso()) => {
-    if (!can(PERM.WRITE_PLAN)) throw Object.assign(new Error('RBAC: Schedule write denied'), { code: 'ERR_RBAC_RO' });
-    const missed = await db.query('SELECT * FROM schedule WHERE day < ? ORDER BY day ASC, prio ASC, start_m ASC', [fromDay]).catch(() => []);
-    const todo = missed.map(r => ({ ...r, spec: parseJson(r.spec, {}) })).filter(r => !r.spec.status || r.spec.status === 'planned' || r.spec.status === 'shifted');
-    if (!todo.length) return [];
-    const overlay = new Map(), stmts = [], moved = [];
-    let cursor = fromDay;
-    for (const r of todo) {
-      for (let i = 0; i < 14; i++) {
-        const candDay = addDays(cursor, i);
-        const dayRows = await rowsForDay(candDay, new Set([r.id]), overlay);
-        if ((r.prio ?? 2) <= 2 && dayRows.some(x => (x.prio ?? 2) <= 2)) continue;
-        const out = await plan({ ...r, day: candDay }, { shiftD: 0, noPrompt: true }, overlay);
-        if (out.all) {
-          stmts.push(...out.all.map(upsertStmt));
-          moved.push(out.item);
-          cursor = addDays(candDay, 1);
-          break;
-        }
-      }
-    }
-    if (stmts.length) {
-      await db.batch(stmts, ['schedule']);
-      ui.toast(`Rippled ${moved.length} missed session${moved.length > 1 ? 's' : ''}`);
-    }
-    return moved;
-  };
-
-  const clampNotify = req => {
-    const q = qCfg(), [qs, qe] = quietBounds();
-    const bypass = req.cat === 'alarm' || (req.bypassQuiet && (!req.tag || q.allow.includes(req.tag)));
-    const at = req.at || Date.now();
-    if (bypass) return { ...req, at, bypassQuiet: true };
-    const d = new Date(at), m = d.getHours() * 60 + d.getMinutes();
-    if (!inQuietM(m, qs, qe)) return { ...req, at };
-    if (qs > qe && m >= qs) d.setDate(d.getDate() + 1);
-    d.setHours((qe / 60) | 0, qe % 60, 0, 0);
-    return { ...req, at: d.getTime(), clamped: true };
-  };
-
-  const schedNotify = req => {
-    const n = getNotify();
-    return Array.isArray(req) ? n.schedule(req.map(clampNotify)) : n.schedule(clampNotify(req));
-  };
-
-  const agendaFacet = () => {
-    const rowsS = vState([]);
-    const refresh = async () => {
-      const from = addDays(dayIso(), -3);
-      const list = await db.query('SELECT * FROM schedule WHERE day >= ? ORDER BY day ASC, start_m ASC', [from]).catch(() => []);
-      rowsS.val = list.map(r => ({ ...r, spec: parseJson(r.spec, {}) })).filter(r => r.spec.status !== 'cancelled');
-    };
-    events.on('db:changed', tags => { if (tags.includes('*') || tags.includes('schedule')) refresh(); });
-    refresh();
-    return {
-      id: 'train-agenda', kind: 'tab', pillar: 'Train', title: 'Agenda', tier: 'core', _owner: 'web/kernel.js',
-      render: () => {
-        const [qs, qe] = quietBounds(), editable = can(PERM.WRITE_PLAN);
-        return h.div({ style: 'display:grid;gap:10px' },
-          h.div({ class: 'pk-card', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
-            h.b({ style: 'margin-right:auto' }, `Schedule · Quiet ${fmtM(qs)}–${fmtM(qe)}`),
-            editable ? h.button({ onclick: () => rippleMissed() }, 'Ripple Missed') : null
-          ),
-          () => {
-            const list = rowsS.val, canEdit = can(PERM.WRITE_PLAN);
-            if (!list.length) return h.div({ class: 'pk-card', style: 'opacity:.75' }, 'No scheduled workouts yet.');
-            return h.div({ style: 'display:grid;gap:8px' }, ...list.map(r => h.div({ class: 'pk-card', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
-              h.div({ style: 'margin-right:auto' },
-                h.b(`${r.day} ${fmtM(r.start_m)} · ${r.spec.title || r.kind}`),
-                h.div({ style: 'font-size:12px;opacity:.75' }, `${r.dur_m || 45}m · P${r.prio ?? 2} · ${r.spec.status || 'planned'}`)
-              ),
-              canEdit && r.spec.status !== 'done' ? h.button({ onclick: () => db.exec(...upsertStmt({ ...r, spec: { ...r.spec, status: 'done' } }), ['schedule']) }, 'Done') : null,
-              canEdit ? h.button({ onclick: () => plan({ ...r, day: addDays(r.day, 1) }) }, 'Move +1d') : null,
-              canEdit ? h.button({ onclick: () => db.exec('DELETE FROM schedule WHERE id=?', [r.id], ['schedule']) }, '×') : null
-            )));
-          }
-        );
-      }
-    };
-  };
-
-  return { plan, planBatch, rippleMissed, notify: schedNotify, quietBounds, hydrate, agendaFacet };
-};
-
-let sched;
-const notify = createNotify({ db: rawDb, state, ui, audio, mesh, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
-sched = createSched({ db, state, ui, events, getNotify: () => notify });
-const jitai = createJitai({ db: rawDb, state, ui, notify, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
-
-const facetsList = vState([sched.agendaFacet()]), loaded = new Map(), stubs = new Map(), manifestMods = new Map();
-
-const CLOAK_KEYS = [
-  'auth', 'entitlement', 'activeRole', 'roleClaims', 'cohortRole', 'priceCatalog',
-  'phoneId', 'roomId', 'roomPass', 'cohortId', 'cohortKey', 'deadLetters', 'uiTheme',
-  'dailyReadiness', 'hrvReadiness', 'cardioLoad', 'loadInsights', 'sleepScs', 'muscleReadiness',
-  'cardioProf', 'athleteConstraints', 'wearableSleep', 'bleHr', 'jitaiPassive'
-];
-
-const syncPackModules = async () => {
-  for (const [path, m] of manifestMods) {
-    if (!m.tier || m.tier === 'core') continue;
-    if (capabilities.has(m.tier)) {
-      if (!loaded.has(path)) await load(path, m).catch(() => armTriggers(m));
-    } else if (loaded.has(path)) {
-      unload(path);
-    } else {
-      armTriggers(m);
-    }
-  }
-};
-
-const loadSqliteWasm = async () => {
-  if (sqlite3Mod) return sqlite3Mod;
-  const initFn = globalThis.sqlite3InitModule
-    || (await import('sqlite').catch(() => import('https://esm.sh/@sqlite.org/sqlite-wasm@3.49.1-build2'))).default;
-  sqlite3Mod = await initFn();
-  return sqlite3Mod;
-};
+const hyAll = () => Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+const facets = vs([sched.agendaFacet()]), loaded = new Map(), stubs = new Map(), mMods = new Map();
+const syncPacks = async () => { for (const [p, m] of mMods) if (m.tier && m.tier != 'core') capabilities.has(m.tier) ? !loaded.has(p) && await load(p, m).catch(() => arm(m)) : loaded.has(p) ? unload(p) : arm(m); };
+const loadSql = async () => sql3M ||= await (W.sqlite3InitModule || (await import('sqlite').catch(() => import('https://esm.sh/@sqlite.org/sqlite-wasm@3.49.1-build2'))).default)();
 
 const guest = {
   isGuest: () => !!state.guestMode,
-  registerSeeder(fn) { if (typeof fn === 'function') registeredSeeder = fn; },
-  async enter(seedFn, persona = appConfig.guest?.defaultPersona || 'Holistic Health', opts = {}) {
-    if (typeof seedFn === 'function') registeredSeeder = seedFn;
+  registerSeeder: fn => typeof fn == 'function' && (seeder = fn),
+  async enter(seedFn, persona = cfg.guest?.defaultPersona || 'Holistic Health', o = {}) {
+    if (typeof seedFn == 'function') seeder = seedFn;
     events.emit('guest:changed', { active: true, persona, preparing: true });
-    let sql3;
-    try {
-      sql3 = await loadSqliteWasm();
-    } catch (e) {
-      if (!state.guestMode) events.emit('guest:changed', { active: false });
-      ui.toast(`Guest SQLite unavailable: ${e.message || 'load failed'}`);
-      return false;
-    }
-
+    let s3;
+    try { s3 = await loadSql(); } catch (e) { if (!state.guestMode) events.emit('guest:changed', { active: false }); ui.toast(`Guest SQLite unavailable: ${e.message || 'load failed'}`); return false; }
     if (!state.guestMode) {
-      const snap = {};
-      for (const k of CLOAK_KEYS) snap[k] = cloneVal(state[k]);
-      const [cCnt, oCnt] = await Promise.all([
-        idbRun('cache', 'readonly', s => s.count()).catch(() => 0),
-        idbRun('outbox', 'readonly', s => s.count()).catch(() => 0)
-      ]);
-      savedLive = { snap, cloaked: !!(snap.phoneId || cCnt > 0 || oCnt > 0) };
-      clearTimeout(flushTimer);
-      await roomInst?.leave?.();
-      roomInst = sendRpc = sendPub = null;
+      const snap = O.fromEntries(CLOAK.map(k => [k, cl(state[k])]));
+      const [cC, oC] = await Promise.all([idb('cache', 'readonly', s => s.count()).catch(() => 0), idb('outbox', 'readonly', s => s.count()).catch(() => 0)]);
+      savedL = { snap, cloaked: !!(snap.phoneId || cC > 0 || oC > 0) };
+      clearTimeout(fTmr); await room?.leave?.(); room = sRpc = sPub = null;
     }
-
-    memDb?.close();
-    const nextDb = new sql3.oo1.DB(':memory:');
-    for (const sql of SCHEMA) nextDb.exec(sql);
-    memDb = nextDb;
-    memAssets = new Map();
-    guestBlanked = false;
-
-    const packs = ['core', 'opt-in:pro-lab', 'opt-in:studio', ...(persona === 'Power User' ? ['opt-in:social', 'role:mint'] : [])];
-    memPrefs = new Map([['pk_packs', packs]]);
-    if (state.uiTheme) memPrefs.set('ui_theme', state.uiTheme);
-    guestCapSet = new Set(packs);
-    prefsVer.val++;
-    capVer.val++;
-
-    state.phoneId = null;
-    state.deadLetters = 0;
-    state.activeRole = 'owner';
-    state.roleClaims = null;
-    state.cohortId = persona === 'Power User' ? 'demo-cohort' : '';
-    state.cohortRole = persona === 'Power User' ? 'admin' : '';
-    state.cohortKey = '';
-    state.dailyReadiness = null;
-    state.hrvReadiness = null;
-    state.cardioLoad = null;
-    state.loadInsights = null;
-    state.sleepScs = null;
-    state.muscleReadiness = null;
-    state.wearableSleep = null;
-    state.jitaiPassive = {};
-    state.guestCloaked = !!savedLive?.cloaked;
-    state.guestUserCount = 0;
-    state.guestMode = persona;
-    state.auth = { status: 'guest', provider: 'preview', user: { name: persona }, unlocked: false };
-    state.entitlement = { tier: 'guest', active: true, caps: [...packs], exp: null, inGrace: false, trial: true, sources: ['guest-preview'], enforced: false };
-
-    if (!opts.deferSeed) {
-      const fn = seedFn || registeredSeeder;
-      if (fn) await fn(rawDb, persona);
-      else events.emit('guest:seed', { db: rawDb, persona });
-      refreshGuestCount();
-    }
-
-    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
-    if (manifestMods.size) await syncPackModules();
-    events.emit('auth:changed', state.auth);
-    events.emit('entitle:changed', state.entitlement);
+    memDb?.close(); memDb = new s3.oo1.DB(':memory:'); SCHEMA.forEach(s => memDb.exec(s));
+    memA = new Map(); gBlank = false;
+    const packs = ['core', 'opt-in:pro-lab', 'opt-in:studio', ...(persona == 'Power User' ? ['opt-in:social', 'role:mint'] : [])];
+    memP = new Map([['pk_packs', packs]]); if (state.uiTheme) memP.set('ui_theme', state.uiTheme);
+    guestC = new Set(packs); pVer.val++; cVer.val++;
+    G_CLEAR.forEach(k => state[k] = null);
+    O.assign(state, { phoneId: null, deadLetters: 0, activeRole: 'owner', roleClaims: null, cohortId: persona == 'Power User' ? 'demo-cohort' : '', cohortRole: persona == 'Power User' ? 'admin' : '', cohortKey: '', wearableSleep: null, jitaiPassive: {}, guestCloaked: !!savedL?.cloaked, guestUserCount: 0, guestMode: persona, auth: { status: 'guest', provider: 'preview', user: { name: persona }, unlocked: false }, entitlement: { tier: 'guest', active: true, caps: [...packs], exp: null, inGrace: false, trial: true, sources: ['guest-preview'], enforced: false } });
+    if (!o.deferSeed) { const fn = seedFn || seeder; fn ? await fn(rawDb, persona) : events.emit('guest:seed', { db: rawDb, persona }); refGCnt(); }
+    await hyAll();
+    if (mMods.size) await syncPacks();
+    events.emit('auth:changed', state.auth); events.emit('entitle:changed', state.entitlement);
     events.emit('rbac:changed', { activeRole: 'owner', cohortRole: state.cohortRole, claims: null });
-    events.emit('guest:changed', { active: true, persona });
-    events.emit('db:changed', [...ALL_TABLES, '*']);
+    events.emit('guest:changed', { active: true, persona }); events.emit('db:changed', [...ALL, '*']);
     return true;
   },
   async reseed(persona = state.guestMode || 'Holistic Health') {
     if (!memDb) return false;
-    guestBlanked = false;
-    if (registeredSeeder) await registeredSeeder(rawDb, persona);
-    else events.emit('guest:seed', { db: rawDb, persona });
-    refreshGuestCount();
-    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
-    events.emit('db:changed', [...ALL_TABLES, '*']);
-    return true;
+    gBlank = false; seeder ? await seeder(rawDb, persona) : events.emit('guest:seed', { db: rawDb, persona });
+    refGCnt(); await hyAll(); events.emit('db:changed', [...ALL, '*']); return true;
   },
   async clear() {
-    if (!memDb || !sqlite3Mod) return;
-    memDb.close();
-    const nextDb = new sqlite3Mod.oo1.DB(':memory:');
-    for (const sql of SCHEMA) nextDb.exec(sql);
-    memDb = nextDb;
-    memAssets.clear();
-    guestBlanked = true;
-    state.dailyReadiness = null;
-    state.hrvReadiness = null;
-    state.cardioLoad = null;
-    state.loadInsights = null;
-    state.sleepScs = null;
-    state.muscleReadiness = null;
-    state.jitaiPassive = {};
-    state.guestUserCount = 0;
-    await sweepGuestOpfs();
-    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
-    events.emit('db:changed', [...ALL_TABLES, '*']);
-    ui.toast('Guest sandbox cleared to blank slate');
+    if (!memDb || !sql3M) return;
+    memDb.close(); memDb = new sql3M.oo1.DB(':memory:'); SCHEMA.forEach(s => memDb.exec(s));
+    memA.clear(); gBlank = true; G_CLEAR.forEach(k => state[k] = null); state.jitaiPassive = {}; state.guestUserCount = 0;
+    await sweepGuest(); await hyAll(); events.emit('db:changed', [...ALL, '*']); ui.toast('Guest sandbox cleared to blank slate');
   },
   async exit(claim = false) {
     if (!state.guestMode) return;
-    const claimStmts = [], claimBlobs = [];
+    const st = [], blobs = [];
     if (claim && memDb && !state.guestCloaked) {
-      const tables = {
-        ...USER_WHERE,
-        ...(guestBlanked ? { kv_cfg: `k NOT IN ('notif_log','notif_queue','jitai_cfg','jitai_state','vault_auth_key') AND COALESCE(v,'') NOT LIKE '%"src":"seed"%'` } : {})
-      };
-      for (const [tbl, wh] of Object.entries(tables)) {
-        const rows = memDb.exec({ sql: `SELECT * FROM ${tbl} WHERE ${wh}`, rowMode: 'object', returnValue: 'resultRows' }) || [];
-        for (const r of rows) {
-          const cols = Object.keys(r);
-          claimStmts.push([`INSERT OR REPLACE INTO ${tbl}(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`, cols.map(c => r[c])]);
-          if (tbl === 'vault_items' && r.hash && memAssets.has(r.hash)) claimBlobs.push(memAssets.get(r.hash));
-        }
+      const tbls = { ...USER_W, ...(gBlank ? { kv_cfg: `k NOT IN ('notif_log','notif_queue','jitai_cfg','jitai_state','vault_auth_key') AND COALESCE(v,'') NOT LIKE '%"src":"seed"%'` } : {}) };
+      for (const [t, w] of O.entries(tbls)) for (const r of memDb.exec({ sql: `SELECT * FROM ${t} WHERE ${w}`, rowMode: 'object', returnValue: 'resultRows' }) || []) {
+        const cols = O.keys(r); st.push([`INSERT OR REPLACE INTO ${t}(${cols}) VALUES(${cols.map(() => '?')})`, cols.map(c => r[c])]);
+        if (t == 'vault_items' && r.hash && memA.has(r.hash)) blobs.push(memA.get(r.hash));
       }
     }
-
     try { memDb?.close(); } catch {}
-    memDb = null;
-    memAssets.clear();
-    memPrefs = null;
-    guestCapSet = null;
-    guestBlanked = false;
-    await sweepGuestOpfs();
-
-    const snap = savedLive?.snap;
-    savedLive = null;
-    state.guestMode = null;
-    state.guestCloaked = false;
-    state.guestUserCount = 0;
-    if (snap) for (const k of CLOAK_KEYS) state[k] = snap[k];
-    else {
-      state.auth = { status: 'guest', provider: null, user: null, unlocked: false };
-      state.activeRole = 'owner';
-      state.roleClaims = null;
-    }
-
-    prefsVer.val++;
-    capVer.val++;
-    connectMesh();
-
-    for (const blob of claimBlobs) await liveAssets.put(blob).catch(() => {});
-    if (claimStmts.length) {
-      await liveDb.batch(claimStmts, ALL_TABLES);
-      ui.toast(`Claimed ${claimStmts.length} item${claimStmts.length === 1 ? '' : 's'} to Vault outbox`);
-    }
-
-    await Promise.all([recomputeAccess(), notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
-    await syncPackModules();
-    flushOutbox(false);
-    events.emit('auth:changed', state.auth);
-    events.emit('rbac:changed', { activeRole: state.activeRole, cohortRole: state.cohortRole, claims: state.roleClaims });
-    events.emit('guest:changed', { active: false });
-    events.emit('db:changed', [...ALL_TABLES, '*']);
-
-    if (claim && !state.phoneId) {
-      const vf = facetsList.val.find(f => f.kind === 'drawer' && /vault/i.test(f.id));
-      if (vf) ui.sheet(safeRender(vf));
-    }
+    memDb = memP = guestC = null; memA.clear(); gBlank = false; await sweepGuest();
+    const snap = savedL?.snap; savedL = null;
+    state.guestMode = null; state.guestCloaked = false; state.guestUserCount = 0;
+    snap ? CLOAK.forEach(k => state[k] = snap[k]) : O.assign(state, { auth: { status: 'guest', provider: null, user: null, unlocked: false }, activeRole: 'owner', roleClaims: null });
+    pVer.val++; cVer.val++; connectMesh();
+    for (const b of blobs) await liveAssets.put(b).catch(() => {});
+    if (st.length) await liveDb.batch(st, ALL), ui.toast(`Claimed ${st.length} item${st.length == 1 ? '' : 's'} to Vault outbox`);
+    await Promise.all([recompute(), hyAll()]); await syncPacks(); flushOutbox(false);
+    events.emit('auth:changed', state.auth); events.emit('rbac:changed', { activeRole: state.activeRole, cohortRole: state.cohortRole, claims: state.roleClaims });
+    events.emit('guest:changed', { active: false }); events.emit('db:changed', [...ALL, '*']);
+    if (claim && !state.phoneId) { const vf = facets.val.find(f => f.kind == 'drawer' && /vault/i.test(f.id)); vf && ui.sheet(safeR(vf)); }
   }
 };
 
-const FREE_PREVIEW_TRIGGERS = new Set(['hrv:inspect', 'cohort:join']);
-
-const armTriggers = entry => {
-  if (!entry?.triggers?.length || loaded.has(entry.path) || stubs.has(entry.path)) return;
-  const reqCap = entry.entitle || (entry.tier !== 'core' ? entry.tier : '');
-  const offs = entry.triggers.map(trig => events.on(trig, async detail => {
-    const runMount = async () => {
-      stubs.get(entry.path)?.forEach(off => off());
-      stubs.delete(entry.path);
-      await load(entry.path, entry);
-      events.emit(trig, detail);
-    };
-    if (reqCap && !FREE_PREVIEW_TRIGGERS.has(trig) && !hasEntitledCap(reqCap)) {
-      entitle.gate(reqCap, { src: `trigger:${trig}`, trigger: trig }, runMount);
-      return;
-    }
-    await runMount();
-  }));
-  stubs.set(entry.path, offs);
+const FREE_T = new Set(['hrv:inspect', 'cohort:join']);
+const arm = e => {
+  if (!e?.triggers?.length || loaded.has(e.path) || stubs.has(e.path)) return;
+  const req = e.entitle || (e.tier != 'core' ? e.tier : '');
+  stubs.set(e.path, e.triggers.map(tr => events.on(tr, async d => {
+    const go = async () => { stubs.get(e.path)?.forEach(f => f()); stubs.delete(e.path); await load(e.path, e); events.emit(tr, d); };
+    req && !FREE_T.has(tr) && !hasCap(req) ? entitle.gate(req, { src: 'trigger:' + tr, trigger: tr }, go) : await go();
+  })));
 };
-
-async function load(path, meta = manifestMods.get(path) || {}) {
+async function load(path, meta = mMods.get(path) || {}) {
   if (loaded.has(path)) return loaded.get(path).inst;
-  stubs.get(path)?.forEach(off => off()); stubs.delete(path);
-  const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
-  const scopedCtx = Object.freeze({
-    van, config: appConfig, state, capabilities, can, rbac, entitle, prefs, guest, opfs,
-    signal, defer, db, assets, mesh, share, ui, notify,
-    jitai: {
-      propose: jitai.propose, record: jitai.record, setCfg: jitai.setCfg, reset: jitai.reset,
-      get cfg() { return jitai.cfg; }, get state() { return jitai.state; }
-    },
+  stubs.get(path)?.forEach(f => f()); stubs.delete(path);
+  const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = f => (clean.add(f), f);
+  const ctx = F({
+    van, config: cfg, state, capabilities, can, rbac, entitle, prefs, guest, opfs, signal, defer, db, assets, mesh, share, ui, notify,
+    jitai: { propose: jitai.propose, record: jitai.record, setCfg: jitai.setCfg, reset: jitai.reset, get cfg() { return jitai.cfg; }, get state() { return jitai.state; } },
     sched: { plan: sched.plan, planBatch: sched.planBatch, rippleMissed: sched.rippleMissed, notify: sched.notify, quietBounds: sched.quietBounds },
-    audio: bindAudio(defer),
-    clock: bindClock(signal),
-    events: { emit: events.emit, on: (t, fn, o) => events.on(t, fn, { ...o, signal }) },
-    timer: (fn, ms) => { const id = setInterval(fn, ms), stop = () => clearInterval(id); defer(stop); return stop; },
+    audio: bindAudio(defer), clock: bindClock(signal),
+    events: { emit: events.emit, on: (t, f, o) => events.on(t, f, { ...o, signal }) },
+    timer: (f, ms) => { const id = setInterval(f, ms), st = () => clearInterval(id); return defer(st); },
     url: b => { const u = URL.createObjectURL(b); defer(() => URL.revokeObjectURL(u)); return u; },
-    wake: async () => { const s = await navigator.wakeLock?.request?.('screen').catch(() => null); if (s) defer(() => s.release().catch(() => {})); return s; }
+    wake: async () => { const s = await N.wakeLock?.request?.('screen').catch(() => null); if (s) defer(() => s.release().catch(() => {})); return s; }
   });
-  const mod = await import(new URL(path, document.baseURI).href), inst = await (mod.default || mod)(scopedCtx);
-  if (typeof inst?.seedGuest === 'function') guest.registerSeeder(inst.seedGuest);
-  const fcs = (Array.isArray(inst) ? inst : inst?.facets || []).map(f => {
-    if (f.hiddenWhenEmpty != null && typeof f.hiddenWhenEmpty !== 'function') {
-      console.warn('[dock] non-function hiddenWhenEmpty:', f.id, f.hiddenWhenEmpty);
-    }
-    return { ...f, _owner: path, tier: f.tier ?? meta.tier };
-  });
-  if (fcs.length) facetsList.val = [...facetsList.val, ...fcs];
-  loaded.set(path, {
-    inst,
-    teardown() {
-      ac.abort();
-      clean.forEach(fn => { try { fn(); } catch {} });
-      facetsList.val = facetsList.val.filter(f => f._owner !== path);
-      try { inst?.dispose?.(); } catch {}
-      loaded.delete(path);
-      armTriggers(manifestMods.get(path));
-    }
-  });
+  const mod = await import(new URL(path, D.baseURI).href), inst = await (mod.default || mod)(ctx);
+  if (typeof inst?.seedGuest == 'function') guest.registerSeeder(inst.seedGuest);
+  const fcs = (Array.isArray(inst) ? inst : inst?.facets || []).map(f => (f.hiddenWhenEmpty != null && typeof f.hiddenWhenEmpty != 'function' && console.warn('[dock] non-function hiddenWhenEmpty:', f.id, f.hiddenWhenEmpty), { ...f, _owner: path, tier: f.tier ?? meta.tier }));
+  if (fcs.length) facets.val = [...facets.val, ...fcs];
+  loaded.set(path, { inst, teardown() { ac.abort(); clean.forEach(f => { try { f(); } catch {} }); facets.val = facets.val.filter(f => f._owner != path); try { inst?.dispose?.(); } catch {} loaded.delete(path); arm(mMods.get(path)); } });
   return inst;
 }
-
-const unload = path => loaded.get(path)?.teardown();
-const togglePack = async (tier, enable = !capabilities.has(tier)) => {
-  if (enable && isBillingEnforced() && gatedCapSet.has(tier) && !hasEntitledCap(tier)) {
-    entitle.gate(tier, { src: 'pack_toggle' }, () => togglePack(tier, true));
-    return false;
-  }
-  enable ? capabilities.add(tier) : capabilities.delete(tier);
-  await syncPackModules();
-  return capabilities.has(tier);
+const unload = p => loaded.get(p)?.teardown();
+const togglePack = async (t, en = !capabilities.has(t)) => {
+  if (en && isBill() && gateC.has(t) && !hasCap(t)) return entitle.gate(t, { src: 'pack_toggle' }, () => togglePack(t, true)), false;
+  en ? capabilities.add(t) : capabilities.delete(t);
+  await syncPacks();
+  return capabilities.has(t);
 };
-window.pocketPlug = { load, unload, togglePack, guest, entitle, rbac };
+W.pocketPlug = { load, unload, togglePack, guest, entitle, rbac };
 
-const PILLARS = ['Home', 'Train', 'Sleep', 'Recovery', 'Body/More'];
-const normPillar = p => PILLARS.includes(p) ? p : (!p || p === 'Body' || p === 'More') ? 'Body/More' : 'Train';
-const isHiddenEmpty = f => {
-  const hw = f?.hiddenWhenEmpty;
-  if (typeof hw === 'function') {
-    try { return Boolean(hw()); } catch { return false; }
-  }
-  if (hw && typeof hw === 'object' && 'val' in hw) return Boolean(hw.val);
-  if (hw === true && typeof f.isEmpty === 'function') {
-    try { return Boolean(f.isEmpty()); } catch { return false; }
-  }
-  return false;
-};
-const readBadge = b => {
-  if (typeof b === 'function') {
-    try { return b(); } catch { return 0; }
-  }
-  return b && typeof b === 'object' && 'val' in b ? b.val : b;
-};
-const safeRender = f => { try { return f.render(); } catch (e) { return h.div({ class: 'pk-card' }, `${f.title || f.id}: ${e.message}`); } };
-
-const injectStyles = () => add(document.head, h.style(`
-:root{font:14px/1.45 system-ui,sans-serif;--bg:Canvas;--fg:CanvasText;--bd:#8884;--ac:#2563eb}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);padding-bottom:68px}
-.pk-head{position:sticky;top:0;background:var(--bg);z-index:6}
-.pk-guest,.pk-role{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--ac) 12%,var(--bg));font-size:12.5px; & .pk-gbadge{font-weight:700;margin-right:auto} & select{border:1px solid var(--bd);background:var(--bg);color:inherit;border-radius:8px;padding:4px 8px}}
-.pk-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--bd); & b{margin-right:auto}}
-.pk-sub{display:flex;gap:6px;padding:8px 14px;overflow-x:auto;border-bottom:1px solid var(--bd)}
-.pk-main{padding:14px;max-width:860px;margin:0 auto;display:grid;gap:12px}
-.pk-card{border:1px solid var(--bd);border-radius:12px;padding:12px}
-.pk-dock{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--bd);background:var(--bg);z-index:9; & button{border:0;background:none;padding:10px 4px;color:inherit;font-weight:600; &[data-on=true]{color:var(--ac)}}}
-button{cursor:pointer;border:1px solid var(--bd);background:none;color:inherit;border-radius:8px;padding:5px 10px; &[data-on=true]{background:var(--ac);color:#fff;border-color:var(--ac)}}
-dialog{border:1px solid var(--bd);border-radius:14px;padding:16px;background:var(--bg);color:var(--fg);max-width:min(92vw,540px);width:100%; &::backdrop{background:#0006}}
-dialog.pk-sheet{margin:auto auto 0;border-radius:16px 16px 0 0;max-width:680px}
-.pk-toasts{position:fixed;inset:auto 12px 72px;display:grid;gap:8px;z-index:20;justify-items:center}
-.pk-toast{background:#111d;color:#fff;padding:8px 12px;border-radius:10px;display:flex;gap:10px;align-items:center}
-`));
+const normP = p => PILLARS.includes(p) ? p : !p || p == 'Body' || p == 'More' ? 'Body/More' : 'Train';
+const hidEmpty = f => { const x = f?.hiddenWhenEmpty; try { return typeof x == 'function' ? !!x() : x && typeof x == 'object' && 'val' in x ? !!x.val : x === true && typeof f.isEmpty == 'function' ? !!f.isEmpty() : false; } catch { return false; } };
+const rBadge = b => { try { return typeof b == 'function' ? b() : b && typeof b == 'object' && 'val' in b ? b.val : b; } catch { return 0; } };
+const safeR = f => { try { return f.render(); } catch (e) { return h.div({ class: 'pk-card' }, `${f.title || f.id}: ${e.message}`); } };
 
 const renderShell = title => {
-  const saveHome = cfg => prefs.set('home_widgets', cfg);
-  const vis = derive(() => facetsList.val.filter(f =>
-    (!f.tier || capabilities.has(f.tier)) &&
-    (!f.perm || can(f.perm)) &&
-    !isHiddenEmpty(f)
-  ));
-
+  const vis = derive(() => facets.val.filter(f => (!f.tier || capabilities.has(f.tier)) && (!f.perm || can(f.perm)) && !hidEmpty(f)));
   return h.div({ class: 'pk-shell' },
     h.div({ class: 'pk-head' },
       () => {
-        const gm = state.guestMode;
-        if (!gm) return h.span();
-        const uCnt = state.guestUserCount || 0, cloaked = !!state.guestCloaked;
-        const opts = PERSONAS.includes(gm) ? PERSONAS : [gm, ...PERSONAS];
+        const gm = state.guestMode; if (!gm) return h.span();
+        const uc = state.guestUserCount || 0, clkd = !!state.guestCloaked, opts = PERSONAS.includes(gm) ? PERSONAS : [gm, ...PERSONAS];
         return h.div({ class: 'pk-guest' },
-          h.span({ class: 'pk-gbadge' }, cloaked ? 'Guest Preview · Vault Cloaked' : 'Guest Preview · Sandbox'),
-          h.select({
-            'aria-label': 'Guest Persona',
-            onchange: e => guest.enter(null, e.target.value)
-          }, ...opts.map(p => h.option({ value: p, selected: p === gm }, p))),
+          h.span({ class: 'pk-gbadge' }, clkd ? 'Guest Preview · Vault Cloaked' : 'Guest Preview · Sandbox'),
+          h.select({ 'aria-label': 'Guest Persona', onchange: e => guest.enter(null, e.target.value) }, ...opts.map(p => h.option({ value: p, selected: p == gm }, p))),
           h.button({ onclick: () => guest.clear() }, 'Blank Slate'),
-          (!cloaked && uCnt > 0) ? h.button({ 'data-on': true, onclick: () => guest.exit(true) }, `Claim & Pair (${uCnt})`) : null,
-          h.button({ onclick: () => guest.exit(false) }, 'Exit Guest')
-        );
+          !clkd && uc > 0 ? h.button({ 'data-on': true, onclick: () => guest.exit(true) }, `Claim & Pair (${uc})`) : null,
+          h.button({ onclick: () => guest.exit(false) }, 'Exit Guest'));
       },
       () => {
-        const role = state.activeRole;
-        if (!role || role === 'owner' || state.guestMode) return h.span();
-        const label = role === 'coach' ? 'Delegated View · Coach (Plan Write)'
-          : role === 'clinician_ro' ? 'Delegated View · Clinician (Read-Only)'
-          : 'Delegated Session Expired';
-        return h.div({ class: 'pk-role' },
-          h.span({ class: 'pk-gbadge' }, label),
-          h.button({ onclick: () => rbac.exitRole() }, 'Exit Role')
-        );
+        const r = state.activeRole; if (!r || r == 'owner' || state.guestMode) return h.span();
+        return h.div({ class: 'pk-role' }, h.span({ class: 'pk-gbadge' }, r == 'coach' ? 'Delegated View · Coach (Plan Write)' : r == 'clinician_ro' ? 'Delegated View · Clinician (Read-Only)' : 'Delegated Session Expired'), h.button({ onclick: () => rbac.exitRole() }, 'Exit Role'));
       },
       () => {
-        const topItems = vis.val.filter(f => f.kind === 'action' || f.kind === 'drawer');
-        const invokeTop = f => {
-          const run = () => f.kind === 'drawer' ? ui.sheet(safeRender(f)) : (f.run ? f.run() : ui.modal(safeRender(f)));
-          return f.entitle ? entitle.gate(f.entitle, { src: `facet:${f.id}`, title: f.title }, run) : run();
-        };
-        return h.header({ class: 'pk-top' },
-          h.b(title),
-          ...topItems.map(f => h.button({ onclick: () => invokeTop(f) }, f.title || f.id, () => {
-            const b = readBadge(f.badge) || (!state.guestMode && /vault/i.test(f.id) ? state.deadLetters : 0);
-            return b ? ` (${b})` : '';
-          }))
-        );
+        const top = vis.val.filter(f => f.kind == 'action' || f.kind == 'drawer');
+        const go = f => { const run = () => f.kind == 'drawer' ? ui.sheet(safeR(f)) : f.run ? f.run() : ui.modal(safeR(f)); return f.entitle ? entitle.gate(f.entitle, { src: 'facet:' + f.id, title: f.title }, run) : run(); };
+        return h.header({ class: 'pk-top' }, h.b(title), ...top.map(f => h.button({ onclick: () => go(f) }, f.title || f.id, () => { const b = rBadge(f.badge) || (!state.guestMode && /vault/i.test(f.id) ? state.deadLetters : 0); return b ? ` (${b})` : ''; })));
       }
     ),
     () => {
-      const p = state.activePillar || 'Home';
-      if (p === 'Home') return h.span();
-      const tabs = vis.val.filter(f => f.kind === 'tab' && normPillar(f.pillar) === p);
-      return tabs.length ? h.nav({ class: 'pk-sub' }, ...tabs.map(t => h.button({
-        'data-on': () => state.activeView === t.id,
-        onclick: () => t.entitle ? entitle.gate(t.entitle, { src: `tab:${t.id}`, title: t.title }, () => { state.activeView = t.id; }) : (state.activeView = t.id)
-      }, t.title || t.id, () => { const b = readBadge(t.badge); return b ? ` (${b})` : ''; }))) : h.span();
+      const p = state.activePillar || 'Home'; if (p == 'Home') return h.span();
+      const tabs = vis.val.filter(f => f.kind == 'tab' && normP(f.pillar) == p);
+      return tabs.length ? h.nav({ class: 'pk-sub' }, ...tabs.map(t => h.button({ 'data-on': () => state.activeView == t.id, onclick: () => t.entitle ? entitle.gate(t.entitle, { src: 'tab:' + t.id, title: t.title }, () => state.activeView = t.id) : state.activeView = t.id }, t.title || t.id, () => { const b = rBadge(t.badge); return b ? ` (${b})` : ''; }))) : h.span();
     },
     () => {
-      const view = state.activeView || 'home';
-      if (view !== 'home') {
-        const tab = vis.val.find(f => f.kind === 'tab' && f.id === view);
-        return h.main({ class: 'pk-main' }, tab ? safeRender(tab) : h.div({ class: 'pk-card' }, 'Select a view'));
-      }
-      const allW = vis.val.filter(f => f.kind === 'widget').sort((a, b) => (a.prio ?? 50) - (b.prio ?? 50));
-      const cfg = prefs.get('home_widgets', null) || { order: allW.map(w => w.id), hidden: allW.slice(5).map(w => w.id) };
-      const ordered = [...allW].sort((a, b) => ((cfg.order.indexOf(a.id) + 1) || 999) - ((cfg.order.indexOf(b.id) + 1) || 999));
-      const active = ordered.filter(w => !cfg.hidden.includes(w.id)).slice(0, 6);
-      const passive = Object.values(state.jitaiPassive || {});
-      const move = (id, dir) => {
-        const ord = ordered.map(w => w.id), i = ord.indexOf(id), j = i + dir;
-        if (j < 0 || j >= ord.length) return;
-        [ord[i], ord[j]] = [ord[j], ord[i]];
-        saveHome({ order: ord, hidden: cfg.hidden });
-      };
-      const toggleW = id => {
-        const isHid = cfg.hidden.includes(id);
-        if (isHid && active.length >= 6) return ui.toast('Max 6 active Home widgets');
-        saveHome({ order: ordered.map(w => w.id), hidden: isHid ? cfg.hidden.filter(x => x !== id) : [...cfg.hidden, id] });
-      };
+      const v = state.activeView || 'home';
+      if (v != 'home') { const tab = vis.val.find(f => f.kind == 'tab' && f.id == v); return h.main({ class: 'pk-main' }, tab ? safeR(tab) : h.div({ class: 'pk-card' }, 'Select a view')); }
+      const allW = vis.val.filter(f => f.kind == 'widget').sort((a, b) => (a.prio ?? 50) - (b.prio ?? 50));
+      const hc = prefs.get('home_widgets', null) || { order: allW.map(w => w.id), hidden: allW.slice(5).map(w => w.id) };
+      const ord = [...allW].sort((a, b) => ((hc.order.indexOf(a.id) + 1) || 999) - ((hc.order.indexOf(b.id) + 1) || 999));
+      const act = ord.filter(w => !hc.hidden.includes(w.id)).slice(0, 6), pas = O.values(state.jitaiPassive || {});
+      const mv = (id, d) => { const a = ord.map(w => w.id), i = a.indexOf(id), j = i + d; if (j >= 0 && j < a.length) [a[i], a[j]] = [a[j], a[i]], prefs.set('home_widgets', { order: a, hidden: hc.hidden }); };
+      const tog = id => { const hid = hc.hidden.includes(id); if (hid && act.length >= 6) return ui.toast('Max 6 active Home widgets'); prefs.set('home_widgets', { order: ord.map(w => w.id), hidden: hid ? hc.hidden.filter(x => x != id) : [...hc.hidden, id] }); };
       return h.main({ class: 'pk-main' },
-        passive.length ? h.section({ class: 'pk-card', style: 'display:grid;gap:6px' },
-          ...passive.map(n => h.div({ style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
-            h.span({ style: 'margin-right:auto;font-size:13px' }, `${n.title}${n.body ? ' · ' + n.body : ''}`),
-            h.button({ onclick: () => jitai.record(n.id, 'acted') }, 'Done'),
-            h.button({ onclick: () => jitai.record(n.id, 'dismissed') }, '×')
-          ))
-        ) : null,
-        ...active.map(w => h.section({ class: 'pk-card' }, safeRender(w))),
-        allW.length ? h.details({ class: 'pk-card' },
-          h.summary('Customize Home Widgets'),
-          ...ordered.map(w => h.div({ style: 'display:flex;gap:6px;align-items:center;margin-top:6px' },
-            h.span({ style: 'margin-right:auto' }, w.title || w.id),
-            h.button({ onclick: () => move(w.id, -1) }, '↑'),
-            h.button({ onclick: () => move(w.id, 1) }, '↓'),
-            h.button({ onclick: () => toggleW(w.id) }, cfg.hidden.includes(w.id) ? 'Show' : 'Hide')
-          ))
-        ) : null
-      );
+        pas.length ? h.section({ class: 'pk-card', style: 'display:grid;gap:6px' }, ...pas.map(n => h.div({ style: FL }, h.span({ style: MR + ';font-size:13px' }, n.title + (n.body ? ' · ' + n.body : '')), h.button({ onclick: () => jitai.record(n.id, 'acted') }, 'Done'), h.button({ onclick: () => jitai.record(n.id, 'dismissed') }, '×')))) : null,
+        ...act.map(w => h.section({ class: 'pk-card' }, safeR(w))),
+        allW.length ? h.details({ class: 'pk-card' }, h.summary('Customize Home Widgets'), ...ord.map(w => h.div({ style: 'display:flex;gap:6px;align-items:center;margin-top:6px' }, h.span({ style: MR }, w.title || w.id), h.button({ onclick: () => mv(w.id, -1) }, '↑'), h.button({ onclick: () => mv(w.id, 1) }, '↓'), h.button({ onclick: () => tog(w.id) }, hc.hidden.includes(w.id) ? 'Show' : 'Hide')))) : null);
     },
-    h.nav({ class: 'pk-dock' }, ...PILLARS.map(p => h.button({
-      'data-on': () => (state.activePillar || 'Home') === p,
-      onclick: () => {
-        state.activePillar = p;
-        if (p === 'Home') state.activeView = 'home';
-        else {
-          const first = vis.val.find(f => f.kind === 'tab' && normPillar(f.pillar) === p);
-          if (first) state.activeView = first.id;
-        }
-      }
-    }, p))),
-    toastHost
+    h.nav({ class: 'pk-dock' }, ...PILLARS.map(p => h.button({ 'data-on': () => (state.activePillar || 'Home') == p, onclick: () => { state.activePillar = p; if (p == 'Home') state.activeView = 'home'; else { const f = vis.val.find(x => x.kind == 'tab' && normP(x.pillar) == p); if (f) state.activeView = f.id; } } }, p))),
+    tHost
   );
 };
 
-const ingestHashPayloads = async () => {
-  const hash = location.hash;
-  if (!hash || hash === '#') return null;
-  if (hash.startsWith('#share=')) {
-    try {
-      const payload = await share.unpackLink(hash);
-      if (!state.guestMode) {
-        if (payload.roomId) { state.roomId = localStorage.pk_room = payload.roomId; state.roomPass = localStorage.pk_pass = payload.roomPass || ''; }
-        if (payload.grant) await entitle.activateGrant(payload.grant, { silent: true });
-        if (payload.roleToken) await rbac.activateRole(payload.roleToken);
-        else if (payload.cohortId) {
-          state.cohortId = localStorage.pk_cohort = payload.cohortId;
-          state.cohortKey = payload.key || '';
-          state.cohortRole = state.cohortRole || 'member';
-          capVer.val++;
-        }
-      }
-      return payload;
-    } catch { return null; }
-  }
-  const hp = new URLSearchParams(hash.slice(1));
-  const gTok = hp.get('grant'), rTok = hp.get('role');
-  if (!gTok && !rTok) return null;
-  hp.delete('grant'); hp.delete('role');
-  const rem = hp.toString();
-  history.replaceState(null, '', `${location.pathname}${location.search}${rem ? `#${rem}` : ''}`);
-  if (gTok) await entitle.activateGrant(gTok);
-  if (rTok) await rbac.activateRole(rTok);
+const ingestHash = async () => {
+  const hash = L.hash; if (!hash || hash == '#') return null;
+  if (hash.startsWith('#share=')) try {
+    const p = await share.unpackLink(hash);
+    if (!state.guestMode) {
+      if (p.roomId) state.roomId = S.pk_room = p.roomId, state.roomPass = S.pk_pass = p.roomPass || '';
+      if (p.grant) await entitle.activateGrant(p.grant, { silent: true });
+      if (p.roleToken) await rbac.activateRole(p.roleToken);
+      else if (p.cohortId) state.cohortId = S.pk_cohort = p.cohortId, state.cohortKey = p.key || '', state.cohortRole ||= 'member', cVer.val++;
+    }
+    return p;
+  } catch { return null; }
+  const hp = new URLSearchParams(hash.slice(1)), g = hp.get('grant'), r = hp.get('role');
+  if (!g && !r) return null;
+  hp.delete('grant'); hp.delete('role'); const rem = '' + hp;
+  history.replaceState(null, '', L.pathname + L.search + (rem ? '#' + rem : ''));
+  if (g) await entitle.activateGrant(g);
+  if (r) await rbac.activateRole(r);
   return null;
 };
 
 (async () => {
-  await sweepGuestOpfs();
-  const appEl = document.getElementById('app'), raw = appEl?.textContent?.trim();
-  const manifest = raw?.startsWith('{') ? JSON.parse(raw) : {};
-  const rawAuth = manifest.auth || {}, rawBill = manifest.billing || {};
+  await sweepGuest();
+  const el = D.getElementById('app'), raw = el?.textContent?.trim(), man = raw?.startsWith('{') ? J.parse(raw) : {}, rA = man.auth || {}, rB = man.billing || {};
+  gateC.clear();
+  for (const s of O.values(rB.skus || {})) (s.caps || []).forEach(c => gateC.add(c));
+  for (const m of man.modules || []) m.entitle ? gateC.add(m.entitle) : m.tier && m.tier != 'core' && (man.entitlementPubKey || rB.skus) && gateC.add(m.tier);
 
-  gatedCapSet.clear();
-  for (const sku of Object.values(rawBill.skus || {})) for (const c of sku.caps || []) gatedCapSet.add(c);
-  for (const m of manifest.modules || []) {
-    if (m.entitle) gatedCapSet.add(m.entitle);
-    else if (m.tier && m.tier !== 'core' && (manifest.entitlementPubKey || rawBill.skus)) gatedCapSet.add(m.tier);
-  }
-
-  appConfig = Object.freeze({
-    ...manifest,
-    entitlementPubKey: manifest.entitlementPubKey || '',
-    billing: Object.freeze({
-      channel: rawBill.channel || 'auto',
-      quoteUrl: rawBill.quoteUrl || '',
-      checkoutUrl: rawBill.checkoutUrl || '',
-      skus: Object.freeze({ ...(rawBill.skus || {}) })
-    }),
-    auth: Object.freeze({
-      ...rawAuth,
-      rpId: !rawAuth.rpId || rawAuth.rpId === 'auto' ? location.hostname : rawAuth.rpId,
-      redirectUri: !rawAuth.redirectUri || rawAuth.redirectUri === 'auto' ? `${location.origin}${location.pathname}` : rawAuth.redirectUri
-    })
-  });
-
-  state.auth = { status: 'guest', provider: null, user: null, unlocked: false };
-  state.activeRole = 'owner';
-  state.roleClaims = null;
-  state.cohortRole = '';
-  state.entitlement = { tier: 'free', active: false, caps: [], exp: null, inGrace: false, trial: false, sources: [], enforced: isBillingEnforced() };
-
-  document.title = manifest.title || manifest.name || 'Pocket';
-  let prevTheme = (state.uiTheme = prefs.get('ui_theme', '') || '');
-  document.documentElement.style.colorScheme = prevTheme;
-  derive(() => {
-    const t = state.uiTheme || '';
-    document.documentElement.style.colorScheme = t;
-    if (t !== prevTheme) { prevTheme = t; t ? prefs.set('ui_theme', t) : prefs.del('ui_theme'); }
-  });
-  state.appId = manifest.appId || localStorage.pk_app || 'pocket-v1';
-  state.roomId = manifest.room || localStorage.pk_room || '';
-  state.roomPass = manifest.password || manifest.secret || localStorage.pk_pass || '';
-  state.cohortId = localStorage.pk_cohort || '';
+  cfg = F({ ...man, entitlementPubKey: man.entitlementPubKey || '', billing: F({ channel: rB.channel || 'auto', quoteUrl: rB.quoteUrl || '', checkoutUrl: rB.checkoutUrl || '', skus: F({ ...(rB.skus || {}) }) }), auth: F({ ...rA, rpId: !rA.rpId || rA.rpId == 'auto' ? L.hostname : rA.rpId, redirectUri: !rA.redirectUri || rA.redirectUri == 'auto' ? L.origin + L.pathname : rA.redirectUri }) });
+  O.assign(state, { auth: { status: 'guest', provider: null, user: null, unlocked: false }, activeRole: 'owner', roleClaims: null, cohortRole: '', entitlement: { tier: 'free', active: false, caps: [], exp: null, inGrace: false, trial: false, sources: [], enforced: isBill() }, appId: man.appId || S.pk_app || 'pocket-v1', roomId: man.room || S.pk_room || '', roomPass: man.password || man.secret || S.pk_pass || '', cohortId: S.pk_cohort || '' });
   if (state.cohortId) state.cohortRole = 'member';
 
-  const qs = new URLSearchParams(location.search);
-  const isShareHash = location.hash.startsWith('#share=');
-  const hp = isShareHash ? new URLSearchParams() : new URLSearchParams(location.hash.slice(1));
-  const bootGrant = qs.get('grant') || hp.get('grant') || '';
-  const bootRole = qs.get('role') || hp.get('role') || '';
-  const authCb = ['code', 'id_token', 'access_token', 'state', 'error', 'error_description'].reduce((o, k) => {
-    const v = qs.get(k) || hp.get(k);
-    return v ? (o[k] = v, o) : o;
-  }, {});
+  D.title = man.title || man.name || 'Pocket';
+  let prevT = state.uiTheme = prefs.get('ui_theme', '') || '';
+  D.documentElement.style.colorScheme = prevT;
+  derive(() => { const t = state.uiTheme || ''; D.documentElement.style.colorScheme = t; if (t != prevT) prevT = t, t ? prefs.set('ui_theme', t) : prefs.del('ui_theme'); });
 
-  if (authCb.code || authCb.id_token || authCb.access_token || authCb.error || bootGrant || bootRole) {
-    if (authCb.code || authCb.id_token || authCb.access_token || authCb.error) state.authCallback = authCb;
-    ['code', 'id_token', 'access_token', 'state', 'error', 'error_description', 'scope', 'authuser', 'prompt', 'session_state', 'grant', 'role'].forEach(k => {
-      qs.delete(k); hp.delete(k);
-    });
-    const cleanQs = qs.toString(), cleanHash = isShareHash ? location.hash : (hp.toString() ? `#${hp}` : '');
-    history.replaceState(null, '', `${location.pathname}${cleanQs ? `?${cleanQs}` : ''}${cleanHash}`);
+  const qs = new URLSearchParams(L.search), isSh = L.hash.startsWith('#share='), hp = isSh ? new URLSearchParams() : new URLSearchParams(L.hash.slice(1));
+  const bG = qs.get('grant') || hp.get('grant') || '', bR = qs.get('role') || hp.get('role') || '';
+  const aCb = 'code,id_token,access_token,state,error,error_description'.split(',').reduce((o, k) => { const v = qs.get(k) || hp.get(k); return v ? (o[k] = v, o) : o; }, {});
+  if (aCb.code || aCb.id_token || aCb.access_token || aCb.error || bG || bR) {
+    if (aCb.code || aCb.id_token || aCb.access_token || aCb.error) state.authCallback = aCb;
+    'code,id_token,access_token,state,error,error_description,scope,authuser,prompt,session_state,grant,role'.split(',').forEach(k => (qs.delete(k), hp.delete(k)));
+    const cq = '' + qs, ch = isSh ? L.hash : '' + hp ? '#' + hp : '';
+    history.replaceState(null, '', L.pathname + (cq ? '?' + cq : '') + ch);
   }
+  state.activeView = qs.get('view') || 'home'; state.activePillar = 'Home';
+  const uAct = qs.get('act'), bGuest = qs.get('guest') == '1', bPers = qs.get('persona') || man.guest?.defaultPersona || 'Holistic Health';
 
-  state.activeView = qs.get('view') || 'home';
-  state.activePillar = 'Home';
-  const urlAct = qs.get('act');
-  const bootGuest = qs.get('guest') === '1';
-  const bootPersona = qs.get('persona') || manifest.guest?.defaultPersona || 'Holistic Health';
+  add(D.head, h.style(`:root{font:14px/1.45 system-ui,sans-serif;--bg:Canvas;--fg:CanvasText;--bd:#8884;--ac:#2563eb}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);padding-bottom:68px}.pk-head{position:sticky;top:0;background:var(--bg);z-index:6}.pk-guest,.pk-role{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--ac) 12%,var(--bg));font-size:12.5px;& .pk-gbadge{font-weight:700;margin-right:auto}& select{border:1px solid var(--bd);background:var(--bg);color:inherit;border-radius:8px;padding:4px 8px}}.pk-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--bd);& b{margin-right:auto}}.pk-sub{display:flex;gap:6px;padding:8px 14px;overflow-x:auto;border-bottom:1px solid var(--bd)}.pk-main{padding:14px;max-width:860px;margin:0 auto;display:grid;gap:12px}.pk-card{border:1px solid var(--bd);border-radius:12px;padding:12px}.pk-dock{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--bd);background:var(--bg);z-index:9;& button{border:0;background:none;padding:10px 4px;color:inherit;font-weight:600;&[data-on=true]{color:var(--ac)}}}button{cursor:pointer;border:1px solid var(--bd);background:none;color:inherit;border-radius:8px;padding:5px 10px;&[data-on=true]{background:var(--ac);color:#fff;border-color:var(--ac)}}dialog{border:1px solid var(--bd);border-radius:14px;padding:16px;background:var(--bg);color:var(--fg);max-width:min(92vw,540px);width:100%;&::backdrop{background:#0006}}dialog.pk-sheet{margin:auto auto 0;border-radius:16px 16px 0 0;max-width:680px}.pk-toasts{position:fixed;inset:auto 12px 72px;display:grid;gap:8px;z-index:20;justify-items:center}.pk-toast{background:#111d;color:#fff;padding:8px 12px;border-radius:10px;display:flex;gap:10px;align-items:center}`));
+  add(el && el.tagName != 'SCRIPT' ? (el.textContent = '', el) : D.body, renderShell(D.title));
 
-  injectStyles();
-  const root = appEl && appEl.tagName !== 'SCRIPT' ? (appEl.textContent = '', appEl) : document.body;
-  add(root, renderShell(document.title));
-
-  let enteredGuest = false;
-  if (bootGuest) enteredGuest = await guest.enter(null, bootPersona, { deferSeed: true });
-  if (!enteredGuest) {
+  let inG = false;
+  if (bGuest) inG = await guest.enter(null, bPers, { deferSeed: true });
+  if (!inG) {
     connectMesh();
-    await rawDb.batch(SCHEMA.map(sql => [sql, []]), ['schema']);
-    if (bootGrant) await entitle.activateGrant(bootGrant, { silent: false });
-    if (bootRole) await rbac.activateRole(bootRole);
+    await rawDb.batch(SCHEMA.map(s => [s, []]), ['schema']);
+    if (bG) await entitle.activateGrant(bG, { silent: false });
+    if (bR) await rbac.activateRole(bR);
   }
-
-  const sharedPayload = isShareHash ? await ingestHashPayloads() : null;
-  if (!enteredGuest) {
-    await Promise.all([recomputeAccess(), notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+  const shared = isSh ? await ingestHash() : null;
+  if (!inG) await Promise.all([recompute(), hyAll()]);
+  for (const m of man.modules || []) {
+    mMods.set(m.path, m);
+    const ok = !m.tier || capabilities.has(m.tier);
+    if (inG && m.tier && m.tier != 'core' && ok) await load(m.path, m).catch(() => arm(m));
+    else if (ok && m.defaultBundle !== false && (!m.triggers?.length || !m.tier)) await load(m.path, m);
+    else arm(m);
   }
-
-  for (const m of manifest.modules || []) {
-    manifestMods.set(m.path, m);
-    const tierOk = !m.tier || capabilities.has(m.tier);
-    if (enteredGuest && m.tier && m.tier !== 'core' && tierOk) {
-      await load(m.path, m).catch(() => armTriggers(m));
-    } else if (tierOk && m.defaultBundle !== false && !m.triggers?.length) {
-      await load(m.path, m);
-    } else if (tierOk && m.defaultBundle !== false && !m.tier) {
-      await load(m.path, m);
-    } else {
-      armTriggers(m);
-    }
-  }
-
-  if (enteredGuest) await guest.reseed(bootPersona);
-
-  globalThis.addEventListener?.('hashchange', async () => {
-    const p = await ingestHashPayloads();
-    if (p) { state.pendingShare = p; events.emit('share:join', p); }
-  });
-
+  if (inG) await guest.reseed(bPers);
+  W.addEventListener?.('hashchange', async () => { const p = await ingestHash(); if (p) state.pendingShare = p, events.emit('share:join', p); });
   derive(() => {
-    const v = state.activeView || 'home', gm = state.guestMode;
-    const tab = facetsList.val.find(f => f.kind === 'tab' && f.id === v);
-    if (tab) state.activePillar = normPillar(tab.pillar);
-    else if (v === 'home') state.activePillar = 'Home';
-    const p = new URLSearchParams();
-    if (gm) p.set('guest', '1');
-    if (v !== 'home') p.set('view', v);
-    const q = p.toString();
-    history.replaceState(null, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash || ''}`);
+    const v = state.activeView || 'home', tab = facets.val.find(f => f.kind == 'tab' && f.id == v);
+    if (tab) state.activePillar = normP(tab.pillar); else if (v == 'home') state.activePillar = 'Home';
+    const p = new URLSearchParams(); if (state.guestMode) p.set('guest', '1'); if (v != 'home') p.set('view', v);
+    const q = '' + p; history.replaceState(null, '', L.pathname + (q ? '?' + q : '') + (L.hash || ''));
     events.emit('nav:change', v);
   });
-
-  if (sharedPayload) { state.pendingShare = sharedPayload; events.emit('share:join', sharedPayload); }
-  if (urlAct) events.emit('native:action', { type: urlAct, action: urlAct, actionId: urlAct, fromUrl: true });
+  if (shared) state.pendingShare = shared, events.emit('share:join', shared);
+  if (uAct) events.emit('native:action', { type: uAct, action: uAct, actionId: uAct, fromUrl: true });
 })();
