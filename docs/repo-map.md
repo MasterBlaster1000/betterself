@@ -21,15 +21,15 @@ Closes the Smart Alarm wake loop by subscribing to native:action (alarm:dismiss)
 Side effects: Writes to daily_bio, sessions, and kv_cfg, emits ble:hr, gps:delta, cardio:track, hrv:inspect, wearable:sync, biometrics:daily, and training:load, dispatches smart notifications via ctx.notify, and tears down GATT subscriptions, GPS watchers, open wake sheets, timers, and wake locks in dispose().
 
 ### features/physiology.js
-Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, Adaptive JITAI Reminder Engine, and Flexible Scheduling integration cartridge.
+Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, and Flexible Scheduling integration cartridge.
 
 Computes strictly partitioned (metric:method) HRV baselines (state.hrvReadiness: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (state.dailyReadiness with illness/injury/travel/taper/race overrides, +0.35 SD luteal phase adjustment, and soft reschedule suggestions via ctx.sched during illness/injury/low-readiness states), 3-tier cross-modality load (state.cardioLoad: weekly/WHO, 7d/28d EWMA, opt-in:pro-lab 60d z-score SVG &amp; raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (state.loadInsights).
-Embeds the zero-expansion Adaptive JITAI Reminder Engine (kv_cfg('jitai_model')), unifying 7 context-gated rules (hrv_am, caff_cut, train_win, step_gap, wind_down, recover_post, deload_guard) with Beta-Bernoulli UCB + circular hour-affinity learning, passive SQLite outcome attribution, exponential annoyance backoff, active-session/Quiet-Hours/life-context suppression, an inline Home Readiness nudge slot + settings drawer, and Quiet-Hours-gated local notification scheduling (ctx.sched.notify).
+Delegates all behavioral nudge policy, snooze shifting, fatigue throttling, contextual suppression, and global daily caps to the kernel ctx.jitai engine (web/kernel.js), proposing circadian wind-down/wake (sleep_wind, sleep_wake), Social Jetlag (sleep_jetlag), post-wake Morning HRV (morning_hrv), and post-session recovery (recovery_check) intents and calling ctx.jitai.record(&lt;id&gt;, 'acted') on direct UI logs for automatic OS notification cancellation.
 Integrates Smart Alarms &amp; Wake-Window Policy (kv_cfg('sleep_prefs').alarm): circular atan2 SCS jetlag guardrails (&quot;Bridge Wake&quot;), automatic wind-down anchoring, life-context overrides (race/travel strict deadline lock, illness/sleep-debt &quot;Recovery Shift&quot;), anti-inertia snooze caps, native notify.alarmSync OS scheduling, degraded Web Nightstand fallback (ble:hr + DeviceMotionEvent arousal + ctx.audio.ramp + hard deadline), and closed-loop alarm:dismiss wake-time auto-fill into daily_bio.
 Provides manual and CSV raw-R-R/summary HRV logging (state.hrvMeta) paired with a 60-day context-annotated baseline SVG and hrv:inspect triggers on rejected captures.
-Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 Sleep Consistency Score (state.sleepScs publishing 7d circular bedM/wakeM for ctx.sched.quietBounds auto-sync), circadian wind-down (bypassQuiet: false) and consistent-wake (bypassQuiet: true) reminders routed through ctx.sched.notify, dynamic CBT-I guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
+Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 Sleep Consistency Score (state.sleepScs publishing 7d circular bedM/wakeM for Quiet Hours auto-sync), dynamic CBT-I guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
 Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS conic-gradient step ring and detail sheet (kv_cfg('step_cfg')), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (state.muscleReadiness) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
-Side effects: Reads/writes daily_bio, sessions, schedule (via ctx.sched), and kv_cfg, emits hrv:baseline-updated, hrv:inspect, biometrics:daily, and local native:action on web alarm dismiss, routes circadian &amp; adaptive reminders via ctx.sched.notify and exact alarms via ctx.mesh.rpc('notify','alarmSync',...), and releases cooldown/nightstand timers, motion listeners, audio ramps, and wake locks in dispose().
+Side effects: Reads/writes daily_bio, sessions, schedule (via ctx.sched), and kv_cfg, emits hrv:baseline-updated, hrv:inspect, biometrics:daily, and local native:action on web alarm dismiss, proposes behavioral nudges via ctx.jitai.propose and exact alarms via ctx.mesh.rpc('notify','alarmSync',...), and releases cooldown/recovery/nightstand timers, motion listeners, audio ramps, and wake locks in dispose().
 
 ### features/training.js
 Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, Flexible Scheduling (ctx.sched), 1RM analytics, and Smart Notification Delivery.
@@ -55,7 +55,7 @@ Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQL
 Operates as the physical mobile runtime boundary (pocket-companion), opening an encrypted local SQLite database (pocket.db) via FastSQL, bootstrapping/migrating the 6-table spine (including Flexible Scheduling columns start_m, dur_m, prio on schedule), and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (db, haptics, geo, health, notify, auth, scan/barcode/qr).
 Executes parameterized SQL queries, BEGIN IMMEDIATE transactional batches, FK-safe table restores, and 64 KB chunked raw snap.sqlite binary exports for web OPFS mirroring and vault backups.
 Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
-Implements native Multi-Channel Smart Notification Delivery (notify.deliver, notify.schedule, notify.cancel, notify.liveActivity, notify.alarmSync) across semantic OS channels (workout-live, coach-urgent, alarm-soft, daily-nudge, silent-nudge, cohort-chat) honoring Flexible Scheduling options ({ at, silent, channel, bypassQuiet }), iOS interruption levels (UNNotificationRequest), native DND checks, wildcard prefix cancellation (jitai_*, pocket_alarm_*), exact OS-level wake-window &amp; hard-deadline alarm scheduling (AlarmManager exact / iOS time-sensitive UNCalendarNotificationTrigger with staged pre-window alerts), interactive action types (REST, JITAI, ALARM, ALARM_STRICT, DEFAULT), and normalized native:action tap-backs (including jitai:&lt;action&gt;:&lt;ruleId&gt; and alarm:dismiss/alarm:snooze).
+Implements native Multi-Channel Smart Notification Delivery (notify.deliver, notify.schedule, notify.cancel, notify.liveActivity, notify.alarmSync) across semantic OS channels (workout-live, coach-urgent, alarm-soft, daily-nudge, silent-nudge, cohort-chat) honoring Flexible Scheduling options ({ at, atMin, silent, channel, bypassQuiet }), iOS interruption levels (UNNotificationRequest), native DND checks, wildcard prefix cancellation (jitai:*, jitai_*, pocket_alarm_*), exact OS-level wake-window &amp; hard-deadline alarm scheduling (AlarmManager exact / iOS time-sensitive UNCalendarNotificationTrigger with staged pre-window alerts), Adaptive JITAI interactive notification actions (DONE, SNOOZE +15m with native offline snooze rescheduling &amp; daily_bio telemetry persistence when peers are disconnected, DISMISS), plus REST, ALARM, ALARM_STRICT, and DEFAULT action types relaying normalized native:action callbacks ({ kind: 'jitai', id, act, snoozeMin, ts } and alarm:dismiss/alarm:snooze).
 Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
 
 ### opt/cohort.js
@@ -87,8 +87,8 @@ Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits
 ### web/kernel.js
 Microkernel substrate, multi-facet cartridge loader, dock shell,
 UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
-(Quiet Hours Enforcement &amp; Conflict Resolution), and 5-channel Smart Notification
-Delivery &amp; Adaptive JITAI Action Relay router.
+(Quiet Hours Enforcement &amp; Conflict Resolution), 5-channel Smart Notification
+Delivery router, and Adaptive JITAI Reminder Engine (ctx.jitai).
 
 Boots the application from the declarative JSON manifest inside #app, applies document.title
 and localStorage.ui_theme (colorScheme), ingests ?view=, ?act=, and #share= URL payloads,
@@ -98,7 +98,9 @@ Exposes a frozen ctx ABI across all sibling cartridges featuring an auto-vivifyi
 Proxy, reactive capabilities pack registry, microtask-coalesced db:changed EventTarget bus,
 per-cartridge AbortController scoping (events.on, timer, url, wake, audio.ramp, defer),
 lazy trigger-stub mounting via window.pocketPlug, ctx.sched (plan, planBatch, rippleMissed,
-notify, quietBounds), and unified ctx.notify (send, schedule, prefix-aware cancel, flushQueue).
+notify, quietBounds), unified ctx.notify (send, schedule, prefix-aware cancel, flushQueue),
+and ctx.jitai (propose, record, setCfg, reset, cfg, state) enforcing Behavioral Telemetry,
+Snooze Shifting, Fatigue Throttling, Contextual Gates, and a Global Anti-Fatigue Cap.
 Renders the 5-pillar navigation dock (Home, Train + built-in Agenda view, Sleep, Recovery,
 Body/More), enforces the max-6 Home widget budget persisted in localStorage.home_widgets, and
 provides focus-restoring &lt;dialog&gt; modals/sheets, a deduplicated max-2 Undo toast stack, and
@@ -107,7 +109,8 @@ Owns shared runtime primitives: SHA-256 content-addressed OPFS assets with SQLit
 quota(), deflate-raw Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
 250ms clock, Screen Wake Lock, shared Web Audio master GainNode (duck, beep, say, ramp),
 Flexible Scheduler (virtual prio: 0 Quiet Hours spans, 3-tier gap/displacement/readiness-elastic
-conflict solver + 1-tap clash sheet), and Smart Notification Policy Gate + Action Relay.
+conflict solver + 1-tap clash sheet), Smart Notification Policy Gate + Action Relay, and deterministic
+JITAI Policy Arbiter (daily_bio kind='jitai' telemetry + kv_cfg jitai_cfg/jitai_state).
 Side effects: Mutates DOM/CSS and history.replaceState, opens IndexedDB (pocket_idb cache
 and outbox), joins the configured Trystero WebRTC room (falling back to pocket:// deep links
 on mobile), streams incoming snap.sqlite snapshots to OPFS (mesh:sync-progress), and drains
