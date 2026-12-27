@@ -39,7 +39,7 @@
     <div class="controls">
       <input id="search" type="search" placeholder="Filter by file path, module name, description, or function..." autofocus />
     </div>
-    <div class="stats" id="stats">Showing 9 of 9 modules</div>
+    <div class="stats" id="stats">Showing 10 of 10 modules</div>
     <main class="grid" id="grid">
       
       <article class="card" data-search="features/endurance.js  unified cardio training cartridge covering hr zones, live/interval recording, flexible quiet-hours-aware scheduling, quick logging, paginated crud, osm map editing, running/multi-sport pbs, fit/gpx/tcx i/o, adaptive jitai reminders, master profile / staged jit / adaptive refresh integration, unified cross-platform entitlements, contextual paywalls, calendar deep-launch hooks, and cryptographic rbac.
@@ -209,7 +209,7 @@ integrates guest preview mode (ctx.guest, ctx.prefs, guest:changed) for unpaired
 surfaces trystero room pairing (plus 1-tap prf room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadletters), colorscheme theme switching, live opfs quota bars comparing snap.sqlite mirror usage against media assets, entitlement-aware opt-in pack toggles (window.pocketplug.togglepack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 embeds collapsible &amp;quot;smart reminders (jitai)&amp;quot;, &amp;quot;notifications&amp;quot;, and &amp;quot;quiet hours &amp;amp; scheduling&amp;quot; panels configuring jitai caps/cooldowns/resets, 5-channel delivery toggles, dnd override, &amp;quot;send test alert&amp;quot; via ctx.notify, quiet hours &amp;amp; sleep window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
 secures progress photos (vault_items kind='photo') behind owner rbac (vault_sec), passkey prf unlock, native companion biometric keychain unlock, or fallback sha-256 pin (kv_cfg('pin_hash')) with destructive pin-reset purge, client-side webp exif/gps stripping, css clip-path comparison slider, and opt-in backup manifest toggle (privacy.photobackup).
-discovers all user tables dynamically via sqlite_master (fk-safe order) to bundle json dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and opfs media into a zero-dependency method-0 store .zip archive with bitwise crc32, downloads raw snap.sqlite binaries via companion rpc, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; pdf printouts.
+discovers all user tables dynamically via sqlite_master (fk-safe order) to bundle json dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and opfs media into a zero-dependency method-0 store .zip archive with bitwise crc32, downloads raw snap.sqlite binaries via companion rpc, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries (including upcoming race and taper milestones from schedule) as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; pdf printouts.
 side effects: reads/writes kv_cfg, vault_items, all discovered tables, sessionstorage.pk_oauth, ctx.prefs, and opfs assets; requests optional notification permission; zeroes unlocked pin buffers, in-memory cryptokey/prf/rbac secrets, closes active modals/sheets, revokes photo object urls, and locks the gallery inside dispose() and on guest:changed.  ">
         <div class="card-header">
           <span class="file-path">features/vault.js</span>
@@ -226,7 +226,7 @@ Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired
 Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, entitlement-aware opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 Embeds collapsible &amp;quot;Smart Reminders (JITAI)&amp;quot;, &amp;quot;Notifications&amp;quot;, and &amp;quot;Quiet Hours &amp;amp; Scheduling&amp;quot; panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, &amp;quot;Send Test Alert&amp;quot; via ctx.notify, Quiet Hours &amp;amp; Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
 Secures progress photos (vault_items kind='photo') behind owner RBAC (VAULT_SEC), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle (privacy.photoBackup).
-Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
+Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries (including upcoming race and taper milestones from schedule) as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
 Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, ctx.prefs, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside dispose() and on guest:changed.</p>
         
         
@@ -359,6 +359,80 @@ Entitlement &amp;amp; RBAC: Integrates ctx.entitle (opt-in:pro-lab, { src: 'hrv_
         
         
       </article>
+
+      <article class="card" data-search="web/kernel.js  microkernel substrate, multi-facet cartridge loader, dock shell,
+ui layer, p2p mesh transport, offline sqlite outbox sync, unified cross-platform
+freemium entitlement engine (ctx.entitle, state.entitlement, entitle:changed),
+cryptographic rbac &amp;amp; sqlite boundary guard (ctx.rbac, ctx.can, state.activerole,
+rbac:changed), contextual paywall &amp;amp; 3-tier pricing localization engine (paywall:open),
+flexible scheduling engine (quiet hours enforcement &amp;amp; conflict resolution), 5-channel
+smart notification delivery router, adaptive jitai reminder engine (ctx.jitai),
+master profile, staged capture (day-0 -&amp;gt; jit) &amp;amp; adaptive refresh engine (ctx.profile,
+state.profile, state.refreshqueue, derived state.cardioprof / state.athleteconstraints),
+oauth/passkey auth boot substrate (ctx.config.auth, state.auth, state.authcallback,
+auth:changed), and guest preview i/o virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
+state.guestmode, guest:changed).
+
+boots from the declarative json manifest inside #app, applies document.title and
+ctx.prefs ui_theme (colorscheme), resolves ctx.config.auth and ctx.config.billing,
+intercepts &amp;amp; scrubs oauth callback params plus #grant= / #role= capability tokens from
+the url, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
+guest_* opfs directories, and bootstraps the canonical 6-table sqlite spine (sessions,
+daily_bio, catalog, schedule, kv_cfg, vault_items).
+hydrates versioned master profile kv_cfg('profile') into state.profile with live
+van.derive projections (state.cardioprof, state.athleteconstraints), provenance
+precedence, contextual jit sheet/inline prompts (7d snooze), and workout-immune adaptive
+refresh banners (72h global cooldown, 30d field snooze, 8s undo rollback).
+verifies offline ed25519 (pck1.) and paired-companion hmac-sha256 (pckh.) grants
+stored in vault_items(kind='grant') with offline grace windows and crdt set union across
+storekit 2, google play billing, and web mor checkouts, while preserving read/export access
+on subscription lapse.
+enforces bitmask rbac (owner, coach, clinician_ro, plus cohort admin/member/guest)
+via self-sovereign ed25519 (pckr.) capability tokens and revocation tombstones in
+vault_items(kind='role'), guarding ctx.db reads/writes and ctx.assets mutations.
+intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+(native storekit/play rpc -&amp;gt; cached 7d web mor ppp/vat quote -&amp;gt; offline 12-currency intl ppp).  ">
+        <div class="card-header">
+          <span class="file-path">web/kernel.js</span>
+          
+        </div>
+        <p class="desc">Microkernel substrate, multi-facet cartridge loader, dock shell,
+UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
+Freemium Entitlement Engine (ctx.entitle, state.entitlement, entitle:changed),
+Cryptographic RBAC &amp;amp; SQLite Boundary Guard (ctx.rbac, ctx.can, state.activeRole,
+rbac:changed), Contextual Paywall &amp;amp; 3-Tier Pricing Localization Engine (paywall:open),
+Flexible Scheduling Engine (Quiet Hours Enforcement &amp;amp; Conflict Resolution), 5-channel
+Smart Notification Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai),
+Master Profile, Staged Capture (Day-0 -&amp;gt; JIT) &amp;amp; Adaptive Refresh Engine (ctx.profile,
+state.profile, state.refreshQueue, derived state.cardioProf / state.athleteConstraints),
+OAuth/Passkey auth boot substrate (ctx.config.auth, state.auth, state.authCallback,
+auth:changed), and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
+state.guestMode, guest:changed).
+
+Boots from the declarative JSON manifest inside #app, applies document.title and
+ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth and ctx.config.billing,
+intercepts &amp;amp; scrubs OAuth callback params plus #grant= / #role= capability tokens from
+the URL, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
+guest_* OPFS directories, and bootstraps the canonical 6-table SQLite spine (sessions,
+daily_bio, catalog, schedule, kv_cfg, vault_items).
+Hydrates versioned Master Profile kv_cfg('profile') into state.profile with live
+van.derive projections (state.cardioProf, state.athleteConstraints), provenance
+precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune Adaptive
+Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
+Verifies offline Ed25519 (pck1.) and paired-companion HMAC-SHA256 (pckh.) grants
+stored in vault_items(kind='grant') with offline grace windows and CRDT set union across
+StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
+on subscription lapse.
+Enforces bitmask RBAC (owner, coach, clinician_ro, plus cohort admin/member/guest)
+via self-sovereign Ed25519 (pckr.) capability tokens and revocation tombstones in
+vault_items(kind='role'), guarding ctx.db reads/writes and ctx.assets mutations.
+Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+(Native StoreKit/Play RPC -&amp;gt; cached 7d Web MoR PPP/VAT quote -&amp;gt; offline 12-currency Intl PPP).</p>
+        
+        
+      </article>
     </main>
   </div>
   <textarea id="mdSource" hidden>### features/endurance.js
@@ -443,7 +517,7 @@ Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired
 Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, entitlement-aware opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 Embeds collapsible &amp;quot;Smart Reminders (JITAI)&amp;quot;, &amp;quot;Notifications&amp;quot;, and &amp;quot;Quiet Hours &amp;amp; Scheduling&amp;quot; panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, &amp;quot;Send Test Alert&amp;quot; via ctx.notify, Quiet Hours &amp;amp; Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
 Secures progress photos (vault_items kind='photo') behind owner RBAC (VAULT_SEC), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle (privacy.photoBackup).
-Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
+Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries (including upcoming race and taper milestones from schedule) as standalone .html or hidden @media print &amp;lt;iframe&amp;gt; PDF printouts.
 Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, ctx.prefs, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside dispose() and on guest:changed.
 
 ### mobile/companion.js
@@ -500,7 +574,42 @@ Lazy-loaded (defaultBundle: false, opt-in:pro-lab) HRV research cartridge for op
 Implements Tier 4 rear-camera torch optical PPG using a 1x1 OffscreenCanvas GPU downsampler over requestVideoFrameCallback, enforcing a pre-timer finger-coverage/SQI gate, 280ms refractory peak extraction, automatic disablement if sustained frame rate drops below 24 fps, and raw R-R persistence to daily_bio (rmssd:ppg) for downstream scoring by features/ingress.js.
 Mounts an on-demand hrv:inspect modal sheet plotting raw R-R intervals as SVG vertices; rejected captures open in read-only diagnostic preview on free, while editing/saving artifact overrides requires opt-in:pro-lab and WRITE_OWN (ctx.can(16)).
 Analyzes qualifying stationary captures (durS &amp;gt;= 300 and sqi &amp;gt;= 95) for the active baseline, computing SDNN, pNN50, algebraic Poincaré SD1/SD2 with a scatter ellipse SVG, DFA alpha-1 (linearly detrended boxes n = 4..16), and 4 Hz Hann-windowed bounded-DFT LF (0.04–0.15 Hz) and HF (0.15–0.40 Hz) spectral power with PSD plotting and ECG/respiratory-confounding disclaimers.
-Entitlement &amp;amp; RBAC: Integrates ctx.entitle (opt-in:pro-lab, { src: 'hrv_lab' }) and ctx.can bitmask (READ_BIO=1, WRITE_OWN=16); handles hrv:ppg, hrv:inspect, biometrics:daily, db:changed, and backup:restored; cleans up tracks, callbacks, and sheets in dispose().</textarea>
+Entitlement &amp;amp; RBAC: Integrates ctx.entitle (opt-in:pro-lab, { src: 'hrv_lab' }) and ctx.can bitmask (READ_BIO=1, WRITE_OWN=16); handles hrv:ppg, hrv:inspect, biometrics:daily, db:changed, and backup:restored; cleans up tracks, callbacks, and sheets in dispose().
+
+### web/kernel.js
+Microkernel substrate, multi-facet cartridge loader, dock shell,
+UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
+Freemium Entitlement Engine (ctx.entitle, state.entitlement, entitle:changed),
+Cryptographic RBAC &amp;amp; SQLite Boundary Guard (ctx.rbac, ctx.can, state.activeRole,
+rbac:changed), Contextual Paywall &amp;amp; 3-Tier Pricing Localization Engine (paywall:open),
+Flexible Scheduling Engine (Quiet Hours Enforcement &amp;amp; Conflict Resolution), 5-channel
+Smart Notification Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai),
+Master Profile, Staged Capture (Day-0 -&amp;gt; JIT) &amp;amp; Adaptive Refresh Engine (ctx.profile,
+state.profile, state.refreshQueue, derived state.cardioProf / state.athleteConstraints),
+OAuth/Passkey auth boot substrate (ctx.config.auth, state.auth, state.authCallback,
+auth:changed), and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
+state.guestMode, guest:changed).
+
+Boots from the declarative JSON manifest inside #app, applies document.title and
+ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth and ctx.config.billing,
+intercepts &amp;amp; scrubs OAuth callback params plus #grant= / #role= capability tokens from
+the URL, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
+guest_* OPFS directories, and bootstraps the canonical 6-table SQLite spine (sessions,
+daily_bio, catalog, schedule, kv_cfg, vault_items).
+Hydrates versioned Master Profile kv_cfg('profile') into state.profile with live
+van.derive projections (state.cardioProf, state.athleteConstraints), provenance
+precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune Adaptive
+Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
+Verifies offline Ed25519 (pck1.) and paired-companion HMAC-SHA256 (pckh.) grants
+stored in vault_items(kind='grant') with offline grace windows and CRDT set union across
+StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
+on subscription lapse.
+Enforces bitmask RBAC (owner, coach, clinician_ro, plus cohort admin/member/guest)
+via self-sovereign Ed25519 (pckr.) capability tokens and revocation tombstones in
+vault_items(kind='role'), guarding ctx.db reads/writes and ctx.assets mutations.
+Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+(Native StoreKit/Play RPC -&amp;gt; cached 7d Web MoR PPP/VAT quote -&amp;gt; offline 12-currency Intl PPP).</textarea>
   <script>
     const input = document.getElementById('search');
     const cards = Array.from(document.querySelectorAll('.card'));

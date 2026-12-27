@@ -80,7 +80,7 @@ Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired
 Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, entitlement-aware opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 Embeds collapsible &quot;Smart Reminders (JITAI)&quot;, &quot;Notifications&quot;, and &quot;Quiet Hours &amp; Scheduling&quot; panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, &quot;Send Test Alert&quot; via ctx.notify, Quiet Hours &amp; Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
 Secures progress photos (vault_items kind='photo') behind owner RBAC (VAULT_SEC), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle (privacy.photoBackup).
-Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &lt;iframe&gt; PDF printouts.
+Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc, rbac_keypair, and active_role_sess) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries (including upcoming race and taper milestones from schedule) as standalone .html or hidden @media print &lt;iframe&gt; PDF printouts.
 Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, ctx.prefs, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside dispose() and on guest:changed.
 
 ### mobile/companion.js
@@ -138,3 +138,38 @@ Implements Tier 4 rear-camera torch optical PPG using a 1x1 OffscreenCanvas GPU 
 Mounts an on-demand hrv:inspect modal sheet plotting raw R-R intervals as SVG vertices; rejected captures open in read-only diagnostic preview on free, while editing/saving artifact overrides requires opt-in:pro-lab and WRITE_OWN (ctx.can(16)).
 Analyzes qualifying stationary captures (durS &gt;= 300 and sqi &gt;= 95) for the active baseline, computing SDNN, pNN50, algebraic Poincaré SD1/SD2 with a scatter ellipse SVG, DFA alpha-1 (linearly detrended boxes n = 4..16), and 4 Hz Hann-windowed bounded-DFT LF (0.04–0.15 Hz) and HF (0.15–0.40 Hz) spectral power with PSD plotting and ECG/respiratory-confounding disclaimers.
 Entitlement &amp; RBAC: Integrates ctx.entitle (opt-in:pro-lab, { src: 'hrv_lab' }) and ctx.can bitmask (READ_BIO=1, WRITE_OWN=16); handles hrv:ppg, hrv:inspect, biometrics:daily, db:changed, and backup:restored; cleans up tracks, callbacks, and sheets in dispose().
+
+### web/kernel.js
+Microkernel substrate, multi-facet cartridge loader, dock shell,
+UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
+Freemium Entitlement Engine (ctx.entitle, state.entitlement, entitle:changed),
+Cryptographic RBAC &amp; SQLite Boundary Guard (ctx.rbac, ctx.can, state.activeRole,
+rbac:changed), Contextual Paywall &amp; 3-Tier Pricing Localization Engine (paywall:open),
+Flexible Scheduling Engine (Quiet Hours Enforcement &amp; Conflict Resolution), 5-channel
+Smart Notification Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai),
+Master Profile, Staged Capture (Day-0 -&gt; JIT) &amp; Adaptive Refresh Engine (ctx.profile,
+state.profile, state.refreshQueue, derived state.cardioProf / state.athleteConstraints),
+OAuth/Passkey auth boot substrate (ctx.config.auth, state.auth, state.authCallback,
+auth:changed), and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
+state.guestMode, guest:changed).
+
+Boots from the declarative JSON manifest inside #app, applies document.title and
+ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth and ctx.config.billing,
+intercepts &amp; scrubs OAuth callback params plus #grant= / #role= capability tokens from
+the URL, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
+guest_* OPFS directories, and bootstraps the canonical 6-table SQLite spine (sessions,
+daily_bio, catalog, schedule, kv_cfg, vault_items).
+Hydrates versioned Master Profile kv_cfg('profile') into state.profile with live
+van.derive projections (state.cardioProf, state.athleteConstraints), provenance
+precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune Adaptive
+Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
+Verifies offline Ed25519 (pck1.) and paired-companion HMAC-SHA256 (pckh.) grants
+stored in vault_items(kind='grant') with offline grace windows and CRDT set union across
+StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
+on subscription lapse.
+Enforces bitmask RBAC (owner, coach, clinician_ro, plus cohort admin/member/guest)
+via self-sovereign Ed25519 (pckr.) capability tokens and revocation tombstones in
+vault_items(kind='role'), guarding ctx.db reads/writes and ctx.assets mutations.
+Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+(Native StoreKit/Play RPC -&gt; cached 7d Web MoR PPP/VAT quote -&gt; offline 12-currency Intl PPP).
