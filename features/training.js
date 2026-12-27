@@ -1,14 +1,14 @@
 /**
- * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, mesocycles, 1RM analytics, and Smart Notification Delivery.
+ * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, Flexible Scheduling (`ctx.sched`), 1RM analytics, and Smart Notification Delivery.
  *
  * - Synthesizes 1,020+ resistance exercises from a biomechanical grammar (`12 Implements x 7 Angles x 16 Roots`) alongside 19 core Kine movements and custom user lifts (`catalog` `kind='custom'` with canonical 12-muscle keys and opt-in mesh publishing), applying live `state.athleteConstraints` (`kv_cfg('kine_cfg')`) equipment/injury swap flags and inline 5–10RM calibration onboarding.
  * - Runs active strength sessions (`state.strWid`, `state.strUnit`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, `cv:open` camera triggers, and `ctx.clock` Worker rest countdowns synchronized with `liveActivity` and urgent multi-channel `ctx.notify.send` alerts (`NEXT`/`+30s`) + `notify:action` tap-backs.
- * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates, driving interval playback (`state.kineActive`), visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
- * - Supports workout template snapshotting (`catalog` `kind='tpl'`), multi-week deload mesocycle scheduling (`schedule` + `ctx.notify.schedule` block reminders with `OPEN`/`SNOOZE` actions), readiness-aware double-progression overload advising (`state.strDeload`), and clamped 1–12 rep Epley/Brzycki/Lombardi 1RM + Horner-polynomial DOTS/Wilks scoring with PR sparklines and opt-in `challenge:proof` drafts.
- * - Side effects: Writes to `sessions`, `catalog`, `schedule`, and `kv_cfg`, emits `training:load`, `cv:open`, and `challenge:proof`, dispatches `ctx.notify` alerts/schedules, attaches document visibility/blur listeners, and releases timers, `rAF` loops, wake locks, audio nodes, and cast streams in `dispose()`.
+ * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates, flexible `prio: 3` scheduling via `ctx.sched.plan`, interval playback (`state.kineActive`), visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
+ * - Supports workout template snapshotting (`catalog` `kind='tpl'`), multi-week deload mesocycle batch scheduling via `ctx.sched.planBatch` (passing target `muscles[]` for muscle-readiness spacing and Quiet Hours–clamped `ctx.sched.notify` block reminders with `OPEN`/`SNOOZE`), 1-tap `ctx.sched.rippleMissed` rescheduling, automatic completion reconciliation against planned `schedule` slots, readiness-aware double-progression overload advising (`state.strDeload`), and clamped 1–12 rep Epley/Brzycki/Lombardi 1RM + Horner-polynomial DOTS/Wilks scoring with PR sparklines and opt-in `challenge:proof` drafts.
+ * - Side effects: Writes to `sessions`, `catalog`, `schedule`, and `kv_cfg`, invokes `ctx.sched` and `ctx.notify`, emits `training:load`, `cv:open`, and `challenge:proof`, attaches document visibility/blur listeners, and releases timers, `rAF` loops, wake locks, audio nodes, and cast streams in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, db, mesh, audio, ui, clock, events, notify, signal, url, wake, defer } = ctx;
+  const { van, state, db, mesh, audio, ui, clock, events, notify, sched, signal, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
@@ -75,6 +75,7 @@ export default function init(ctx) {
   const jParse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const horner = (c, x) => c.reduceRight((a, k) => a * x + k, 0);
+  const fmtTime = m => m == null ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
   // --- 1. PROCEDURAL 1,038+ CATALOG, CUSTOM LIFTS & PROFILE ---
   const PROC_EX = [];
@@ -193,19 +194,36 @@ export default function init(ctx) {
     state.activeView = 'str-log';
   };
 
+  const reconcileSchedule = async (kind, day) => {
+    const rows = await db.query(`SELECT id,spec FROM schedule WHERE kind=? AND day=? ORDER BY start_m ASC`, [kind, day]).catch(() => []);
+    const row = rows.find(r => jParse(r.spec, {}).status !== 'done');
+    if (!row) return;
+    const spec = { ...jParse(row.spec, {}), status: 'done', doneAt: Date.now() };
+    await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify(spec), row.id], ['schedule']).catch(() => {});
+  };
+
   const scheduleBlockNotifications = sessionsList => {
-    if (!notify) return;
+    const dispatch = sched?.notify ? r => sched.notify(r) : notify?.schedule ? r => notify.schedule(r) : null;
+    if (!dispatch) return;
     for (const s of sessionsList) {
-      const at = new Date(`${s.day}T08:00:00`).getTime();
+      const hhmm = fmtTime(s.start_m ?? 480);
+      const at = new Date(`${s.day}T${hhmm}:00`).getTime();
       if (at > Date.now()) {
-        notify.schedule({
-          id: `str-plan:${s.id}`, cat: 'nudge', prio: 'normal', at,
+        dispatch({
+          id: `str-plan:${s.id}`, tag: 'str-plan', cat: 'nudge', prio: 'normal', at, day: s.day, start_m: s.start_m ?? 480,
           title: s.deload ? 'Deload Strength Session' : `Planned: ${s.title}`,
-          body: s.deload ? 'Reduced volume week — focus on crisp bar speed.' : `${s.exCount} exercises scheduled today.`,
+          body: s.deload ? 'Reduced volume week — focus on crisp bar speed.' : `${s.exCount} exercises scheduled (${hhmm}).`,
           actions: ['OPEN', 'SNOOZE'], data: { planId: s.id, tplId: s.tplId }
         });
       }
     }
+  };
+
+  const rippleMissedWorkouts = async () => {
+    if (!sched?.rippleMissed) return ui.toast('Flexible scheduler unavailable');
+    const res = await sched.rippleMissed(isoDay());
+    const n = Array.isArray(res) ? res.length : (res?.shifted?.length ?? res?.shifted ?? res?.count ?? 0);
+    ui.toast(n ? `Rippled ${n} missed workout${n > 1 ? 's' : ''} cleanly` : 'No missed workouts to ripple');
   };
 
   const openPlatesSheet = setRow => {
@@ -253,7 +271,7 @@ export default function init(ctx) {
   const finishStrength = async () => {
     const done = activeSets.val.filter(s => s.done);
     if (!done.length) return ui.toast('Complete at least one set');
-    const ts = strStarted.val || Date.now(), dur = Math.max(60, Math.round((Date.now() - ts) / 1e3));
+    const ts = strStarted.val || Date.now(), day = isoDay(ts), dur = Math.max(60, Math.round((Date.now() - ts) / 1e3));
     let vol = 0, rpeSum = 0; const hardSets = {};
     for (const s of done) {
       vol += (+s.w || 0) * (+s.reps || 0);
@@ -264,9 +282,10 @@ export default function init(ctx) {
     const id = state.strWid || `str_${ts}`;
     await db.exec(
       `INSERT OR REPLACE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'strength','lift',?,NULL,?,?,NULL,'live')`,
-      [id, isoDay(ts), ts, dur, srpe, JSON.stringify({ volLoad: Math.round(vol), hardSets, rpe: avgRpe }), JSON.stringify({ sets: done, muscles: Object.keys(hardSets) })],
+      [id, day, ts, dur, srpe, JSON.stringify({ volLoad: Math.round(vol), hardSets, rpe: avgRpe }), JSON.stringify({ sets: done, muscles: Object.keys(hardSets) })],
       ['sessions']
     );
+    await reconcileSchedule('strength', day);
     stopRest(); activeSets.val = []; state.strWid = null; strStarted.val = 0;
     events.emit('training:load', { id, kind: 'strength', sport: 'lift', srpe, hardSets, volLoad: Math.round(vol) });
     ui.toast(`Workout saved (${Math.round(vol)} vol · ${Object.values(hardSets).reduce((a, b) => a + b, 0)} hard sets)`);
@@ -293,6 +312,31 @@ export default function init(ctx) {
     kinePlan.val = plan;
     await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('kine_plan',?)`, [JSON.stringify(plan)], ['kv_cfg']);
     return plan;
+  };
+
+  const scheduleKinePlan = async () => {
+    const plan = kinePlan.val || await buildKinePlan();
+    const day = isoDay(), durM = Math.max(10, Math.round(plan.mins || cfg.val.durMin || 20));
+    const muscles = [...new Set(plan.moves.map(id => KINE_EX.find(x => x.id === id)?.muscles[0]).filter(Boolean))];
+    const item = {
+      id: `kine_${day}_${plan.arch}`, day, start_m: null, dur_m: durM, prio: 3, kind: 'kine', tpl_id: plan.arch,
+      spec: {
+        title: `Kine: ${plan.arch}`, status: 'planned',
+        flex: { minM: 420, maxM: 1260, shiftD: 2, readinessMin: 35, muscles }
+      }
+    };
+    if (sched?.plan) {
+      const res = await sched.plan(item);
+      const placed = res?.item || item;
+      const atStr = placed.start_m != null ? ` ${fmtTime(placed.start_m)}` : '';
+      ui.toast(res?.status === 'prompted' ? 'Choose slot for Kine plan' : `Kine ${res?.status || 'planned'}: ${placed.day}${atStr}`);
+    } else {
+      await db.exec(
+        `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,3,'kine',?,?)`,
+        [item.id, day, 540, durM, plan.arch, JSON.stringify(item.spec)], ['schedule']
+      );
+      ui.toast(`Kine scheduled for ${day}`);
+    }
   };
 
   const drawStickFrame = () => {
@@ -538,6 +582,7 @@ export default function init(ctx) {
         () => kinePlan.val ? h.small(`${kinePlan.val.mins}m · ~${kinePlan.val.kcal} kcal · ${kinePlan.val.work}s/${kinePlan.val.rest}s · ${kinePlan.val.readinessMod}`) : h.span(),
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
           h.button({ 'data-on': 'true', onclick: startKine }, () => state.kineActive ? 'Restart' : 'Start Guided Session'),
+          h.button({ onclick: scheduleKinePlan }, 'Schedule Flex Slot'),
           h.button({ onclick: () => { kinePaused.val = !kinePaused.val; if (!kinePaused.val && state.kineActive && !kineRaf) kineRaf = requestAnimationFrame(drawStickFrame); } }, () => kinePaused.val ? 'Resume' : 'Pause'),
           h.button({ onclick: () => { if (kinePlan.val) { kineIdx.val++; } } }, 'Skip'),
           h.button({ onclick: () => playerBox.requestFullscreen?.().catch(() => {}) }, 'Fullscreen'),
@@ -558,13 +603,14 @@ export default function init(ctx) {
         h.b('Post-Session RPE: '),
         h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px' }, ...Array.from({ length: 11 }, (_, i) => h.button({
           onclick: async () => {
-            const p = kinePlan.val || { mins: 15, kcal: 90, moves: [] }, dur = Math.max(60, Math.round((Date.now() - kineT0) / 1e3));
+            const p = kinePlan.val || { mins: 15, kcal: 90, moves: [] }, day = isoDay(), dur = Math.max(60, Math.round((Date.now() - kineT0) / 1e3));
             const id = `kine_${Date.now()}`, srpe = +(i * dur / 60).toFixed(1);
             const muscles = [...new Set(p.moves.map(m => KINE_EX.find(x => x.id === m)?.muscles[0]).filter(Boolean))];
             await db.exec(
               `INSERT OR REPLACE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'kine',?,?,NULL,?,?,NULL,'live')`,
-              [id, isoDay(), Date.now(), dur, p.arch || 'bodyweight', srpe, JSON.stringify({ kcal: p.kcal, rpe: i }), JSON.stringify({ muscles })], ['sessions']
+              [id, day, Date.now(), dur, p.arch || 'bodyweight', srpe, JSON.stringify({ kcal: p.kcal, rpe: i }), JSON.stringify({ muscles })], ['sessions']
             );
+            await reconcileSchedule('kine', day);
             kineRpePrompt.val = false;
             events.emit('training:load', { id, kind: 'kine', sport: p.arch, srpe, muscles });
             ui.toast(`Kine saved (RPE ${i})`);
@@ -647,20 +693,47 @@ export default function init(ctx) {
             'data-on': 'true',
             onclick: async () => {
               const tpl = templates.val[0]; if (!tpl) return ui.toast('Save a template first');
-              const stmts = [], planned = [], exCount = (jParse(tpl.spec, {}).sets || []).length;
+              const tplSets = jParse(tpl.spec, {}).sets || [];
+              const muscles = [...new Set(tplSets.map(([exId]) => findEx(exId)?.muscles?.[0]).filter(Boolean))];
+              const durM = Math.max(30, cfg.val.durMin || 45), items = [];
               for (let w = 0; w < weeks.val; w++) {
                 const deload = w === weeks.val - 1, d = isoDay(Date.now() + w * 7 * 864e5), sid = `meso_${tpl.id}_w${w + 1}`;
-                stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,'strength',?,?)`, [sid, d, tpl.id, JSON.stringify({ week: w + 1, deload })]]);
-                planned.push({ id: sid, day: d, deload, title: tpl.name, exCount, tplId: tpl.id });
+                items.push({
+                  id: sid, day: d, start_m: 480, dur_m: durM, prio: 2, kind: 'strength', tpl_id: tpl.id,
+                  spec: {
+                    title: deload ? `${tpl.name} (Deload)` : tpl.name, week: w + 1, deload, status: 'planned',
+                    flex: { minM: 360, maxM: 1260, shiftD: 2, readinessMin: deload ? 0 : 50, muscles }
+                  }
+                });
               }
-              await db.batch(stmts, ['schedule']);
+              let planned;
+              if (sched?.planBatch) {
+                const out = await sched.planBatch(items);
+                const list = Array.isArray(out) ? out : (out?.items || items);
+                planned = list.map((r, i) => {
+                  const it = r?.item || r || items[i], sp = it.spec || items[i].spec;
+                  return { id: it.id, day: it.day, start_m: it.start_m, deload: !!sp.deload, title: tpl.name, exCount: tplSets.length, tplId: tpl.id };
+                });
+              } else {
+                await db.batch(items.map(it => [
+                  `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`,
+                  [it.id, it.day, it.start_m, it.dur_m, it.prio, it.kind, it.tpl_id, JSON.stringify(it.spec)]
+                ]), ['schedule']);
+                planned = items.map(it => ({ id: it.id, day: it.day, start_m: it.start_m, deload: !!it.spec.deload, title: tpl.name, exCount: tplSets.length, tplId: tpl.id }));
+              }
               scheduleBlockNotifications(planned);
               ui.toast(`Scheduled ${weeks.val}-wk block (Wk ${weeks.val} deload)`);
             }
-          }, 'Schedule Block')
+          }, 'Schedule Block'),
+          h.button({ onclick: rippleMissedWorkouts }, 'Ripple Missed Workouts')
         ),
         () => h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...templates.val.map(t => h.button({ onclick: () => loadTemplate(t) }, `Load ${t.name}`))),
-        () => h.small(schedules.val.slice(0, 6).map(s => `${s.day}${jParse(s.spec, {}).deload ? ' [Deload]' : ''}`).join(' · '))
+        () => h.small(schedules.val.slice(0, 6).map(s => {
+          const sp = jParse(s.spec, {});
+          const tm = s.start_m != null ? ` ${fmtTime(s.start_m)}` : '';
+          const tag = sp.status === 'done' ? ' ✓' : sp.deload ? ' [Deload]' : s.kind === 'kine' ? ' [Kine]' : '';
+          return `${s.day}${tm}${tag}`;
+        }).join(' · '))
       ),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         () => h.b(`1RM, DOTS & Wilks (7d Median BW: ${rmStats.val.bw} kg)`),
@@ -708,7 +781,13 @@ export default function init(ctx) {
   );
 
   const renderWidget = () => h.div({ style: 'display:grid;gap:6px' },
-    h.div({ style: 'display:flex;justify-content:space-between' }, h.b('Adaptive Training'), h.button({ onclick: () => { state.activeView = 'kine-play'; } }, 'Start')),
+    h.div({ style: 'display:flex;justify-content:space-between;gap:6px' },
+      h.b('Adaptive Training'),
+      h.div({ style: 'display:flex;gap:4px' },
+        h.button({ onclick: scheduleKinePlan }, 'Plan'),
+        h.button({ onclick: () => { state.activeView = 'kine-play'; } }, 'Start')
+      )
+    ),
     () => kinePlan.val
       ? h.small(`${kinePlan.val.arch} · ${kinePlan.val.mins}m · ~${kinePlan.val.kcal} kcal (${kinePlan.val.readinessMod})`)
       : h.small('Generating adaptive plan...')
@@ -735,17 +814,20 @@ export default function init(ctx) {
         if (tpl && !activeSets.val.length) loadTemplate(tpl);
         else state.activeView = 'str-log';
       } else if (/^snooze$/i.test(act)) {
-        notify?.schedule({ id: sid, cat: 'nudge', prio: 'normal', at: Date.now() + 3600e3, title: 'Strength Session Reminder', body: 'Ready when you are.', actions: ['OPEN'], data });
+        const dispatch = sched?.notify ? r => sched.notify(r) : notify?.schedule ? r => notify.schedule(r) : null;
+        dispatch?.({ id: sid, tag: 'str-plan', cat: 'nudge', prio: 'normal', at: Date.now() + 3600e3, title: 'Strength Session Reminder', body: 'Ready when you are.', actions: ['OPEN'], data });
       }
     }
   };
   events.on('notify:action', onNotifAction);
   events.on('mesh:native:action', onNotifAction);
 
+  const refreshSchedules = () => db.query(`SELECT id,day,start_m,dur_m,prio,kind,tpl_id,spec FROM schedule WHERE kind IN ('strength','kine') ORDER BY day ASC, start_m ASC`).then(r => { schedules.val = r; }).catch(() => {});
+
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('sessions') || tags.includes('daily_bio')) loadAnalytics();
     if (tags.includes('*') || tags.includes('catalog')) refreshCatalog();
-    if (tags.includes('*') || tags.includes('schedule')) db.query(`SELECT day,spec FROM schedule WHERE kind='strength' ORDER BY day ASC`).then(r => { schedules.val = r; }).catch(() => {});
+    if (tags.includes('*') || tags.includes('schedule')) refreshSchedules();
   });
 
   const refreshCatalog = async () => {
@@ -769,7 +851,7 @@ export default function init(ctx) {
     state.athleteConstraints = { equip: cfg.val.equip, injuries: cfg.val.injuries };
     if (map.str_favs) favs.val = new Set(jParse(map.str_favs, []));
     kinePlan.val = map.kine_plan ? jParse(map.kine_plan, null) : await buildKinePlan();
-    await Promise.all([refreshCatalog(), loadAnalytics(), db.query(`SELECT day,spec FROM schedule WHERE kind='strength' ORDER BY day ASC`).then(r => { schedules.val = r; }).catch(() => {})]);
+    await Promise.all([refreshCatalog(), loadAnalytics(), refreshSchedules()]);
   })();
 
   return {
