@@ -3,8 +3,9 @@
  *
  * - Operates as the physical mobile runtime boundary (`pocket-companion`), opening an encrypted local SQLite database (`pocket.db`) via `FastSQL`, bootstrapping the 6-table spine, and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (`db`, `haptics`, `geo`, `health`, `notify`, `auth`, `scan`/`barcode`/`qr`).
  * - Executes parameterized SQL queries, `BEGIN IMMEDIATE` transactional batches, FK-safe table restores, and 64 KB chunked raw `snap.sqlite` binary exports for web OPFS mirroring and vault backups.
- * - Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (`BackgroundGeolocation` with standard `Geolocation` fallback) streaming `geo` frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, local notifications and Live Activity updates forwarding `native:action` taps, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
- * - Side effects: Holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside `dispose()`.
+ * - Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (`BackgroundGeolocation` with standard `Geolocation` fallback) streaming `geo` frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
+ * - Implements native Multi-Channel Smart Notification Delivery (`notify.deliver`, `notify.schedule`, `notify.cancel`, `notify.liveActivity`) across 4 semantic OS channels (`workout-live`, `coach-urgent`, `daily-nudge`, `cohort-chat`) with iOS interruption levels, automatic Apple Watch / Wear OS / Garmin mirroring, native DND checks, interactive action types (`REST`: `NEXT`/`+30s`; `DEFAULT`: `DONE`/`SNOOZE`/`OPEN`), and normalized `native:action` tap-backs.
+ * - Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside `dispose()`.
  */
 export default async function init(cfg = {}) {
   const P = Capacitor.Plugins, N = P.LocalNotifications, B = P.BackgroundGeolocation;
@@ -12,12 +13,57 @@ export default async function init(cfg = {}) {
   const d = await FastSQL.open({ name: 'pocket.db', encrypted: true, key: c.dbKey || c.password || '' });
   for (const s of 'sessions(id @,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src)|daily_bio(day,kind,key,val,meta,prio DEFAULT 9,@(day,kind,key))|catalog(id @,kind,name,muscles,equip,swap_id,spec)|schedule(id @,day,kind,tpl_id,spec)|kv_cfg(k @,v)|vault_items(id @,kind,ts,hash,meta)'.split('|'))
     await d.exec('CREATE TABLE IF NOT EXISTS ' + s.replace(/@/g, 'PRIMARY KEY'));
+
   const r = joinRoom({ appId: 'pocket-v1', password: c.password || '' }, c.roomId || 'pocket');
   const [tx, rx] = r.makeAction('rpc'), [pub] = r.makeAction('pub'), gw = new Set();
-  const ls = [await N?.addListener('localNotificationActionPerformed', e => pub({ topic: 'native:action', payload: e }))];
-  const nf = n => N?.schedule({ notifications: [].concat(n) });
+
+  const CH = [
+    { id: 'workout-live', name: 'Live Workout & Rest', importance: 2, sound: null, vibration: false, lv: 'passive' },
+    { id: 'coach-urgent', name: 'Urgent Coaching & Timers', importance: 5, sound: 'default', vibration: true, lv: 'time-sensitive' },
+    { id: 'daily-nudge', name: 'Daily Readiness & Sleep', importance: 3, sound: 'default', vibration: true, lv: 'active' },
+    { id: 'cohort-chat', name: 'Cohort Messages & Goals', importance: 3, sound: 'default', vibration: true, lv: 'active' }
+  ];
+  const CAT = { live: 'workout-live', urgent: 'coach-urgent', nudge: 'daily-nudge', social: 'cohort-chat' };
+  const LV = Object.fromEntries(CH.map(x => [x.id, x.lv]));
+  const hid = s => Number.isInteger(s) && s > 0 ? s : (Math.abs([...String(s || '0')].reduce((h, ch) => ((h << 5) - h + ch.charCodeAt(0)) | 0, 0)) % 2147483640 || 1);
+  const isDnd = async () => Boolean((await P.DeviceSettings?.getInterruptionFilter?.().catch(() => null))?.dnd);
+  const mkN = (n = {}, useAt = false) => {
+    const channelId = CAT[n.cat] || (n.prio === 'urgent' ? 'coach-urgent' : 'daily-nudge');
+    const actionTypeId = n.actions?.includes('NEXT') ? 'REST' : (n.actions?.length ? 'DEFAULT' : undefined);
+    const at = useAt && n.at ? new Date(n.at) : null;
+    return {
+      id: hid(n.id), title: n.title || 'Pocket', body: n.body || '', channelId, actionTypeId,
+      interruptionLevel: LV[channelId],
+      group: n.group || (channelId === 'cohort-chat' ? 'cohort-chat' : undefined),
+      ongoing: channelId === 'workout-live', autoCancel: channelId !== 'workout-live',
+      extra: { id: n.id, cat: n.cat, ...(n.data || n.extra || {}) },
+      ...(at ? { schedule: { at, allowWhileIdle: n.prio === 'urgent' } } : {})
+    };
+  };
+
+  if (N) {
+    await N.requestPermissions?.().catch(() => {});
+    await Promise.all(CH.map(({ lv, ...ch }) => N.createChannel?.(ch).catch(() => {})));
+    await N.registerActionTypes?.({
+      types: [
+        { id: 'REST', actions: [{ id: 'NEXT', title: 'Next Set' }, { id: '+30s', title: '+30s' }] },
+        { id: 'DEFAULT', actions: [{ id: 'DONE', title: 'Done' }, { id: 'SNOOZE', title: 'Snooze' }, { id: 'OPEN', title: 'Open', foreground: true }] }
+      ]
+    }).catch(() => {});
+  }
+
+  const ls = [await N?.addListener('localNotificationActionPerformed', e => {
+    const ex = e.notification?.extra || {};
+    pub({
+      topic: 'native:action',
+      payload: { id: ex.id || String(e.notification?.id ?? ''), actionId: e.actionId === 'tap' ? 'OPEN' : e.actionId, data: ex }
+    });
+  })];
+
+  const nf = list => N?.schedule({ notifications: [].concat(list) });
   const bt = async l => { await d.exec('BEGIN IMMEDIATE'); try { for (const [s, p] of l) await d.exec(s, p); await d.exec('COMMIT'); } catch (e) { await d.exec('ROLLBACK'); throw e; } };
   const sc = async o => (await (P.BarcodeScanner || P.MLKitBarcodeScanner)?.scan(o))?.barcodes?.[0]?.rawValue ?? null;
+
   const A = {
     db: {
       query: (s, p) => d.query(s, p), exec: (s, p) => d.exec(s, p), batch: bt,
@@ -43,17 +89,21 @@ export default async function init(cfg = {}) {
       }
     },
     notify: {
-      schedule: nf, cancel: i => N?.cancel({ notifications: [].concat(i).map(id => ({ id })) }),
-      liveActivity: s => P.LiveActivity?.update(s) || nf({ id: 9, title: s.title || 'Active', body: s.body || '', ongoing: true, extra: s })
+      deliver: async n => (n?.prio !== 'urgent' && await isDnd()) ? { skipped: 'dnd' } : nf(mkN(n, false)),
+      schedule: n => nf([].concat(n).map(x => mkN(x, true))),
+      cancel: i => N?.cancel({ notifications: [].concat(i).map(id => ({ id: hid(id) })) }),
+      liveActivity: s => P.LiveActivity?.update?.(s) || nf(mkN({ id: 'live:active', cat: 'live', prio: 'low', title: s?.title || 'Active', body: s?.body || '', actions: s?.actions, data: s }, false))
     },
     auth: {
       unlock: async (key, value) => { await P.NativeBiometric?.verifyIdentity({ reason: 'Unlock' }); const S = P.SecureStoragePlugin || P.Keychain; return value === undefined ? (await S?.get({ key }))?.value ?? true : (await S?.set({ key, value }), true); }
     },
     scan: { barcodeScan: sc, 'barcode.scan': sc, 'qr.scan': sc, scan: sc }, barcode: { scan: sc }, qr: { scan: sc }
   };
+
   rx(async (m, p) => {
     const [n, f, a = []] = Array.isArray(m) ? m : [m?.ns, m?.fn, m?.args], h = Object.hasOwn(A, n) && Object.hasOwn(A[n], f) && A[n][f];
     try { if (!h) throw 0; tx({ id: m?.id, res: await h(...a) }, p); } catch (e) { tx({ id: m?.id, err: e?.message || 'denied' }, p); }
   });
+
   return { dispose: async () => { for (const id of [...gw]) await A.geo.stop(id); for (const l of ls) await l?.remove?.(); r.leave?.(); } };
 }
