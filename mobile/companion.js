@@ -4,7 +4,7 @@
  * - Operates as the physical mobile runtime boundary (`pocket-companion`), opening an encrypted local SQLite database (`pocket.db`) via `FastSQL`, bootstrapping the 6-table spine, and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (`db`, `haptics`, `geo`, `health`, `notify`, `auth`, `scan`/`barcode`/`qr`).
  * - Executes parameterized SQL queries, `BEGIN IMMEDIATE` transactional batches, FK-safe table restores, and 64 KB chunked raw `snap.sqlite` binary exports for web OPFS mirroring and vault backups.
  * - Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (`BackgroundGeolocation` with standard `Geolocation` fallback) streaming `geo` frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
- * - Implements native Multi-Channel Smart Notification Delivery (`notify.deliver`, `notify.schedule`, `notify.cancel`, `notify.liveActivity`) across 4 semantic OS channels (`workout-live`, `coach-urgent`, `daily-nudge`, `cohort-chat`) with iOS interruption levels, wearable mirroring, native DND checks, wildcard prefix cancellation (`jitai_*`), interactive action types (`REST`: `NEXT`/`+30s`; `JITAI`: `act`/`snooze`/`dismiss`; `DEFAULT`: `DONE`/`SNOOZE`/`OPEN`), and normalized `native:action` tap-backs (including `jitai:<action>:<ruleId>`).
+ * - Implements native Multi-Channel Smart Notification Delivery (`notify.deliver`, `notify.schedule`, `notify.cancel`, `notify.liveActivity`, `notify.alarmSync`) across 5 semantic OS channels (`workout-live`, `coach-urgent`, `alarm-soft`, `daily-nudge`, `cohort-chat`) with iOS interruption levels, native DND checks, wildcard prefix cancellation (`jitai_*`, `pocket_alarm_*`), exact OS-level wake-window & hard-deadline alarm scheduling (`AlarmManager` exact / iOS time-sensitive `UNCalendarNotificationTrigger` with staged pre-window alerts), interactive action types (`REST`, `JITAI`, `ALARM`, `ALARM_STRICT`, `DEFAULT`), and normalized `native:action` tap-backs (including `jitai:<action>:<ruleId>` and `alarm:dismiss`/`alarm:snooze`).
  * - Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside `dispose()`.
  */
 export default async function init(cfg = {}) {
@@ -16,14 +16,16 @@ export default async function init(cfg = {}) {
 
   const r = joinRoom({ appId: 'pocket-v1', password: c.password || '' }, c.roomId || 'pocket');
   const [tx, rx] = r.makeAction('rpc'), [pub] = r.makeAction('pub'), gw = new Set(), jn = new Map();
+  let ap = null;
 
   const CH = [
     { id: 'workout-live', name: 'Live Workout & Rest', importance: 2, sound: null, vibration: false, lv: 'passive' },
-    { id: 'coach-urgent', name: 'Urgent Coaching & Timers', importance: 5, sound: 'default', vibration: true, lv: 'time-sensitive' },
+    { id: 'coach-urgent', name: 'Urgent Coaching & Alarms', importance: 5, sound: 'default', vibration: true, lv: 'time-sensitive' },
+    { id: 'alarm-soft', name: 'Gentle Wake Window', importance: 3, sound: null, vibration: true, lv: 'time-sensitive' },
     { id: 'daily-nudge', name: 'Daily Readiness & Sleep', importance: 3, sound: 'default', vibration: true, lv: 'active' },
     { id: 'cohort-chat', name: 'Cohort Messages & Goals', importance: 3, sound: 'default', vibration: true, lv: 'active' }
   ];
-  const CAT = { live: 'workout-live', urgent: 'coach-urgent', nudge: 'daily-nudge', jitai: 'daily-nudge', social: 'cohort-chat' };
+  const CAT = { live: 'workout-live', urgent: 'coach-urgent', alarm: 'coach-urgent', alarmSoft: 'alarm-soft', nudge: 'daily-nudge', jitai: 'daily-nudge', social: 'cohort-chat' };
   const LV = Object.fromEntries(CH.map(x => [x.id, x.lv]));
   const hid = s => Number.isInteger(s) && s > 0 ? s : (Math.abs([...String(s || '0')].reduce((h, ch) => ((h << 5) - h + ch.charCodeAt(0)) | 0, 0)) % 2147483640 || 1);
   const isDnd = async () => Boolean((await P.DeviceSettings?.getInterruptionFilter?.().catch(() => null))?.dnd);
@@ -33,14 +35,40 @@ export default async function init(cfg = {}) {
     const channelId = CAT[n.cat] || (n.prio === 'urgent' ? 'coach-urgent' : 'daily-nudge');
     const actionTypeId = isJ ? 'JITAI' : (n.actionTypeId || (n.actions?.includes('NEXT') ? 'REST' : (n.actions?.length ? 'DEFAULT' : undefined)));
     const at = useAt && n.at ? new Date(n.at) : null;
+    const exact = n.prio === 'urgent' || n.cat === 'alarm' || n.cat === 'alarmSoft';
     return {
       id, title: n.title || 'Pocket', body: n.body || '', channelId, actionTypeId,
       interruptionLevel: LV[channelId],
       group: n.group || (channelId === 'cohort-chat' ? 'cohort-chat' : undefined),
       ongoing: channelId === 'workout-live', autoCancel: channelId !== 'workout-live',
       extra: { id: n.id, cat: n.cat, ...(n.ruleId ? { ruleId: n.ruleId } : {}), ...(n.data || n.extra || {}) },
-      ...(at ? { schedule: { at, allowWhileIdle: n.prio === 'urgent' } } : {})
+      ...(at ? { schedule: { at, allowWhileIdle: exact } } : {})
     };
+  };
+  const nextTs = (day, m) => {
+    const now = new Date(), t = new Date(now);
+    t.setHours(Math.floor(m / 60), m % 60, 0, 0);
+    let diff = (day - now.getDay() + 7) % 7;
+    if (!diff && t <= now) diff = 7;
+    t.setDate(t.getDate() + diff);
+    return t.getTime();
+  };
+  const mkAlarm = (p, dayIdx, baseTs) => {
+    const win = p.sensorMode === 'strict' ? 0 : Math.max(0, Math.min(45, Number(p.windowMin || 0)));
+    const snz = p.snooze || 'single5', act = snz === 'off' ? 'ALARM_STRICT' : 'ALARM', now = Date.now();
+    const st = win > 0 ? [
+      [win, 1, 'alarmSoft', 'staged_os', 'Wake Window', 'Gentle wake window open'],
+      [Math.round(win / 2), 2, 'alarmSoft', 'staged_os', 'Wake Window', 'Approaching wake deadline']
+    ] : [];
+    st.push([0, 3, 'alarm', 'deadline', 'Wake Up', 'Wake deadline reached']);
+    return st.map(([off, stage, cat, trigger, title, body]) => {
+      const at = baseTs - off * 6e4;
+      return at > now - 1e3 ? mkN({
+        id: `pocket_alarm_d${dayIdx}_s${stage}`, cat, prio: stage === 3 ? 'urgent' : 'normal',
+        title, body, actionTypeId: act, at,
+        data: { dayIdx, stage, trigger, snooze: snz, snoozes: 0, deadlineTs: baseTs, rampS: Number(p.rampS ?? 45) }
+      }, true) : null;
+    }).filter(Boolean);
   };
 
   if (N) {
@@ -50,22 +78,12 @@ export default async function init(cfg = {}) {
       types: [
         { id: 'REST', actions: [{ id: 'NEXT', title: 'Next Set' }, { id: '+30s', title: '+30s' }] },
         { id: 'JITAI', actions: [{ id: 'act', title: 'Do Now', foreground: true }, { id: 'snooze', title: 'Snooze 45m' }, { id: 'dismiss', title: 'Dismiss', destructive: true }] },
+        { id: 'ALARM', actions: [{ id: 'dismiss', title: 'Dismiss', foreground: true }, { id: 'snooze', title: 'Snooze 5m' }] },
+        { id: 'ALARM_STRICT', actions: [{ id: 'dismiss', title: 'Dismiss', foreground: true }] },
         { id: 'DEFAULT', actions: [{ id: 'DONE', title: 'Done' }, { id: 'SNOOZE', title: 'Snooze' }, { id: 'OPEN', title: 'Open', foreground: true }] }
       ]
     }).catch(() => {});
   }
-
-  const ls = [await N?.addListener('localNotificationActionPerformed', e => {
-    const ex = e.notification?.extra || {}, id = String(ex.id || e.notification?.id || '');
-    const isJ = e.notification?.actionTypeId === 'JITAI' || id.startsWith('jitai_') || ex.cat === 'jitai';
-    const actionId = e.actionId === 'tap' ? (isJ ? 'act' : 'OPEN') : e.actionId;
-    const ruleId = ex.ruleId || id.replace(/^jitai_/, '').split(':')[0];
-    jn.delete(id);
-    pub({
-      topic: 'native:action',
-      payload: { id, actionId, ...(isJ ? { action: `jitai:${actionId}:${ruleId}` } : {}), data: ex }
-    });
-  })];
 
   const nf = list => N?.schedule({ notifications: [].concat(list) });
   const bt = async l => { await d.exec('BEGIN IMMEDIATE'); try { for (const [s, p] of l) await d.exec(s, p); await d.exec('COMMIT'); } catch (e) { await d.exec('ROLLBACK'); throw e; } };
@@ -98,6 +116,22 @@ export default async function init(cfg = {}) {
     notify: {
       deliver: async n => (n?.prio !== 'urgent' && await isDnd()) ? { skipped: 'dnd' } : nf(mkN(n, false)),
       schedule: n => nf([].concat(n).map(x => mkN(x, true))),
+      alarmSync: async (p = null) => {
+        ap = p?.enabled ? { ...p } : null;
+        await A.notify.cancel('pocket_alarm_*');
+        if (!ap) return { scheduled: 0 };
+        const m = Math.max(0, Math.min(1439, Number(ap.deadlineMin ?? 420))), mask = Number(ap.daysMask ?? 62), list = [];
+        if (mask) {
+          for (let day = 0; day < 7; day++) if (mask & (1 << day)) list.push(...mkAlarm(ap, day, nextTs(day, m)));
+        } else {
+          const now = new Date(), t = new Date(now);
+          t.setHours(Math.floor(m / 60), m % 60, 0, 0);
+          if (t <= now) t.setDate(t.getDate() + 1);
+          list.push(...mkAlarm(ap, t.getDay(), t.getTime()));
+        }
+        if (list.length) await nf(list);
+        return { scheduled: list.length };
+      },
       cancel: async i => {
         const list = [].concat(i ?? []), ids = new Set(), pf = list.filter(x => String(x).endsWith('*')).map(x => String(x).slice(0, -1));
         if (pf.length) {
@@ -118,10 +152,43 @@ export default async function init(cfg = {}) {
     scan: { barcodeScan: sc, 'barcode.scan': sc, 'qr.scan': sc, scan: sc }, barcode: { scan: sc }, qr: { scan: sc }
   };
 
+  const ls = [await N?.addListener('localNotificationActionPerformed', async e => {
+    const ex = e.notification?.extra || {}, id = String(ex.id || e.notification?.id || '');
+    const isA = /^ALARM/.test(e.notification?.actionTypeId || '') || id.startsWith('pocket_alarm_') || ex.cat === 'alarm' || ex.cat === 'alarmSoft';
+    jn.delete(id);
+    if (isA) {
+      const aId = e.actionId === 'tap' ? 'dismiss' : e.actionId, ts = Date.now(), trigger = ex.trigger || 'deadline';
+      let snoozes = Number(ex.snoozes || 0);
+      const canSnz = aId === 'snooze' && ex.snooze !== 'off' && !(ex.snooze === 'single5' && snoozes >= 1);
+      await A.notify.cancel(['pocket_alarm_snooze', ...(ex.dayIdx != null ? [`pocket_alarm_d${ex.dayIdx}_*`] : [])]).catch(() => {});
+      if (canSnz) {
+        snoozes++;
+        await nf(mkN({
+          id: 'pocket_alarm_snooze', cat: 'alarm', prio: 'urgent', title: 'Wake Up (Snooze)', body: 'Wake deadline reached',
+          actionTypeId: ex.snooze === 'single5' ? 'ALARM_STRICT' : 'ALARM', at: ts + 3e5,
+          data: { ...ex, trigger, snoozes }
+        }, true))?.catch?.(() => {});
+        return pub({ topic: 'native:action', payload: { id, actionId: 'snooze', type: 'alarm:snooze', ts, trigger, snoozes, data: ex } });
+      }
+      if (ap?.enabled && ex.dayIdx != null && (Number(ap.daysMask ?? 62) & (1 << ex.dayIdx)) && ex.deadlineTs) {
+        const next = mkAlarm(ap, ex.dayIdx, ex.deadlineTs + 6048e5);
+        if (next.length) await nf(next)?.catch?.(() => {});
+      }
+      return pub({ topic: 'native:action', payload: { id, actionId: 'dismiss', type: 'alarm:dismiss', ts, trigger, snoozes, data: ex } });
+    }
+    const isJ = e.notification?.actionTypeId === 'JITAI' || id.startsWith('jitai_') || ex.cat === 'jitai';
+    const actionId = e.actionId === 'tap' ? (isJ ? 'act' : 'OPEN') : e.actionId;
+    const ruleId = ex.ruleId || id.replace(/^jitai_/, '').split(':')[0];
+    pub({
+      topic: 'native:action',
+      payload: { id, actionId, ...(isJ ? { action: `jitai:${actionId}:${ruleId}` } : {}), data: ex }
+    });
+  })];
+
   rx(async (m, p) => {
     const [n, f, a = []] = Array.isArray(m) ? m : [m?.ns, m?.fn, m?.args], h = Object.hasOwn(A, n) && Object.hasOwn(A[n], f) && A[n][f];
     try { if (!h) throw 0; tx({ id: m?.id, res: await h(...a) }, p); } catch (e) { tx({ id: m?.id, err: e?.message || 'denied' }, p); }
   });
 
-  return { dispose: async () => { for (const id of [...gw]) await A.geo.stop(id); for (const l of ls) await l?.remove?.(); jn.clear(); r.leave?.(); } };
+  return { dispose: async () => { for (const id of [...gw]) await A.geo.stop(id); for (const l of ls) await l?.remove?.(); jn.clear(); ap = null; r.leave?.(); } };
 }
