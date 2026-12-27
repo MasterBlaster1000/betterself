@@ -10,14 +10,15 @@ Computes GPS-verified running PBs (1K–FM, rejecting acc &gt; 25m or speed &gt;
 Side effects: Writes to sessions, catalog, schedule, kv_cfg, and OPFS assets, emits training:load, cardio:track, and challenge:proof, dispatches/schedules ctx.notify alerts, and flushes pending deletions, checkpoints, timers, and wake locks in dispose().
 
 ### features/ingress.js
-Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, and smart BLE health alerts.
+Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts, and Smart Alarm wake-to-HRV handoff.
 
 Owns a single-owner BLE GATT heart-rate connection (0x180d/0x2a37, optional battery 0x180f/0x2a19) across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating hardware lock contention by feeding both live workout ble:hr telemetry and the 60–120s Morning HRV Capture sheet (state.hrvMeta) from one stream.
 Routes urgent mid-workout HR strap disconnect alerts (ble:drop, forceNative: true) and daily deduplicated low-battery nudges (&lt;15%, dedupKey: 'ble-batt:'+day) through ctx.notify.
 Runs an inline 5-beat sliding-median artifact filter (&gt;20% deviation threshold) on live BLE captures and any unscored raw R-R rows in daily_bio (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard gates, flagging 80–85% SQI as low confidence, and emitting hrv:inspect when SQI falls below 80%.
 Captures pause-safe Haversine distance and jitter-filtered (&gt;=2m) elevation via companion.js geo.watch (state.gpsApi), degrading strictly to navigator.geolocation + Screen Wake Lock (state.gpsWebFallback) on web and resetting the anchor point across pauses to prevent distance spikes.
 Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across companion.js health hubs and OAuth providers (Oura, Google, Fitbit) in one db.batch(), applying SQLite priority resolution on steps, strict sdnn:hk vs rmssd:* key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
-Side effects: Writes to daily_bio, sessions, and kv_cfg, emits ble:hr, gps:delta, cardio:track, hrv:inspect, wearable:sync, biometrics:daily, and training:load, dispatches smart notifications via ctx.notify, and tears down GATT subscriptions, GPS watchers, timers, and wake locks in dispose().
+Closes the Smart Alarm wake loop by subscribing to native:action (alarm:dismiss): when kv_cfg('sleep_prefs').alarm.promptHrvOnWake is enabled, immediately opens the 60–120s Morning HRV Capture sheet while the athlete is still resting before standing.
+Side effects: Writes to daily_bio, sessions, and kv_cfg, emits ble:hr, gps:delta, cardio:track, hrv:inspect, wearable:sync, biometrics:daily, and training:load, dispatches smart notifications via ctx.notify, and tears down GATT subscriptions, GPS watchers, open wake sheets, timers, and wake locks in dispose().
 
 ### features/physiology.js
 Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, and Adaptive JITAI Reminder Engine cartridge.
@@ -54,7 +55,7 @@ Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQL
 Operates as the physical mobile runtime boundary (pocket-companion), opening an encrypted local SQLite database (pocket.db) via FastSQL, bootstrapping the 6-table spine, and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (db, haptics, geo, health, notify, auth, scan/barcode/qr).
 Executes parameterized SQL queries, BEGIN IMMEDIATE transactional batches, FK-safe table restores, and 64 KB chunked raw snap.sqlite binary exports for web OPFS mirroring and vault backups.
 Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
-Implements native Multi-Channel Smart Notification Delivery (notify.deliver, notify.schedule, notify.cancel, notify.liveActivity) across 4 semantic OS channels (workout-live, coach-urgent, daily-nudge, cohort-chat) with iOS interruption levels, wearable mirroring, native DND checks, wildcard prefix cancellation (jitai_*), interactive action types (REST: NEXT/+30s; JITAI: act/snooze/dismiss; DEFAULT: DONE/SNOOZE/OPEN), and normalized native:action tap-backs (including jitai:&lt;action&gt;:&lt;ruleId&gt;).
+Implements native Multi-Channel Smart Notification Delivery (notify.deliver, notify.schedule, notify.cancel, notify.liveActivity, notify.alarmSync) across 5 semantic OS channels (workout-live, coach-urgent, alarm-soft, daily-nudge, cohort-chat) with iOS interruption levels, native DND checks, wildcard prefix cancellation (jitai_*, pocket_alarm_*), exact OS-level wake-window &amp; hard-deadline alarm scheduling (AlarmManager exact / iOS time-sensitive UNCalendarNotificationTrigger with staged pre-window alerts), interactive action types (REST, JITAI, ALARM, ALARM_STRICT, DEFAULT), and normalized native:action tap-backs (including jitai:&lt;action&gt;:&lt;ruleId&gt; and alarm:dismiss/alarm:snooze).
 Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
 
 ### opt/cohort.js
@@ -84,7 +85,7 @@ Analyzes qualifying stationary captures (durS &gt;= 300 and sqi &gt;= 95) for th
 Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits biometrics:daily on passing overrides, and stops all camera tracks, frame callbacks, and active sheets in dispose().
 
 ### web/kernel.js
-web/kernel.js — Microkernel substrate, multi-facet cartridge loader, dock shell,
+Microkernel substrate, multi-facet cartridge loader, dock shell,
 UI layer, P2P mesh transport, offline SQLite outbox sync, and 5-channel Smart Notification
 Delivery &amp; Adaptive JITAI Action Relay router.
 
@@ -94,8 +95,8 @@ and initializes the canonical 6-table SQLite spine (sessions, daily_bio, catalog
 kv_cfg, vault_items, automatically persisting kv_cfg('jitai_model') through outbox/backup flows).
 Exposes a frozen ctx ABI across all sibling cartridges featuring an auto-vivifying VanJS state
 Proxy, reactive capabilities pack registry, microtask-coalesced db:changed EventTarget bus,
-per-cartridge AbortController scoping (events.on, timer, url, wake, defer), lazy
-trigger-stub mounting via window.pocketPlug, and unified ctx.notify (send, single/batch
+per-cartridge AbortController scoping (events.on, timer, url, wake, audio.ramp, defer),
+lazy trigger-stub mounting via window.pocketPlug, and unified ctx.notify (send, single/batch
 schedule, prefix-aware cancel e.g. jitai_*, flushQueue).
 Renders the 5-pillar navigation dock (Home, Train, Sleep, Recovery, Body/More), enforces
 the max-6 Home widget budget persisted in localStorage.home_widgets, and provides focus-restoring
@@ -103,10 +104,11 @@ the max-6 Home widget budget persisted in localStorage.home_widgets, and provide
 sanitization.
 Owns shared runtime primitives: SHA-256 content-addressed OPFS assets with SQLite-mirror vs media
 quota(), deflate-raw Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
-250ms clock, Screen Wake Lock, shared Web Audio master GainNode (duck, beep, say), and
-Smart Notification Policy Gate (dedup, daily nudge cap, active-session &amp; readiness life-context
-suppression, circadian sleepWindow/sleepScs quiet-hour deferral, 5-channel waterfall, App Badge,
-and companion/SW/URL native:action -&gt; notify:action relay for JITAI feedback attribution).
+250ms clock, Screen Wake Lock, shared Web Audio master GainNode (duck, beep, say, ramp
+for gentle Smart Alarm dawn escalation), and Smart Notification Policy Gate (dedup, daily nudge cap,
+active-session &amp; readiness life-context suppression, circadian sleepWindow/sleepScs quiet-hour
+deferral with alarm bypass, 5-channel waterfall, App Badge, and companion/SW/URL native:action -&gt;
+notify:action relay for JITAI &amp; Smart Alarm feedback attribution).
 Side effects: Mutates DOM/CSS and history.replaceState, opens IndexedDB (pocket_idb cache
 and outbox), joins the configured Trystero WebRTC room (falling back to pocket:// deep links
 on mobile), streams incoming snap.sqlite snapshots to OPFS (mesh:sync-progress), and drains
