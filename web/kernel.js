@@ -4,11 +4,13 @@
 * Freemium Entitlement Engine (`ctx.entitle`, `state.entitlement`, `entitle:changed`),
 * Cryptographic RBAC & SQLite Boundary Guard (`ctx.rbac`, `ctx.can`, `state.activeRole`,
 * `rbac:changed`), Contextual Paywall & 3-Tier Pricing Localization Engine (`paywall:open`),
-* Flexible Scheduling Engine (Quiet Hours Enforcement & Conflict Resolution), 5-channel
-* Smart Notification Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`),
-* Master Profile, Staged Capture (Day-0 -> JIT) & Adaptive Refresh Engine (`ctx.profile`,
-* `state.profile`, `state.refreshQueue`, derived `state.cardioProf` / `state.athleteConstraints`),
-* OAuth/Passkey auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
+* Flexible Scheduling Engine (Quiet Hours Enforcement, Conflict Resolution & `kind='meal'`
+* lane isolation with locked-slot protection), 5-channel Smart Notification Delivery router,
+* Adaptive JITAI Reminder Engine (`ctx.jitai`), Master Profile, Staged Capture
+* (Day-0 -> JIT) & Adaptive Refresh Engine (`ctx.profile`, `state.profile`,
+* `state.refreshQueue`, derived `state.cardioProf` / `state.athleteConstraints` /
+* `state.nutriProf` with EU-14 + US-9 allergen, diet & equipment bitmasks), OAuth/Passkey
+* auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
 * `auth:changed`), and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`,
 * `state.guestMode`, `guest:changed`).
  *
@@ -17,11 +19,13 @@
 *   intercepts & scrubs OAuth callback params plus `#grant=` / `#role=` capability tokens from
 *   the URL, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` payloads, sweeps stale
 *   `guest_*` OPFS directories, and bootstraps the canonical 6-table SQLite spine (`sessions`,
-*   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
+*   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`) supporting `features/nutrition.js`
+*   (`catalog` `recipe`/`pantry`, `schedule` `meal`, `daily_bio` `nutrition`, `kv_cfg('nutri_cfg')`,
+*   and canonical `nutrition:plan` boundary events).
 * - Hydrates versioned Master Profile `kv_cfg('profile')` into `state.profile` with live
-*   `van.derive` projections (`state.cardioProf`, `state.athleteConstraints`), provenance
-*   precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune Adaptive
-*   Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
+*   `van.derive` projections (`state.cardioProf`, `state.athleteConstraints`, `state.nutriProf`),
+*   provenance precedence, contextual JIT sheet/inline prompts (7d snooze), and workout-immune
+*   Adaptive Refresh banners (72h global cooldown, 30d field snooze, 8s Undo rollback).
 * - Verifies offline `Ed25519` (`pck1.`) and paired-companion `HMAC-SHA256` (`pckh.`) grants
 *   stored in `vault_items(kind='grant')` with offline grace windows and CRDT set union across
 *   StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
@@ -55,9 +59,21 @@ const PPP = F({ USD: [1, 2], EUR: [.95, 2], GBP: [.82, 2], CHF: [.95, 2], CAD: [
 const REGC = F(O.fromEntries('US:USD,GB:GBP,UK:GBP,CH:CHF,LI:CHF,CA:CAD,AU:AUD,PL:PLN,BR:BRL,MX:MXN,IN:INR,JP:JPY,KR:KRW'.split(',').map(x => x.split(':'))));
 const EU_RE = /^(DE|FR|IT|ES|NL|BE|AT|IE|PT|FI|GR|LU|SI|SK|EE|LV|LT|HR|CY|MT)$/;
 const TZC = [[/^Europe\/(Zurich|Vaduz)/i, 'CHF'], [/^Europe\/(London|Belfast)/i, 'GBP'], [/^Europe\/Warsaw/i, 'PLN'], [/^Europe\//i, 'EUR'], [/^Asia\/Tokyo/i, 'JPY'], [/^Asia\/Seoul/i, 'KRW'], [/^Asia\/(Kolkata|Calcutta)/i, 'INR'], [/^America\/(Sao_Paulo|Fortaleza|Recife|Manaus)/i, 'BRL'], [/^America\/(Mexico_City|Monterrey|Cancun|Tijuana)/i, 'MXN'], [/^America\/(Toronto|Vancouver|Montreal|Edmonton|Halifax)/i, 'CAD'], [/^Australia\//i, 'AUD']];
+const ALLERGENS = F('gluten,crustaceans,eggs,fish,peanuts,soy,milk,tree_nuts,celery,mustard,sesame,sulphites,lupin,molluscs,wheat'.split(','));
+const DIETS = F('omnivore,pescatarian,vegetarian,vegan,halal,kosher,gluten_free,dairy_free'.split(','));
+const EQUIP = F('stove,oven,microwave,blender,air_fryer,slow_cooker,grill,none'.split(','));
+const toMask = (arr, list) => (Array.isArray(arr) ? arr : []).reduce((m, k) => { const i = list.indexOf(k); return i >= 0 ? m | 1 << i : m; }, 0);
+const detCur = () => {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', m = TZC.find(([r]) => r.test(tz));
+    if (m) return m[1];
+    const reg = (N.language || 'en-US').split(/[-_]/)[1]?.toUpperCase();
+    return REGC[reg] || (EU_RE.test(reg) ? 'EUR' : 'USD');
+  } catch { return 'USD'; }
+};
 const SPKI = [48, 42, 48, 5, 6, 3, 43, 101, 112, 3, 33, 0], ED = { name: 'Ed25519' };
-const CLOAK = 'auth,entitlement,activeRole,roleClaims,cohortRole,priceCatalog,phoneId,roomId,roomPass,cohortId,cohortKey,deadLetters,uiTheme,profile,refreshQueue,dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness,wearableSleep,bleHr,jitaiPassive'.split(',');
-const G_CLEAR = 'dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness'.split(',');
+const CLOAK = 'auth,entitlement,activeRole,roleClaims,cohortRole,priceCatalog,phoneId,roomId,roomPass,cohortId,cohortKey,deadLetters,uiTheme,profile,refreshQueue,nutriCfg,mealPlan,dailyNutrition,dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness,wearableSleep,bleHr,jitaiPassive'.split(',');
+const G_CLEAR = 'dailyReadiness,hrvReadiness,cardioLoad,loadInsights,sleepScs,muscleReadiness,mealPlan,dailyNutrition'.split(',');
 const USER_W = {
   sessions: `kind != 'ckpt' AND COALESCE(src,'') NOT LIKE 'seed%'`,
   daily_bio: `kind != 'jitai' AND COALESCE(meta,'') NOT LIKE '%"src":"seed"%'`,
@@ -71,6 +87,7 @@ const DEF_P = F({
   hr: F({ max: null, rhr: null, lthr: null, model: 'tanaka', zones: null }),
   train: F({ exp: null, split: 'full', format: 'circuit', tone: 'calm', durMin: 30, tempoBpm: 100, equip: null, injuries: null, calibrated: false }),
   goals: F({ steps: 8000, sleepMin: 480, wakeTargetMin: null, streak: true }),
+  nutri: F({ allergens: null, diet: null, equip: null, kcal: null, p: null, c: null, f: null, fib: null, trainKcal: null, trainP: null, trainC: null, trainF: null, freq: 3, prePostSnack: false, ifStartM: null, ifEndM: null, budget: null, currency: null, variety: 0.5 }),
   privacy: F({ cohortShare: false, photoBackup: false, reportMute: false }),
   _meta: F({})
 });
@@ -98,6 +115,25 @@ const P_FIELDS = F({
   'goals.sleepMin': ['Sleep target (min)', 'number', { step: 15, min: 240, max: 720 }],
   'goals.wakeTargetMin': ['Target wake time', 'time'],
   'goals.streak': ['Show step streak', 'bool'],
+  'nutri.allergens': ['Allergens (EU 14 + US 9)', 'chips', ALLERGENS],
+  'nutri.diet': ['Dietary pattern', 'chips', DIETS],
+  'nutri.equip': ['Kitchen appliances', 'chips', EQUIP],
+  'nutri.kcal': ['Rest-day calories (kcal)', 'number', { min: 800, max: 8000, step: 50 }],
+  'nutri.p': ['Rest-day protein (g)', 'number', { min: 20, max: 500 }],
+  'nutri.c': ['Rest-day carbs (g)', 'number', { min: 0, max: 1200 }],
+  'nutri.f': ['Rest-day fat (g)', 'number', { min: 10, max: 300 }],
+  'nutri.fib': ['Daily fiber target (g)', 'number', { min: 0, max: 120 }],
+  'nutri.trainKcal': ['Training-day calories (kcal)', 'number', { min: 800, max: 8000, step: 50 }],
+  'nutri.trainP': ['Training-day protein (g)', 'number', { min: 20, max: 500 }],
+  'nutri.trainC': ['Training-day carbs (g)', 'number', { min: 0, max: 1200 }],
+  'nutri.trainF': ['Training-day fat (g)', 'number', { min: 10, max: 300 }],
+  'nutri.freq': ['Meals per day', 'number', { min: 2, max: 6, step: 1 }],
+  'nutri.prePostSnack': ['Include pre/post-workout snack', 'bool'],
+  'nutri.ifStartM': ['Fasting window eat start', 'time'],
+  'nutri.ifEndM': ['Fasting window eat end', 'time'],
+  'nutri.budget': ['Weekly grocery budget', 'number', { min: 0, max: 10000, step: 5 }],
+  'nutri.currency': ['Grocery currency (ISO 4217)', 'select', O.keys(PPP)],
+  'nutri.variety': ['Variety vs batch prep (0=batch, 1=variety)', 'number', { min: 0, max: 1, step: 0.1 }],
   'privacy.cohortShare': ['Share verified PBs with cohort', 'bool'],
   'privacy.photoBackup': ['Include progress photos in backups', 'bool'],
   'privacy.reportMute': ['Mute post-workout report popup', 'bool']
@@ -141,11 +177,15 @@ const state = new Proxy({}, { get: (_, k) => typeof k == 'symbol' ? void 0 : k[0
 state.profile = cl(DEF_P);
 state.refreshQueue = [];
 derive(() => {
-  const p = state.profile || DEF_P, b = p.bio || {}, hr = p.hr || {}, tr = p.train || {};
+  const p = state.profile || DEF_P, b = p.bio || {}, hr = p.hr || {}, tr = p.train || {}, n = p.nutri || {};
   const age = b.birthYear ? new Date().getFullYear() - b.birthYear : null;
   const tanaka = age && age > 5 && age < 110 ? M.round(208 - .7 * age) : null;
+  const rawA = toMask(n.allergens, ALLERGENS), aMask = rawA & 1 ? rawA | 1 << 14 : rawA;
+  const rest = { kcal: n.kcal ?? null, p: n.p ?? null, c: n.c ?? null, f: n.f ?? null, fib: n.fib ?? null };
+  const train = { kcal: n.trainKcal ?? rest.kcal, p: n.trainP ?? rest.p, c: n.trainC ?? rest.c, f: n.trainF ?? rest.f, fib: rest.fib };
   state.cardioProf = { ...hr, birthYear: b.birthYear ?? null, max: hr.max ?? tanaka, maxDerived: hr.max == null && tanaka != null };
   state.athleteConstraints = { equip: Array.isArray(tr.equip) ? tr.equip : [], injuries: Array.isArray(tr.injuries) ? tr.injuries.filter(x => x != 'none') : [] };
+  state.nutriProf = { ...n, currency: n.currency || detCur(), aMask, dMask: toMask(n.diet, DIETS), eqMask: toMask(n.equip, EQUIP), targets: { rest, train }, ifWindow: n.ifStartM != null && n.ifEndM != null ? [n.ifStartM, n.ifEndM] : null };
 });
 
 const pVer = vs(0);
@@ -603,8 +643,9 @@ const profile = (() => {
       const tog = c => {
         let a = [...sel.val];
         if (a.includes(c)) a = a.filter(x => x != c);
-        else if (path == 'train.injuries' && c == 'none') a = ['none'];
-        else a = path == 'train.injuries' ? [...a.filter(x => x != 'none'), c] : [...a, c];
+        else if ((path == 'train.injuries' || path == 'nutri.equip') && c == 'none') a = ['none'];
+        else if (path == 'nutri.diet' && /^(omnivore|pescatarian|vegetarian|vegan)$/.test(c)) a = [...a.filter(x => !/^(omnivore|pescatarian|vegetarian|vegan)$/.test(x)), c];
+        else a = path == 'train.injuries' || path == 'nutri.equip' ? [...a.filter(x => x != 'none'), c] : [...a, c];
         sel.val = a; cb(a);
       };
       return h.div({ style: FL }, ...arg.map(c => h.button({ type: 'button', 'data-on': () => sel.val.includes(c), onclick: () => tog(c) }, c)));
@@ -714,14 +755,6 @@ const signRole = async c => {
   return { token: `pckr.${bP}.${t64(new Uint8Array(await C.sign(ED, key, enc(`pckr.${bP}`))))}`, claims };
 };
 
-const detCur = () => {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '', m = TZC.find(([r]) => r.test(tz));
-    if (m) return m[1];
-    const reg = (N.language || 'en-US').split(/[-_]/)[1]?.toUpperCase();
-    return REGC[reg] || (EU_RE.test(reg) ? 'EUR' : 'USD');
-  } catch { return 'USD'; }
-};
 const fmtSku = (sku, def, cur) => {
   const [mul, dec] = PPP[cur] || PPP.USD, base = +(def.baseUsd || 0) * mul;
   const amt = dec == 0 ? M.max(cur == 'KRW' ? 100 : 10, M.round(base / (cur == 'KRW' ? 100 : 10)) * (cur == 'KRW' ? 100 : 10))
@@ -893,7 +926,7 @@ const entitle = {
     if (pwRenderer) return pwRenderer(req), true;
     const cur = detCur(), catS = vs(state.priceCatalog || { channel: 'offline_est', currency: cur, estimated: true, items: O.entries(cfg.billing?.skus || {}).map(([i, d]) => fmtSku(i, d, cur)) }), licS = vs('');
     entitle.quote().then(q => catS.val = q).catch(() => {});
-    const ttl = { 'role:mint': 'Unlock Coach & Cohort Hosting', 'opt-in:studio': 'Unlock AI Camera Form Studio' }[cap] || 'Unlock Pro-Lab Analytics';
+    const ttl = { 'role:mint': 'Unlock Coach & Cohort Hosting', 'opt-in:studio': 'Unlock AI Camera Form Studio', 'opt-in:nutrition': 'Unlock Automated Meal Planner' }[cap] || 'Unlock Pro-Lab Analytics';
     const d = ui.sheet(h.div({ style: GS },
       wkt ? h.button({ 'data-on': true, onclick: () => d.close() }, '← Workout Active · Return to Timer') : null,
       h.div(h.b(m.title || ttl), h.div({ style: 'font-size:12.5px;opacity:.8;margin-top:2px' }, 'Your core logs, backups, and exports stay local & free. Upgrade across all paired devices with offline capability tokens.')),
@@ -1043,11 +1076,11 @@ sched = (() => {
   const mkBusy = (list, q, qs, qe, bypass) => [...(bypass ? [] : qSpans(qs, qe).map(([a, b]) => ({ a, b, prio: 0 }))), ...list.filter(r => r.start_m != null).map(r => ({ a: r.start_m - q.bufferM, b: r.start_m + (r.dur_m || 45) + q.bufferM, prio: r.prio ?? 2, row: r }))].sort((x, y) => x.a - y.a);
 
   const resolve = async (item, ov = new Map(), o = {}, dep = 0) => {
-    const q = qCfg(), [qs, qe] = quietBounds(), spec = pj(item.spec), fl = spec.flex || {}, { day: d, dur_m = 45, prio = 2 } = item;
+    const q = qCfg(), [qs, qe] = quietBounds(), spec = pj(item.spec), fl = spec.flex || {}, { day: d, dur_m = 45, prio = 2 } = item, isMeal = item.kind == 'meal', inLane = r => isMeal ? r.kind == 'meal' : r.kind != 'meal';
     const lo = fl.minM ?? 0, hi = fl.maxM ?? 1440, shD = o.shiftD ?? fl.shiftD ?? 2, byp = spec.bypassQuiet && (!spec.tag || q.allow.includes(spec.tag));
-    const ex = new Set([item.id, ...(o.exclude || [])]), rows = await dayRows(d, ex, ov), pref = item.start_m ?? M.max(lo, qe);
+    const ex = new Set([item.id, ...(o.exclude || [])]), rows = (await dayRows(d, ex, ov)).filter(inLane), pref = item.start_m ?? M.max(lo, qe);
     if (o.forceDay || ready(d, fl, rows)) { const { best } = gap(mkBusy(rows, q, qs, qe, byp), lo, hi, dur_m, pref); if (best !== null) return { day: d, start_m: best, dur_m, displaced: [], shifted: best != item.start_m }; }
-    if (dep < 3) for (const v of rows.filter(r => (r.prio ?? 2) > prio && r.start_m != null).sort((a, b) => (b.prio ?? 2) - (a.prio ?? 2))) {
+    if (dep < 3) for (const v of rows.filter(r => !r.spec?.locked && (r.prio ?? 2) > prio && r.start_m != null).sort((a, b) => (b.prio ?? 2) - (a.prio ?? 2))) {
       const { best } = gap(mkBusy(rows.filter(r => r.id != v.id), q, qs, qe, byp), lo, hi, dur_m, pref);
       if (best === null) continue;
       const nov = new Map(ov); nov.set(d, [...(nov.get(d) || []).filter(x => x.id != v.id && x.id != item.id), { ...item, day: d, start_m: best, dur_m, prio, spec }]);
@@ -1056,13 +1089,13 @@ sched = (() => {
     }
     if (shD > 0) {
       const cands = [];
-      for (let i = 1; i <= shD; i++) { const nd = addD(d, i), nr = await dayRows(nd, ex, ov); cands.push({ nd, sc: nr.filter(r => (r.prio ?? 2) <= 2).length * 10 + (ready(nd, fl, nr) ? 0 : 25) + i }); }
+      for (let i = 1; i <= shD; i++) { const nd = addD(d, i), nr = (await dayRows(nd, ex, ov)).filter(inLane); cands.push({ nd, sc: nr.filter(r => (r.prio ?? 2) <= 2).length * 10 + (ready(nd, fl, nr) ? 0 : 25) + i }); }
       for (const { nd } of cands.sort((a, b) => a.sc - b.sc)) { const res = await resolve({ ...item, day: nd }, ov, { ...o, shiftD: 0, forceDay: true }, 3); if (res) return { ...res, shifted: true }; }
     }
     return null;
   };
   const promptClash = async (item, ov) => {
-    const q = qCfg(), [qs, qe] = quietBounds(), spec = pj(item.spec), rows = await dayRows(item.day, new Set([item.id]), ov), pref = item.start_m ?? qe;
+    const q = qCfg(), [qs, qe] = quietBounds(), spec = pj(item.spec), isMeal = item.kind == 'meal', rows = (await dayRows(item.day, new Set([item.id]), ov)).filter(r => isMeal ? r.kind == 'meal' : r.kind != 'meal'), pref = item.start_m ?? qe;
     const clashRow = rows.find(r => r.start_m != null && M.abs(r.start_m - pref) < (item.dur_m || 45) + q.bufferM) || rows[0];
     const { maxGap, maxGapStart } = gap(mkBusy(rows, q, qs, qe, spec.bypassQuiet), 0, 1440, item.dur_m || 45, pref);
     return new Promise(res => {
@@ -1112,11 +1145,11 @@ sched = (() => {
   };
   const rippleMissed = async (from = day()) => {
     if (!can(PERM.WRITE_PLAN)) throw err('RBAC: Schedule write denied', 'ERR_RBAC_RO');
-    const todo = (await db.query('SELECT * FROM schedule WHERE day < ? ORDER BY day ASC, prio ASC, start_m ASC', [from]).catch(() => [])).map(r => ({ ...r, spec: pj(r.spec) })).filter(r => !r.spec.status || r.spec.status == 'planned' || r.spec.status == 'shifted');
+    const todo = (await db.query('SELECT * FROM schedule WHERE day < ? ORDER BY day ASC, prio ASC, start_m ASC', [from]).catch(() => [])).map(r => ({ ...r, spec: pj(r.spec) })).filter(r => r.kind != 'meal' && !r.spec.locked && (!r.spec.status || r.spec.status == 'planned' || r.spec.status == 'shifted'));
     if (!todo.length) return [];
     const ov = new Map(), st = [], moved = []; let cur = from;
     for (const r of todo) for (let i = 0; i < 14; i++) {
-      const cd = addD(cur, i), dr = await dayRows(cd, new Set([r.id]), ov);
+      const cd = addD(cur, i), dr = (await dayRows(cd, new Set([r.id]), ov)).filter(x => x.kind != 'meal');
       if ((r.prio ?? 2) <= 2 && dr.some(x => (x.prio ?? 2) <= 2)) continue;
       const out = await plan({ ...r, day: cd }, { shiftD: 0, noPrompt: true }, ov);
       if (out.all) { st.push(...out.all.map(up)); moved.push(out.item); cur = addD(cd, 1); break; }
@@ -1134,7 +1167,7 @@ sched = (() => {
     return { ...req, at: +d, clamped: true };
   };
   const agendaFacet = () => {
-    const rs = vs([]), ref = async () => rs.val = (await db.query('SELECT * FROM schedule WHERE day >= ? ORDER BY day ASC, start_m ASC', [addD(day(), -3)]).catch(() => [])).map(r => ({ ...r, spec: pj(r.spec) })).filter(r => r.spec.status != 'cancelled');
+    const rs = vs([]), ref = async () => rs.val = (await db.query('SELECT * FROM schedule WHERE day >= ? ORDER BY day ASC, start_m ASC', [addD(day(), -3)]).catch(() => [])).map(r => ({ ...r, spec: pj(r.spec) })).filter(r => r.kind != 'meal' && r.spec.status != 'cancelled');
     events.on('db:changed', t => (t.includes('*') || t.includes('schedule')) && ref()); ref();
     return {
       id: 'train-agenda', kind: 'tab', pillar: 'Train', title: 'Agenda', tier: 'core', _owner: 'web/kernel.js',
