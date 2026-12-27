@@ -10,8 +10,9 @@ Pairs a 2-tap quick workout logger with a SQL-paginated (LIMIT 25 OFFSET ?) filt
 
 ### features/ingress.js
 Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming,
-5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts,
-Smart Alarm wake-to-HRV handoff, OAuth 2.0 SSO token reuse, Freemium Entitlement hooks, and RBAC guards.
+5-beat median HRV scoring, background GPS, single-pass wearable backfill, Master Profile auto-hydration,
+smart BLE health alerts, Smart Alarm wake-to-HRV handoff, OAuth 2.0 SSO token reuse, Freemium Entitlement
+hooks, and RBAC guards.
 
 Owns a single-owner BLE GATT heart-rate connection (0x180d/0x2a37, optional battery 0x180f/0x2a19)
 across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating
@@ -30,12 +31,15 @@ Executes un-gated free-tier single-pass wearable syncing (60d Day-1 historical b
 physiology.js HRV baselines and AR(1) &quot;Aha-moment&quot; insight previews, 7d incremental thereafter) across
 companion.js health hubs and OAuth providers (Oura, Google, Fitbit) in one db.batch(), reusing decrypted
 Google OAuth 2.0 SSO grants from state.auth / auth:changed and Passkey PRF-encrypted kv_cfg('auth_tokens_enc').
+Auto-hydrates ONLY currently null Master Profile fields (bio.kg, bio.birthYear, bio.sex, hr.rhr)
+via ctx.profile.patch(..., 'wearable') after wearable sync / backfill (never overwriting explicit values).
 Integrates Unified Entitlement &amp; RBAC boundaries: gates Rear-Camera Optical PPG (hrv:ppg) behind
 ctx.entitle.gate('opt-in:pro-lab', { src: 'hrv_ppg' }) at the lazy-load intent boundary, and enforces
 WRITE_OWN (ctx.can(16)) so delegated clinician_ro and coach sessions cannot pair hardware, decrypt
 SSO tokens, or mutate daily_bio / sessions / kv_cfg.
-Closes the Smart Alarm wake loop on native:action (alarm:dismiss) when kv_cfg('sleep_prefs').alarm.promptHrvOnWake
-is enabled and WRITE_OWN is permitted, opening the Morning HRV Capture sheet immediately upon waking.
+Closes the Smart Alarm wake loop on native:action (alarm:dismiss) reading state.profile (no separate
+sleep_prefs row; fallback kv_cfg('profile')) when promptHrvOnWake is enabled and WRITE_OWN is permitted,
+opening the Morning HRV Capture sheet immediately upon waking.
 
 ### features/physiology.js
 Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, Flexible Scheduling, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
