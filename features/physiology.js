@@ -1,18 +1,19 @@
 /**
- * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Energy/Macro/Hydration Target Engine (Bootstrap + Adaptive TDEE Loop + Nutrition Plan integration), Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
+ * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Energy/Macro/Hydration Target Engine (Bootstrap + Adaptive TDEE Loop + Nutrition Plan integration), Human-in-the-Loop Vision-Assisted Meal Capture (strictly zero-hallucination USDA FDC / EFSA canonical resolution, deterministic macro/allergen math, mandatory confirmation sheet), Unified Cross-Domain Interactive Calendar (Month/Week/Agenda, Home 7d mini-strip, drag/touch reschedule + block shift, auto-reconcile, readiness-aware auto-adapt, Day-Inspector sheet, nav:change deep launch, RFC 5545 .ics export), Flexible Scheduling, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
  *
  * - Consumes Master Profile (`state.profile` / `ctx.profile`) replacing standalone `sleep_prefs`, `step_cfg`, and `report_mute` `kv_cfg` rows (`goals.steps`, `goals.streak`, `goals.sleepMin`, `goals.wakeTargetMin`, `goals.sleepMask`, `goals.sleepRem`, `goals.windMin`, `goals.windDownMin`, `goals.alarm`, `privacy.reportMute`, `bio.cycleTrack`, `bio.kg`, `bio.sex`, `bio.age`, `bio.hCm`, `hr.rhr`).
- * - Implements the Energy, Macro & Hydration Target Engine over existing `daily_bio` (`kind='body'`, `kind='intake'`, `kind='nutrition'`), `sessions`, `schedule` (including `kind='meal'`), and `kv_cfg('energy_cfg')` with zero new SQLite tables: validity-gated Katch-McArdle (`bfSrc IN ('DXA','BODPOD','MULTI_FREQ_BIA')`) vs Mifflin-St Jeor BMR, Anti-Double-Count TDEE policy, clamped goal offsets & physiological floors, `BMI >= 30` reference-weight macro/beverage allocation, optional iso-caloric `+15%` high-sRPE carb periodization, explicit direct-beverage hydration labeling, and the Day 21+ Closed-Loop Adaptive TDEE engine (Days 1–7 stabilization exclusion, `>=11/14` complete food days + `>=6` weigh-ins with `>=3` per 7-day half sufficiency gate, `alpha=0.35` EMA clamped to `+/-150 kcal`, and 14-day `Apply` / `Keep Current` check-in card), publishing `state.energyTarget` and `state.bodyMed7Kg`.
- * - Integrates `features/nutrition.js` over the 6-table spine: reads `daily_bio(kind='nutrition')` and `schedule(kind='meal')` during sleep/readiness/calendar passes, auto-tags heavy dinners (`kcal >= 600` within 3h of bedtime) inside `sleep-factors` (`daily_bio` `kind='factor'`), supplies 7d median bodyweight (`state.bodyMed7Kg` / `state.energyTarget.wKg`) for nutrition target defaults, reflects 7d weekly energy adherence across Readiness/Fuel/Calendar views, and reacts to `nutrition:plan` events.
+ * - Implements the Energy, Macro & Hydration Target Engine over existing `daily_bio` (`kind='body'`, `kind='intake'`, `kind='nutrition'`, `kind='meal'`), `sessions`, `schedule` (including `kind='meal'`), and `kv_cfg('energy_cfg')` with zero new SQLite tables: validity-gated Katch-McArdle (`bfSrc IN ('DXA','BODPOD','MULTI_FREQ_BIA')`) vs Mifflin-St Jeor BMR, Anti-Double-Count TDEE policy, clamped goal offsets & physiological floors, `BMI >= 30` reference-weight macro/beverage allocation, optional iso-caloric `+15%` high-sRPE carb periodization, explicit direct-beverage hydration labeling, and the Day 21+ Closed-Loop Adaptive TDEE engine (Days 1–7 stabilization exclusion, `>=11/14` complete food days + `>=6` weigh-ins with `>=3` per 7-day half sufficiency gate, `alpha=0.35` EMA clamped to `+/-150 kcal`, and 14-day `Apply` / `Keep Current` check-in card), publishing `state.energyTarget` and `state.bodyMed7Kg`.
+ * - Enforces Zero-Hallucination Vision-Assisted Meal Capture over existing `catalog(kind='food')`, `daily_bio(kind='meal')`, `kv_cfg('nutri_cfg')`, and opt-in `vault_items(kind='meal_photo')`: triggers `cv:meal` -> listens to `meal:proposed`, strips every non-proposal key (discarding any freehand CV/LLM kcal or macro numbers), resolves items deterministically against verified USDA FoodData Central / EFSA records, blocks commit on any unresolved item, highlights EU-14 / FDA-9 allergen flags against user exclusions, and requires explicit one-tap user confirmation via editable portion-slider sheet before committing to `daily_bio` and rolling up into `daily_bio(kind='intake', key='food')`.
+ * - Integrates `features/nutrition.js` over the 6-table spine: reads `daily_bio(kind='nutrition')`, `daily_bio(kind='meal')`, and `schedule(kind='meal')` during sleep/readiness/calendar passes, auto-tags heavy dinners (`kcal >= 600` within 3h of bedtime) inside `sleep-factors` (`daily_bio` `kind='factor'`), supplies 7d median bodyweight (`state.bodyMed7Kg` / `state.energyTarget.wKg`) for nutrition target defaults, reflects 7d weekly energy adherence across Readiness/Fuel/Calendar views, and reacts to `nutrition:plan` events.
  * - Gates circadian reminder toggles via `ctx.profile.ensure(['goals.wakeTargetMin', 'goals.sleepMin'])` and surfaces inline `ctx.profile.ensure(['bio.cycleTrack'], { mode: 'inline' })` once when `bio.sex === 'f'`.
  * - Dispatches `ctx.profile.propose(...)` on >=4 bpm 14d RHR shift (`hr.rhr`), >=3% or >=2 kg 7d median weight drift (`bio.kg`), 28d step-goal drift (`goals.steps`: >125% or <65%), and >45m 28d circular wake-target drift (`goals.wakeTargetMin`).
  * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`), 5-signal daily readiness (`state.dailyReadiness`), 3-tier cross-modality load (`state.cardioLoad`), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
  * - Owns the Unified Cross-Domain Interactive Calendar, Unified Cross-Platform Entitlements (`ctx.entitle`), cryptographic RBAC bitmasks (`ctx.can`), JITAI nudge delegation (`ctx.jitai`), Smart Alarms & Web Nightstand fallback, HRV/Sleep/Body/Steps suites, and bilateral 12-muscle anatomy/recovery engine.
  */
 export default function init(ctx) {
-  const { van: { tags: h, state: S }, state, capabilities, entitle, can: rawCan, db, mesh, notify, sched, jitai, audio, ui, clock, wake, events, defer, profile } = ctx;
+  const { van: { tags: h, state: S }, state, capabilities, entitle, can: rawCan, db, mesh, notify, sched, jitai, audio, ui, clock, wake, events, defer, assets, profile } = ctx;
   const PRO = 'opt-in:pro-lab', J = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } }, JS = JSON.stringify;
-  const split = (s, c = ' ') => s.split(c), cl = (v, a, b) => Math.min(b, Math.max(a, v));
+  const split = (s, c = ' ') => s.split(c), cl = (v, a, b) => Math.min(b, Math.max(a, v)), r1 = v => Math.round((+v || 0) * 10) / 10;
   const MUSCLES = split('chest lats traps delts biceps triceps forearms core quads hams glutes calves');
   const M_PATHS = Object.fromEntries(MUSCLES.map((m, i) => [m, 'M' + split('-2,32 L-17,33 L-17,48 L-2,47|-17,48 L-22,52 L-16,70 L-13,64|-2,24 L-12,26 L-15,32 L-2,31|-15,32 L-25,36 L-27,48 L-18,48|-20,49 L-28,49 L-31,66 L-23,66|-28,50 L-33,52 L-35,66 L-31,66|-24,68 L-34,68 L-38,88 L-30,88|-2,49 L-14,49 L-12,77 L-2,77|-3,80 L-16,80 L-18,116 L-5,116|-16,86 L-21,94 L-20,115 L-17,115|-14,76 L-21,82 L-19,95 L-13,90|-6,120 L-16,120 L-15,146 L-8,146', '|')[i] + ' Z']));
   const CTX = split('illness injury travel taper race'), DAYS = split('Su Mo Tu We Th Fr Sa'), MON = [...DAYS.slice(1), DAYS[0]];
@@ -27,6 +28,32 @@ export default function init(ctx) {
   const E_GOALS = pairs('fat_loss~Fat Loss (-10 to -25%)|maintenance~Maintenance / Performance (0%)|lean_gain~Lean Gain (+5 to +15%)|recomp~Body Recomp (-5 to 0%)');
   const E_MODS = pairs('sedentary~Sedentary|endurance~Endurance|strength~Strength / Hybrid');
   const DIETS = pairs('balanced~Balanced (25–35% fat)|low_carb~Low-Carb (~45% fat)|keto~Keto (65–70% fat)');
+  const ALG_CODES = split('milk egg fish shellfish tree_nuts peanuts wheat soy sesame gluten celery mustard lupin molluscs sulfites');
+  const DEF_NUTRI = { allergens: [], cvMode: 'on-device', zeroRetention: true, savePhoto: false };
+  const PREP_RE = /^(grilled|steamed|boiled|baked|roasted|seared|fried|cooked|fresh|plain|raw|whole|drained|enriched|farmed|dry|heat|meat|only|long|grain|with|without|salt|all|commercial)$/;
+  const COOK_RE = /\b(grilled|steamed|boiled|baked|roasted|seared|fried|cooked)\b/i;
+  // Verified USDA FoodData Central SR Legacy reference rows per 100g: [id, name, group, allergens, refG, k, p, c, f, fib, na, src]
+  const SEED_FOODS = [
+    ['fdc:171477', 'Chicken breast, cooked, roasted', 'poultry', '', 172, 165, 31, 0, 3.6, 0, 74, 'USDA'],
+    ['fdc:171077', 'Chicken breast, raw', 'poultry', '', 113, 120, 22.5, 0, 2.6, 0, null, 'USDA'],
+    ['fdc:168878', 'Rice, white, long-grain, enriched, cooked', 'grain', '', 158, 130, 2.69, 28.17, 0.28, 0.4, 1, 'USDA'],
+    ['fdc:169967', 'Broccoli, cooked, boiled, drained', 'veg', '', 156, 35, 2.38, 7.18, 0.41, 3.3, 41, 'USDA'],
+    ['fdc:175168', 'Salmon, Atlantic, farmed, cooked', 'fish', 'fish', 85, 206, 22.1, 0, 12.4, 0, 61, 'USDA'],
+    ['fdc:173424', 'Egg, whole, cooked, hard-boiled', 'egg', 'egg', 50, 155, 12.6, 1.1, 10.6, 0, 124, 'USDA'],
+    ['fdc:170894', 'Yogurt, Greek, plain, nonfat', 'dairy', 'milk', 170, 59, 10.2, 3.6, 0.4, 0, 36, 'USDA'],
+    ['fdc:172475', 'Tofu, raw, firm, calcium sulfate', 'legume', 'soy', 126, 144, 17.3, 2.8, 8.7, 2.3, 14, 'USDA'],
+    ['fdc:173735', 'Black beans, cooked, boiled', 'legume', '', 172, 132, 8.9, 23.7, 0.5, 8.7, 1, 'USDA'],
+    ['fdc:168917', 'Quinoa, cooked', 'grain', '', 185, 120, 4.4, 21.3, 1.9, 2.8, 7, 'USDA'],
+    ['fdc:171705', 'Avocado, raw', 'fruit', '', 100, 160, 2, 8.5, 14.7, 6.7, 7, 'USDA'],
+    ['fdc:173944', 'Banana, raw', 'fruit', '', 118, 89, 1.1, 22.8, 0.3, 2.6, null, 'USDA'],
+    ['fdc:168483', 'Sweet potato, baked', 'veg', '', 114, 90, 2, 20.7, 0.2, 3.3, 36, 'USDA'],
+    ['fdc:170567', 'Almonds, raw', 'nut', 'tree_nuts', 28, 579, 21.1, 21.5, 49.9, 12.9, 1, 'USDA'],
+    ['fdc:171413', 'Olive oil', 'oil', '', 14, 884, 0, 0, 100, 0, 2, 'USDA']
+  ];
+  const foodRowObj = ([id, name, muscles, equip, refG, k, p, c, f, fib, na, src]) => ({
+    id, kind: 'food', name, muscles, equip, swap_id: null,
+    spec: JS({ k, p, c, f, fib, na, src, refG })
+  });
   const DEF_E = { sex: 'm', age: 32, hCm: 175, actFactor: 1.55, goal: 'maintenance', goalPct: 0, modality: 'strength', dietPref: 'balanced', carbCycle: false, targetW: null, tdee: null, tdeeMode: 'bootstrap', phaseStart: null, lastEval: null, pendingCheckIn: null };
   const DEF_AL = { enabled: false, deadlineMin: 420, windowMin: 25, daysMask: 62, maxJetlagShiftMin: 45, snooze: 'single5', rampS: 45, sensorMode: 'auto', promptHrvOnWake: true, skipDay: '' };
   const PROTOS = {
@@ -52,6 +79,7 @@ export default function init(ctx) {
   const nowM = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
   const toM = s => { const [a, b] = String(s || '0:0').split(':').map(Number); return nm((a || 0) * 60 + (b || 0)); };
   const fM = m => { const x = nm(m); return `${String(x / 60 | 0).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+  const guessSlot = (m = nowM()) => m < 630 ? 'Breakfast' : m < 930 ? 'Lunch' : m < 1260 ? 'Dinner' : 'Snack';
   const calRng = (a, l) => {
     const mk = a.slice(0, 7);
     if (l === 'week') { const s = addD(a, -((dow(a) + 6) % 7)); return { start: s, end: addD(s, 6), monthKey: mk }; }
@@ -202,12 +230,102 @@ export default function init(ctx) {
     return { status: 'ready', daysInPhase: dip, eAvg: Math.round(eAvg), wDelta, spanDays: sp, tdeeObs: Math.round(obs), prevTdee: prev, tdeeNew, delta, summary: `14d avg intake ${Math.round(eAvg)} kcal & ${wDelta >= 0 ? '+' : ''}${wDelta} kg median weight over ${sp}d → observed TDEE ~${Math.round(obs)} kcal (${delta >= 0 ? '+' : ''}${delta} kcal damped).` };
   };
 
+  // Zero-Hallucination Vision-Assisted Meal Capture (Deterministic USDA FDC / EFSA Resolver)
+  const normToks = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const coreToks = s => { const t = normToks(s), c = t.filter(w => !PREP_RE.test(w)); return c.length ? c : t; };
+  const scoreFood = (rawLabel, foodName) => {
+    const qC = coreToks(rawLabel), fC = coreToks(foodName);
+    if (!qC.length || !fC.length) return 0;
+    const fSet = new Set(fC);
+    const hits = qC.filter(w => fSet.has(w) || fC.some(x => x.length >= 3 && w.length >= 3 && (x.startsWith(w) || w.startsWith(x)))).length;
+    if (!hits) return 0;
+    const qCov = hits / qC.length, dice = (2 * hits) / (qC.length + fC.length);
+    const qCook = COOK_RE.test(rawLabel), fCook = COOK_RE.test(foodName), fRaw = /\braw\b/i.test(foodName);
+    const prepBonus = qCook && fCook ? .05 : !qCook && /\braw\b/i.test(rawLabel) && fRaw ? .05 : qCook && fRaw ? -.04 : 0;
+    return cl(.65 * qCov + .35 * dice + prepBonus, 0, 1);
+  };
+  // Strict boundary sanitizer: unconditionally drops any kcal/macro/allergen fields emitted by CV/LLM models
+  const sanitizeProposals = rawList => (Array.isArray(rawList) ? rawList : []).slice(0, 24).map(p => ({
+    label: String(p?.label ?? '').trim().slice(0, 120),
+    grams: cl(Math.round(+p?.grams || 100), 1, 2000),
+    volMl: p?.volMl != null && Number.isFinite(+p.volMl) ? cl(Math.round(+p.volMl), 0, 5000) : null,
+    conf: Number.isFinite(+p?.conf) ? cl(+p.conf, 0, 1) : 0,
+    bbox: Array.isArray(p?.bbox) && p.bbox.length === 4 ? p.bbox.map(n => cl(+n || 0, 0, 1)) : null,
+    resolvedId: typeof p?.resolvedId === 'string' && /^(fdc|efsa|gtin):/.test(p.resolvedId) ? p.resolvedId : null
+  })).filter(p => p.label.length > 0);
+  // Pure deterministic calculation from canonical catalog.spec per-100g vector
+  const calcFood = (food, g) => {
+    const sp = typeof food.spec === 'string' ? J(food.spec, {}) : (food.spec || {});
+    const gr = cl(+g || 0, 0, 2000), s = v => v == null ? null : r1((+v || 0) * gr / 100);
+    return {
+      id: food.id, name: food.name, g: Math.round(gr),
+      k: Math.round((+sp.k || 0) * gr / 10) / 10, p: s(sp.p) ?? 0, c: s(sp.c) ?? 0, f: s(sp.f) ?? 0, fib: s(sp.fib) ?? 0, na: s(sp.na),
+      src: sp.src || (food.id.startsWith('efsa:') ? 'EFSA' : 'USDA'), refG: +sp.refG || 100,
+      alg: String(food.equip || '').split(',').map(x => x.trim()).filter(Boolean)
+    };
+  };
+  const sumItems = (items, userAlgSet) => {
+    const tot = { k: 0, p: 0, c: 0, f: 0, fib: 0, na: 0 }, alg = new Set(); let hasNa = false;
+    for (const it of items) {
+      tot.k = r1(tot.k + it.k); tot.p = r1(tot.p + it.p); tot.c = r1(tot.c + it.c); tot.f = r1(tot.f + it.f); tot.fib = r1(tot.fib + it.fib);
+      if (it.na != null) { hasNa = true; tot.na = Math.round(tot.na + it.na); }
+      for (const a of it.alg) alg.add(a);
+    }
+    const allAlg = [...alg], algHits = allAlg.filter(a => userAlgSet.has(a));
+    return { tot: { ...tot, na: hasNa ? tot.na : null }, alg: allAlg, algHits };
+  };
+  const resolveFood = (label, foods, preferredId = null) => {
+    if (preferredId) {
+      const exact = foods.find(f => f.id === preferredId);
+      if (exact) return { match: exact, score: 1, cands: [exact, ...foods.filter(f => f.id !== exact.id).slice(0, 4)] };
+    }
+    const ranked = foods.map(f => [scoreFood(label, f.name), f]).sort((a, b) => b[0] - a[0]);
+    const top = ranked.slice(0, 5), best = top[0];
+    return { match: best && best[0] >= .45 ? best[1] : null, score: best ? best[0] : 0, cands: top.map(x => x[1]) };
+  };
+
+  let foodSeeded = false;
+  const seedFoods = async () => {
+    if (foodSeeded || !canOwn()) return;
+    foodSeeded = true;
+    const st = SEED_FOODS.map(r => {
+      const o = foodRowObj(r);
+      return ['INSERT OR IGNORE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)', [o.id, o.kind, o.name, o.muscles, o.equip, o.swap_id, o.spec]];
+    });
+    await db.batch(st, ['catalog']).catch(() => { foodSeeded = false; });
+  };
+  const loadFoods = async () => {
+    const rows = await q(`SELECT id,kind,name,muscles,equip,swap_id,spec FROM catalog WHERE kind='food' ORDER BY name ASC`);
+    return rows.length ? rows : SEED_FOODS.map(foodRowObj);
+  };
+  const syncIntakeFromMeals = async (day, forceComplete = null) => {
+    const ms = await q(`SELECT key,val,meta FROM daily_bio WHERE day=? AND kind='meal'`, [day]);
+    const exF = (await q(`SELECT val,meta FROM daily_bio WHERE day=? AND kind='intake' AND key='food'`, [day]))[0];
+    const exM = J(exF?.meta, {}), tot = { k: 0, p: 0, c: 0, f: 0, fiber: 0 };
+    for (const r of ms) {
+      const t = J(r.meta, {}).tot || {};
+      tot.k = r1(tot.k + (+r.val || +t.k || 0)); tot.p = r1(tot.p + (+t.p || 0));
+      tot.c = r1(tot.c + (+t.c || 0)); tot.f = r1(tot.f + (+t.f || 0)); tot.fiber = r1(tot.fiber + (+t.fib || 0));
+    }
+    const is_complete_day = forceComplete != null ? !!forceComplete : !!exM.is_complete_day;
+    if (!ms.length && !exF) return;
+    await putBio(day, 'intake', 'food', tot.k, { p: tot.p, f: tot.f, c: tot.c, fiber: tot.fiber, is_complete_day, fromMeals: ms.length > 0, mealCount: ms.length });
+  };
+  const deleteMeal = async (day, key) => {
+    if (!canOwn()) return;
+    await ex(`DELETE FROM daily_bio WHERE day=? AND kind='meal' AND key=?`, [day, key], ['daily_bio']);
+    await syncIntakeFromMeals(day);
+    events.emit('biometrics:daily', { day, kind: 'meal', deleted: true });
+    ui.toast('Logged meal removed & daily intake recalculated');
+  };
+
   // Reactive Snapshots
   const bioS = S([]), sessS = S([]), hrvK = S(''), modeS = S('recovery');
   const hrvS = S({ keys: [], days: [], m7: 0, cv7: 0, m60: 0, sd60: 0, swc: [0, 0], calibrated: false, count: 0, rejected: [] });
   const rdS = S({ score: 75, text: 'Building baseline', ctx: [], subj: null, lutealAdj: false, reschedOffer: null, wkAdherence: null });
   const ldS = S({ wkLoad: 0, whoMin: 0, ew7: 0, ew28: 0, ratio: 1, activeDays: 0, z60: [], ledger: [] });
   const insS = S({ ready: false, nMax: 0, sigCount: 0, takeaways: [], diag: [] });
+  const nutriS = S({ ...DEF_NUTRI }), mealTdS = S([]);
   const enS = S({ cfg: { ...DEF_E }, target: calcEnergy(DEF_E, 75, null, 'MANUAL', 0, false, 2, null), todayFood: { kcal: 0, p: 0, f: 0, c: 0, fiber: 0, is_complete_day: false }, todayFluid: { ml: 0, tempC: null, rhPct: null }, planToday: null, wkAdherence: null, adaptive: { status: 'stabilizing', daysInPhase: 1, neededDays: 20 }, wKg: 75, bfPct: null, bfSrc: 'MANUAL' });
   const slpS = S({ list: [], scs: 0, jetlag: 0, avgH: 0, avgLat: 0, factors: [], prefs: { mask: 0, rem: false, wake: '07:00', wakeTargetMin: null, sleepMin: 480, wind: '22:30', windDownMin: 45, alarm: { ...DEF_AL } }, alarmCtx: { effective: { ...DEF_AL }, strictLock: false, bridgeMin: null, driftMin: 0, recoveryOffer: false, autoWind: '22:15' } });
   const alDraft = S(null), nsS = S({ on: false, ringing: false, trigger: '', snoozes: 0, deadlineTs: 0, troughHr: null });
@@ -218,7 +336,15 @@ export default function init(ctx) {
   let cClk = null, repMute = false, busy = false, cBusy = false, dragR = null;
   let lAlSig = '', lRmSig = '', lJlDay = '', lHrvDay = '', recTmr = null, rsDisDay = '', lRsSig = '';
   let nClk = null, alStop = null, nWake = null, motH = null, nHr = [], nMot = 0, nSnz = 0;
+  const tempUrls = new Set();
+  const revokeTempUrl = u => { if (u && tempUrls.has(u)) { try { URL.revokeObjectURL(u); } catch {} tempUrls.delete(u); } };
 
+  const saveNutriCfg = async p => {
+    if (!canOwn()) return;
+    const n = { ...DEF_NUTRI, ...nutriS.val, ...p };
+    nutriS.val = n;
+    await putKv('nutri_cfg', n);
+  };
   const saveECfg = async (p, rst = false) => {
     if (!canOwn()) return;
     const prev = enS.val.cfg, pk = enS.val.target.kcal, n = { ...prev, ...p };
@@ -235,6 +361,139 @@ export default function init(ctx) {
     await putKv('energy_cfg', { ...c, tdee: apply ? ad.tdeeNew : c.tdee || enS.val.target.tdee, tdeeMode: apply ? 'adaptive' : c.tdeeMode, lastEval: iso(), pendingCheckIn: null });
     ui.toast(apply ? `Adaptive TDEE updated to ${ad.tdeeNew} kcal/day` : 'Kept current energy targets for next 14d cycle');
     await recompute();
+  };
+
+  // Mandatory Human-in-the-Loop Meal Confirmation Sheet
+  const openMealConfirm = async (payload = {}) => {
+    const foods = await loadFoods();
+    const cfg = { ...DEF_NUTRI, ...nutriS.val }, userAlg = new Set(cfg.allergens || []);
+    const isOwn = canOwn(), day = payload.day || iso(), srcTag = payload.src || 'vision_confirmed';
+    const rawProps = sanitizeProposals(payload.proposals);
+    const thumb = typeof payload.thumbUrl === 'string' ? payload.thumbUrl : (payload.photoBlob && typeof URL < 'u' ? (u => (tempUrls.add(u), u))(URL.createObjectURL(payload.photoBlob)) : '');
+    const slotS = S(payload.label || guessSlot()), compS = S(!!enS.val.todayFood?.is_complete_day);
+    const addQ = S(''), addSel = S(foods[0]?.id || '');
+
+    const makeRow = (raw, g, conf, prefId = null, customFood = null) => {
+      const res = customFood ? { match: customFood, score: 1, cands: [customFood] } : resolveFood(raw, foods, prefId);
+      return { rid: Math.random().toString(36).slice(2, 9), raw, conf, score: res.score, g: cl(Math.round(+g || res.match && J(res.match.spec, {}).refG || 100), 0, 2000), food: res.match, cands: res.cands };
+    };
+    const rowsS = S(rawProps.map(p => makeRow(p.label, p.grams, p.conf, p.resolvedId)));
+    const totS = ctx.van.derive(() => {
+      const rs = rowsS.val, items = []; let unresolved = 0;
+      for (const r of rs) {
+        if (!r.food) { unresolved++; continue; }
+        items.push(calcFood(r.food, r.g));
+      }
+      return { items, unresolved, ...sumItems(items, userAlg) };
+    });
+
+    const patchRow = (rid, fn) => rowsS.val = rowsS.val.map(r => r.rid === rid ? fn(r) : r);
+    const rmRow = rid => rowsS.val = rowsS.val.filter(r => r.rid !== rid);
+    const rowView = r => {
+      const gS = S(r.g), fS = S(r.food), refG = +(J((fS.val || r.cands[0])?.spec, {}).refG || 100);
+      const numIn = h.input({ type: 'number', min: 0, max: 2000, step: 5, value: r.g, disabled: !isOwn, style: 'width:68px', oninput: e => { const v = cl(Math.round(+e.target.value || 0), 0, 2000); gS.val = v; slIn.value = String(Math.min(600, v)); patchRow(r.rid, x => ({ ...x, g: v })); } });
+      const slIn = h.input({ type: 'range', min: 0, max: 600, step: 5, value: Math.min(600, r.g), disabled: !isOwn, style: 'flex:1;min-width:120px', oninput: e => { const v = +e.target.value; gS.val = v; numIn.value = String(v); patchRow(r.rid, x => ({ ...x, g: v })); } });
+      const setG = v => { const gv = cl(Math.round(v), 0, 2000); gS.val = gv; numIn.value = String(gv); slIn.value = String(Math.min(600, gv)); patchRow(r.rid, x => ({ ...x, g: gv })); };
+      const candIds = new Set(r.cands.map(c => c.id)), allOpts = [...r.cands, ...foods.filter(f => !candIds.has(f.id))];
+      return Card(`padding:8px;display:grid;gap:6px;border-left:4px solid ${() => fS.val ? '#10b981' : '#ef4444'}`,
+        Row('justify-content:space-between;align-items:baseline',
+          h.span(h.b(r.raw), r.conf > 0 ? h.small(` · CV ${Math.round(r.conf * 100)}%`) : null),
+          Row('gap:4px',
+            () => fS.val ? h.small({ style: 'color:#10b981;font-weight:600' }, `${J(fS.val.spec, {}).src || 'USDA'} · ${fS.val.id}`) : h.small({ style: 'color:#ef4444;font-weight:600' }, 'UNRESOLVED — Pick verified match'),
+            isOwn ? Btn('×', () => rmRow(r.rid), { style: 'padding:1px 6px;font-size:11px', title: 'Remove item' }) : null
+          )
+        ),
+        h.select({
+          disabled: !isOwn, style: 'width:100%',
+          onchange: e => { const nf = foods.find(f => f.id === e.target.value) || null; fS.val = nf; patchRow(r.rid, x => ({ ...x, food: nf })); }
+        },
+          h.option({ value: '', selected: !r.food }, '— Select verified USDA / EFSA food —'),
+          ...allOpts.map(f => h.option({ value: f.id, selected: r.food?.id === f.id }, `${f.name} [${f.id}]`))
+        ),
+        Row('gap:6px', slIn, numIn, h.small('g'), ...[.5, 1, 1.5].map(m => SBtn(`${m}×`, () => setG(refG * m), { disabled: !isOwn, title: `${Math.round(refG * m)}g` }))),
+        () => {
+          const cf = fS.val; if (!cf) return h.small({ style: 'color:#ef4444' }, 'Deterministic macros paused until matched to a canonical catalog record.');
+          const d = calcFood(cf, gS.val), hit = d.alg.filter(a => userAlg.has(a));
+          return Row('justify-content:space-between;font-size:12px',
+            h.span(`${d.k} kcal · P ${d.p}g · C ${d.c}g · F ${d.f}g · Fib ${d.fib}g`),
+            d.alg.length ? h.small({ style: `padding:1px 6px;border-radius:6px;background:${hit.length ? '#ef444433' : '#f59e0b33'};color:${hit.length ? '#ef4444' : '#d97706'}` }, `${hit.length ? '⚠ ' : ''}Allergen: ${d.alg.join(', ')}`) : null
+          );
+        }
+      );
+    };
+
+    const listBox = G(8);
+    const syncedRids = new Set();
+    const renderRows = () => {
+      const cur = rowsS.val;
+      if (!cur.length) return h.small({ class: 'pk-card' }, 'No items yet — add a verified USDA/EFSA food below.');
+      return G(8, ...cur.map(r => rowView(r)));
+    };
+    const addVerified = () => {
+      const f = foods.find(x => x.id === addSel.val); if (!f) return;
+      const sp = J(f.spec, {});
+      rowsS.val = [...rowsS.val, makeRow(f.name, sp.refG || 100, 1, f.id, f)];
+      syncedRids.add(f.id);
+    };
+
+    let sh = null, closed = false;
+    const closeClean = () => { if (!closed) { closed = true; revokeTempUrl(thumb); sh?.close?.(); } };
+    const commitMeal = async () => {
+      if (!canOwn()) return;
+      const sum = totS.val;
+      if (!sum.items.length || sum.unresolved > 0) return;
+      const ts = Date.now(), key = `meal_${ts}`;
+      let photoHash = null;
+      if (cfg.savePhoto && payload.photoBlob && assets?.put) {
+        try {
+          photoHash = await assets.put(payload.photoBlob);
+          if (photoHash) await ex(`INSERT OR IGNORE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`, [`mph_${ts}`, 'meal_photo', ts, photoHash, JS({ day, mealKey: key })], ['vault_items']);
+        } catch {}
+      }
+      const meta = { ts, label: slotS.val, items: sum.items, tot: sum.tot, alg: sum.alg, algHits: sum.algHits, src: srcTag, confirmedAt: Date.now(), ...(photoHash ? { photoHash } : {}) };
+      await putBio(day, 'meal', key, sum.tot.k, meta, 1);
+      await syncIntakeFromMeals(day, compS.val);
+      events.emit('biometrics:daily', { day, kind: 'meal', kcal: sum.tot.k });
+      ui.toast(`Confirmed ${slotS.val}: ${Math.round(sum.tot.k)} kcal (${sum.items.length} item${sum.items.length > 1 ? 's' : ''})`);
+      closeClean();
+    };
+
+    sh = ui.sheet(G(10,
+      Row('justify-content:space-between;align-items:baseline',
+        h.h3({ style: 'margin:0' }, 'Confirm Meal (Zero-Hallucination Math)'),
+        h.small(cfg.savePhoto ? 'Photo saved only on confirm' : 'Zero-Retention · frame discarded')
+      ),
+      thumb ? h.img({ src: thumb, alt: 'Meal preview', style: 'width:100%;max-height:160px;object-fit:cover;border-radius:8px' }) : null,
+      Row('gap:8px',
+        Sel(['Breakfast', 'Lunch', 'Dinner', 'Snack'].map(x => [x]), slotS.val, v => slotS.val = v, { disabled: !isOwn }),
+        h.label({ style: 'font-size:12px' }, h.input({ type: 'checkbox', checked: compS.val, disabled: !isOwn, onchange: e => compS.val = e.target.checked }), ' Complete day (Adaptive TDEE)'),
+        h.small({ style: 'margin-left:auto' }, day)
+      ),
+      () => { const cur = rowsS.val; return cur.length ? G(8, ...cur.map(r => rowView(r))) : h.small({ class: 'pk-card' }, 'No items yet — add a verified USDA/EFSA food below.'); },
+      isOwn ? Card('padding:8px;display:grid;gap:6px',
+        h.small('Add Verified USDA / EFSA Food'),
+        Row('gap:6px',
+          h.input({ type: 'search', placeholder: 'Filter catalog…', style: 'width:120px', oninput: e => { addQ.val = e.target.value.toLowerCase(); const hit = foods.find(f => f.name.toLowerCase().includes(addQ.val)); if (hit) addSel.val = hit.id; } }),
+          () => { const flt = addQ.val ? foods.filter(f => f.name.toLowerCase().includes(addQ.val) || f.id.includes(addQ.val)) : foods; return Sel(flt.map(f => [f.id, `${f.name} (${J(f.spec, {}).src || 'USDA'})`]), addSel.val, v => addSel.val = v, { style: 'flex:1;min-width:150px' }); },
+          SBtn('+ Add Item', addVerified)
+        )
+      ) : null,
+      () => {
+        const t = totS.val;
+        return Card(`padding:10px;display:grid;gap:6px;border-color:${t.algHits.length ? '#ef4444' : t.unresolved ? '#f59e0b' : 'var(--ac)'}`,
+          t.algHits.length ? h.b({ style: 'color:#ef4444;font-size:12px' }, `⚠ Allergen Alert (Your Profile): ${t.algHits.join(', ')}`) : t.alg.length ? h.small({ style: 'color:#d97706' }, `Contains EU-14/FDA-9 flags: ${t.alg.join(', ')}`) : null,
+          Row('justify-content:space-between;align-items:baseline',
+            h.b(`Total: ${Math.round(t.tot.k)} kcal`),
+            h.small(`P ${t.tot.p}g · C ${t.tot.c}g · F ${t.tot.f}g · Fib ${t.tot.fib}g${t.tot.na != null ? ` · Na ${t.tot.na}mg` : ''}`)
+          ),
+          t.unresolved ? h.small({ style: 'color:#ef4444' }, `${t.unresolved} unresolved item(s) — match or remove before logging.`) : h.small('All macros computed deterministically from canonical catalog IDs.'),
+          Row('justify-content:flex-end;gap:8px',
+            Btn('Cancel', closeClean),
+            Btn('Confirm & Log Meal', commitMeal, { 'data-on': 'true', disabled: !isOwn || !t.items.length || t.unresolved > 0 })
+          )
+        );
+      }
+    ));
   };
 
   // Smart Alarm & Web Nightstand
@@ -366,7 +625,7 @@ export default function init(ctx) {
     const td = iso(), days = [], mp = new Map(), tot = Math.max(0, diffD(a, b)) + 1;
     for (let i = 0; i < tot; i++) {
       const d = addD(a, i), rm = d >= td && diffD(td, d) <= 7 ? evalRec(Date.parse(d + 'T12:00:00Z'), sRec, soreR, sc) : null;
-      const o = { day: d, done: [], plan: [], meals: [], load: 0, hasPr: false, bio: { hrvMs: null, hrvDip: false, rhr: null, slpH: null, slpDip: false, readiness: null, ctx: [], factors: [], soreCount: 0, steps: null, kcalIn: null, planKcal: null, nutriAdh: null, fluidMl: null }, projRec: rm && { avg: Math.round(mean(Object.values(rm))), map: rm }, cycleLbl: projCyc(d, td), hasSpan: false, adaptCount: 0 };
+      const o = { day: d, done: [], plan: [], meals: [], loggedMeals: [], load: 0, hasPr: false, bio: { hrvMs: null, hrvDip: false, rhr: null, slpH: null, slpDip: false, readiness: null, ctx: [], factors: [], soreCount: 0, steps: null, kcalIn: null, planKcal: null, nutriAdh: null, fluidMl: null }, projRec: rm && { avg: Math.round(mean(Object.values(rm))), map: rm }, cycleLbl: projCyc(d, td), hasSpan: false, adaptCount: 0 };
       mp.set(d, o); days.push(o);
     }
     const hb = hrvS.val;
@@ -395,11 +654,13 @@ export default function init(ctx) {
       else if (r.kind === 'steps' && r.val > 0) b.steps = Math.round(r.val);
       else if (r.kind === 'intake' && r.key === 'food' && r.val > 0) b.kcalIn = Math.round(r.val);
       else if (r.kind === 'intake' && r.key === 'fluid' && r.val > 0) b.fluidMl = Math.round(r.val);
+      else if (r.kind === 'meal') c.loggedMeals.push({ key: r.key, kcal: Math.round(r.val || 0), ...m });
       else if (r.kind === 'nutrition') { if (r.key === 'plan' && r.val > 0) b.planKcal = Math.round(r.val); else if (r.key === 'logged' && r.val > 0 && b.kcalIn == null) b.kcalIn = Math.round(r.val); if (m.adherence != null) b.nutriAdh = Math.round(m.adherence); }
     }
     for (const c of days) {
       c.plan.sort((x, y) => (x.start_m ?? 9999) - (y.start_m ?? 9999) || (x.prio ?? 9) - (y.prio ?? 9));
       c.meals.sort((x, y) => (x.sp.timeMin ?? 9999) - (y.sp.timeMin ?? 9999));
+      c.loggedMeals.sort((x, y) => (x.ts || 0) - (y.ts || 0));
       for (const p of c.plan) if (p.adaptReason = evalAdapt(c.day, p, p.sp, c.projRec, c.bio, td)) c.adaptCount++;
     }
     return days;
@@ -477,7 +738,7 @@ export default function init(ctx) {
       const [bio, sess, cfgs, schW] = await Promise.all([
         q('SELECT day,kind,key,val,meta,prio FROM daily_bio WHERE day>=? ORDER BY day ASC', [c60]),
         q(`SELECT id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,src FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [Date.now() - 62 * D]),
-        q(`SELECT k,v FROM kv_cfg WHERE k IN ('price_quote','paywall_snooze','energy_cfg')`),
+        q(`SELECT k,v FROM kv_cfg WHERE k IN ('price_quote','paywall_snooze','energy_cfg','nutri_cfg')`),
         q('SELECT * FROM schedule WHERE day BETWEEN ? AND ? ORDER BY day ASC', [dOff(7), mE])
       ]);
       bioS.val = bio; sessS.val = sess;
@@ -485,6 +746,9 @@ export default function init(ctx) {
       const schTd = schMini.filter(r => r.kind !== 'meal' && r.day === td).sort((a, b) => (a.start_m ?? 9999) - (b.start_m ?? 9999));
       const cm = Object.fromEntries(cfgs.map(c => [c.k, c.v]));
       quoteS.val = J(cm.price_quote, null); pwSnooze.val = +(cm.paywall_snooze || 0);
+      nutriS.val = { ...DEF_NUTRI, ...J(cm.nutri_cfg, {}) };
+      const allMeals = bio.filter(b => b.kind === 'meal').map(r => ({ day: r.day, key: r.key, kcal: Math.round(r.val || 0), ...J(r.meta, {}) }));
+      mealTdS.val = allMeals.filter(m => m.day === td).sort((a, b) => (a.ts || 0) - (b.ts || 0));
 
       const prof = profS.val = readProf(), pG = prof.goals || {}, pP = prof.privacy || {}, pB = prof.bio || {};
       repMute = !!pP.reportMute;
@@ -540,6 +804,9 @@ export default function init(ctx) {
           for (const ml of meal7) {
             const sp = J(ml.spec, {}), kc = +sp.kcal || 0;
             if (kc >= 600 && sp.timeMin != null) tag('heavy_meal', bTs - (Date.parse(ml.day + 'T00:00:00Z') + nm(sp.timeMin) * 6e4), { key: 'meal', mid: ml.id, kcal: Math.round(kc) });
+          }
+          for (const lm of allMeals.filter(m => m.day >= dOff(7))) {
+            if (lm.kcal >= 600 && lm.ts > 0) tag('heavy_meal', bTs - lm.ts, { key: 'meal', mid: lm.key, kcal: lm.kcal });
           }
         }
         if (ls.length) db.batch(ls, ['daily_bio']).catch(() => {});
@@ -760,6 +1027,10 @@ export default function init(ctx) {
         ),
         isOwn ? Row('gap:4px', ...CTX.map(x => Btn(x, () => tCtx(x), { 'data-on': () => c.bio.ctx.includes(x), style: 'padding:1px 6px;font-size:11px' }))) : c.bio.ctx.length ? h.small(`Context: ${c.bio.ctx.join(', ')}`) : null
       ),
+      c.loggedMeals.length ? Card('padding:8px;display:grid;gap:4px;border-left:4px solid #10b981',
+        Row('justify-content:space-between', h.b(`Confirmed Meals (${c.loggedMeals.length})`), isOwn ? SBtn('Snap Meal', () => { sh?.close?.(); events.emit('cv:meal', { day, source: 'calendar' }); }) : null),
+        ...c.loggedMeals.map(m => h.small(`${m.label || 'Meal'} · ${m.kcal} kcal (P${m.tot?.p ?? 0} C${m.tot?.c ?? 0} F${m.tot?.f ?? 0})${m.algHits?.length ? ` · ⚠ ${m.algHits.join(',')}` : ''}`))
+      ) : null,
       c.meals.length ? Card('padding:8px;display:grid;gap:4px;border-left:4px solid #84cc16',
         Row('justify-content:space-between', h.b(`Meal Plan (${c.meals.length} · ${c.bio.planKcal || 0} kcal)`), SBtn('Open Planner', () => { sh?.close?.(); events.emit('nav:change', { view: 'nutri-plan', day }); })),
         ...c.meals.map(m => h.small(`${m.sp.timeMin != null ? fM(m.sp.timeMin) + ' · ' : ''}${m.sp.label || m.sp.slot || 'Meal'}${m.sp.leftoverOf ? ' [Leftover]' : ''} (${Math.round(m.sp.kcal || 0)} kcal · P${Math.round(m.sp.p || 0)}g)`))
@@ -838,75 +1109,7 @@ export default function init(ctx) {
     }));
   };
 
-  const renderCal = () => {
-    loadCal();
-    const shA = n => {
-      const a = cAnc.val, l = cLens.val;
-      cAnc.val = l === 'week' ? addD(a, n * 7) : l === 'agenda' ? addD(a, n * 28) : (d => (d.setUTCMonth(d.getUTCMonth() + n), iso(+d)))(new Date(Date.parse(a.slice(0, 7) + '-15T12:00:00Z')));
-      loadCal();
-    };
-    const pill = (p, cp = false) => {
-      const col = K_COL[p.kind] || '#64748b', dn = p.sp.status === 'done', sk = p.sp.status === 'skipped', t = p.sp.title || p.kind;
-      return h.div({
-        draggable: canPlan() && !dn, title: `${t} (${p.kind}${p.adaptReason ? ` · ${p.adaptReason}` : ''})`,
-        style: `font-size:${cp ? '9.5px' : '11px'};padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:${sk ? .45 : 1};border:${dn ? '1px solid ' + col : '1px dashed ' + col};background:${/^(deload|taper|race)$/.test(p.kind) ? col + '33' : 'transparent'};cursor:${canPlan() && !dn ? 'grab' : 'pointer'}`,
-        ondragstart: e => { if (!canPlan() || dn) return; dragR = p; e.dataTransfer?.setData('text/plain', p.id); e.stopPropagation(); },
-        ondragend: () => dragR = null,
-        onclick: e => { e.stopPropagation(); mvRow.val ? moveSch(mvRow.val, p.day) : openDay(p.day); }
-      }, `${dn ? '✓ ' : p.adaptReason ? '⚠ ' : ''}${t}`);
-    };
-    const dnEl = (s, cp = false) => h.div({ title: `${s.sport || s.kind} · ${s.load} AU`, style: `font-size:${cp ? '9.5px' : '11px'};padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:${K_COL[s.kind] || '#64748b'}`, onclick: e => { e.stopPropagation(); mvRow.val ? moveSch(mvRow.val, s.day) : openDay(s.day); } }, `${s.pr ? '★ ' : ''}${s.sport || s.kind}`);
-    const dropProps = (d, mPl) => ({ ondragover: e => mPl && dragR && e.preventDefault(), ondrop: e => { e.preventDefault(); if (dragR && mPl) { const r = dragR; dragR = null; moveSch(r, d.day); } }, onclick: () => mvRow.val ? moveSch(mvRow.val, d.day) : openDay(d.day) });
-
-    return G(10,
-      Card('padding:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap',
-        Row('gap:4px', Btn('‹', () => shA(-1), { style: 'padding:2px 8px' }), Btn('Today', () => { cAnc.val = iso(); loadCal(); }, { style: 'padding:2px 8px' }), Btn('›', () => shA(1), { style: 'padding:2px 8px' }), () => h.b({ style: 'margin-left:6px;font-size:13px' }, cLens.val === 'week' ? `${cRng.val.start.slice(5)}–${cRng.val.end.slice(5)}` : cAnc.val.slice(0, 7))),
-        Row('gap:4px', ...split('month week agenda').map(l => Btn(l[0].toUpperCase() + l.slice(1), () => { cLens.val = l; loadCal(); }, { 'data-on': () => cLens.val === l, style: 'padding:2px 8px;font-size:12px' })),
-          h.label({ style: 'font-size:11px;margin-left:4px' }, h.input({ type: 'checkbox', checked: () => cIncDone.val, onchange: e => cIncDone.val = e.target.checked }), ' Done'),
-          SBtn('.ics', () => exportIcs(cIncDone.val))
-        )
-      ),
-      () => mvRow.val ? Card('padding:6px 10px;border-color:var(--ac);display:flex;justify-content:space-between;align-items:center', h.small(`Tap target day to move "${J(mvRow.val.spec, {}).title || mvRow.val.kind}"`), SBtn('Cancel', () => mvRow.val = null)) : null,
-      () => shOff.val ? Card('padding:6px 10px;border-color:#f59e0b;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap',
-        h.small(`Moved "${shOff.val.title}" (${shOff.val.delta > 0 ? '+' : ''}${shOff.val.delta}d). Shift ${shOff.val.rows.length} remaining block item(s)?`),
-        Row('gap:4px', SBtn(`Shift ${shOff.val.delta > 0 ? '+' : ''}${shOff.val.delta}d`, () => applyBlkShift(shOff.val), { 'data-on': 'true' }), SBtn('Skip', () => shOff.val = null))
-      ) : null,
-      () => {
-        const l = cLens.val, ds = cDays.val, td = iso(), mk = cRng.val.monthKey, mPl = canPlan();
-        if (!ds.length) return Card('', h.small('Loading calendar…'));
-        if (l === 'month') return G(4,
-          h.div({ style: 'display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:11px;opacity:.7' }, ...MON.map(w => h.span(w))),
-          h.div({ style: 'display:grid;grid-template-columns:repeat(7,1fr);gap:3px' }, ...ds.map(d => {
-            const bg = d.projRec ? (d.projRec.avg >= 80 ? '#10b98114' : d.projRec.avg >= 55 ? '#f59e0b14' : '#ef444418') : 'transparent';
-            const bd = [d.bio.slpDip && 'Z↓', d.bio.hrvDip && 'H↓', d.bio.ctx[0]?.slice(0, 3), d.cycleLbl.includes('luteal') && 'Lu'].filter(Boolean);
-            return h.div({ style: `min-height:74px;padding:3px;border-radius:6px;background:${bg};border:${d.day === td ? '2px solid var(--ac)' : mvRow.val ? '1px dashed var(--ac)' : '1px solid #8883'};opacity:${d.day.slice(0, 7) === mk ? 1 : .45};display:grid;align-content:start;gap:2px;cursor:pointer;overflow:hidden`, ...dropProps(d, mPl) },
-              Row('justify-content:space-between;font-size:10px', h.b(d.day.slice(8)), h.small({ style: 'font-size:9px;opacity:.8' }, bd.join(' '))),
-              ...d.done.slice(0, 2).map(s => dnEl(s, true)), ...d.plan.slice(0, 2).map(p => pill(p, true)),
-              d.done.length + d.plan.length > 4 ? h.small({ style: 'font-size:9px;opacity:.7' }, `+${d.done.length + d.plan.length - 4}`) : null
-            );
-          }))
-        );
-        if (l === 'week') {
-          const mx = Math.max(60, ...ds.map(d => d.load));
-          return G(6, ...ds.map(d => Card(`padding:8px;display:grid;gap:6px;border:${d.day === td ? '2px solid var(--ac)' : mvRow.val ? '1px dashed var(--ac)' : ''};cursor:pointer`,
-            Row('justify-content:space-between;align-items:baseline', h.b(`${DAYS[dow(d.day)]} ${d.day.slice(5)}${d.day === td ? ' · Today' : ''}`), h.small([d.load && `${d.load} AU`, d.bio.slpH != null && `Sleep ${d.bio.slpH}h`, d.bio.hrvMs != null && `HRV ${d.bio.hrvMs}`, d.bio.planKcal != null && `Plan ${d.bio.planKcal}kcal`, d.projRec && `Rec ${d.projRec.avg}%`, d.bio.ctx.join('/')].filter(Boolean).join(' · '))),
-            d.load > 0 ? h.div({ style: 'height:6px;border-radius:3px;background:#8882;overflow:hidden' }, h.div({ style: `width:${Math.min(100, Math.round(d.load / mx * 100))}%;height:100%;background:var(--ac)` })) : null,
-            Row('gap:4px', ...d.done.map(s => dnEl(s)), ...d.plan.map(p => pill(p))),
-            // attach drop/click handlers via props workaround below
-          )));
-        }
-        const its = ds.filter(d => d.done.length || d.plan.length || d.bio.ctx.length || d.day === td);
-        return G(6, ...(its.length ? its.map(d => Card(`padding:8px;display:grid;gap:6px;border-color:${d.day === td ? 'var(--ac)' : ''}`,
-          h.div({ style: 'display:flex;justify-content:space-between;align-items:center;cursor:pointer', onclick: () => openDay(d.day) }, h.b(`${DAYS[dow(d.day)]} · ${d.day}${d.day === td ? ' (Today)' : ''}`), h.small(d.projRec ? `Proj Rec ${d.projRec.avg}%` : d.load ? `${d.load} AU` : d.bio.ctx.join(', '))),
-          G(4, ...d.done.map(s => dnEl(s)), ...d.plan.map(p => Row('justify-content:space-between', h.div({ style: 'flex:1;min-width:0' }, pill(p)), p.adaptReason && mPl ? Btn('Adapt', () => adaptItem(p, 'swap'), { style: 'padding:1px 6px;font-size:10px' }) : null)))
-        )) : [h.small({ class: 'pk-card' }, 'No scheduled or completed items in this window.')]));
-      }
-    );
-  };
-  // Patch week view cards with drag/drop handlers cleanly
   const renderCalendar = () => {
-    const root = renderCal();
-    // Re-implement week lens inside unified render to guarantee dropProps on week cards
     loadCal();
     const shA = n => { const a = cAnc.val, l = cLens.val; cAnc.val = l === 'week' ? addD(a, n * 7) : l === 'agenda' ? addD(a, n * 28) : (d => (d.setUTCMonth(d.getUTCMonth() + n), iso(+d)))(new Date(Date.parse(a.slice(0, 7) + '-15T12:00:00Z'))); loadCal(); };
     const pill = (p, cp = false) => {
@@ -1000,7 +1203,10 @@ export default function init(ctx) {
       h.div({ style: 'height:6px;border-radius:3px;background:#8882;overflow:hidden' }, h.div({ style: `width:${Math.min(100, Math.round((f.kcal || 0) / Math.max(1, t.kcal) * 100))}%;height:100%;background:var(--ac)` })),
       h.small(`P ${f.p || 0}/${t.p}g · C ${f.c || 0}/${t.c}g · F ${f.f || 0}/${t.f}g · Fiber ${f.fiber || 0}/${t.fiber}g${es.planToday ? ` · Plan ${es.planToday.kcal}kcal` : ''}`),
       Row('justify-content:space-between', h.small(`Beverages: ${fl.ml || 0} / ${t.fluidMl} ml (${Math.min(100, Math.round((fl.ml || 0) / Math.max(1, t.fluidMl) * 100))}%)`),
-        canOwn() ? Btn('+250ml', async e => { e.stopPropagation(); const n = (fl.ml || 0) + 250; await putBio(iso(), 'intake', 'fluid', n, { tempC: fl.tempC, rhPct: fl.rhPct }); ui.toast(`+250 ml beverage (${n} ml)`); }, { style: 'padding:1px 7px;font-size:11px' }) : null
+        canOwn() ? Row('gap:4px',
+          Btn('Snap Meal', e => { e.stopPropagation(); events.emit('cv:meal', { day: iso(), source: 'widget' }); }, { style: 'padding:1px 7px;font-size:11px', 'data-on': 'true' }),
+          Btn('+250ml', async e => { e.stopPropagation(); const n = (fl.ml || 0) + 250; await putBio(iso(), 'intake', 'fluid', n, { tempC: fl.tempC, rhPct: fl.rhPct }); ui.toast(`+250 ml beverage (${n} ml)`); }, { style: 'padding:1px 7px;font-size:11px' })
+        ) : null
       )
     );
   };
@@ -1019,9 +1225,17 @@ export default function init(ctx) {
       if (!canOwn()) return; const cu = enS.val.todayFluid, n = Math.max(0, (cu.ml || 0) + d);
       await putBio(iso(), 'intake', 'fluid', n, { tempC: tI.value !== '' ? +tI.value : cu.tempC, rhPct: rI.value !== '' ? +rI.value : cu.rhPct }); ui.toast(`Direct fluid: ${n} ml`);
     };
+    const scanBar = async () => {
+      if (!canOwn()) return;
+      const r = await mesh?.rpc?.('scan', 'barcodeScan', []).catch?.(() => null);
+      if (!r?.code) return ui.toast('Companion barcode scanner unavailable');
+      const gtin = `gtin:${r.code}`, hit = (await q(`SELECT * FROM catalog WHERE kind='food' AND (id=? OR swap_id=?) LIMIT 1`, [gtin, gtin]))[0];
+      if (hit) openMealConfirm({ proposals: [{ label: hit.name, grams: J(hit.spec, {}).refG || 100, conf: 1, resolvedId: hit.id }], src: 'barcode_confirmed' });
+      else ui.toast(`Scanned barcode ${r.code} — not in verified local catalog`);
+    };
     return G(12,
       () => {
-        const es = enS.val, t = es.target, c = es.cfg, ad = es.adaptive, isOwn = canOwn();
+        const es = enS.val, t = es.target, c = es.cfg, ad = es.adaptive, nc = nutriS.val, isOwn = canOwn();
         return Card('display:grid;gap:8px',
           Row('justify-content:space-between;align-items:baseline', h.b(`Daily Energy Target: ${t.kcal} kcal`), h.small(`BMR ${t.bmr} (${t.bmrModel === 'KM' ? `Katch-McArdle · ${es.bfSrc}` : 'Mifflin-St Jeor'}) · TDEE ${t.tdee}${es.wkAdherence != null ? ` · 7d Adh ${es.wkAdherence}%` : ''}`)),
           h.div({ style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px' }, ...[['Protein', t.p], [`Carbs${t.carbDay !== 'base' ? ` (${t.carbDay})` : ''}`, t.c], ['Fat', t.f], ['Fiber', t.fiber]].map(([l, v]) => Card('padding:6px', h.small(l), h.div(h.b(`${v}g`))))),
@@ -1037,12 +1251,37 @@ export default function init(ctx) {
             Row('margin-top:8px;font-size:13px', Sel([['m', 'Male'], ['f', 'Female']], c.sex, v => saveECfg({ sex: v })), h.label('Age ', h.input({ type: 'number', value: c.age, style: 'width:54px', onchange: e => saveECfg({ age: +e.target.value || 32 }) })), h.label('Height(cm) ', h.input({ type: 'number', value: c.hCm, style: 'width:62px', onchange: e => saveECfg({ hCm: +e.target.value || 175 }) })), h.label('Target W(kg) ', h.input({ type: 'number', step: '.5', value: c.targetW || '', placeholder: 'BMI>=30', style: 'width:70px', onchange: e => saveECfg({ targetW: e.target.value ? +e.target.value : null }) }))),
             Row('font-size:13px', Sel(ACT_F, v => Math.abs(c.actFactor - v) < .01, v => saveECfg({ actFactor: +v })), Sel(E_GOALS, c.goal, v => saveECfg({ goal: v, goalPct: v === 'fat_loss' ? -.15 : v === 'lean_gain' ? .1 : v === 'recomp' ? -.03 : 0 }, true)), h.label('Offset% ', h.input({ type: 'number', step: 1, min: -25, max: 15, value: Math.round((c.goalPct || 0) * 100), style: 'width:56px', onchange: e => saveECfg({ goalPct: (+e.target.value || 0) / 100 }) }))),
             Row('font-size:13px', Sel(E_MODS, c.modality, v => saveECfg({ modality: v })), Sel(DIETS, c.dietPref, v => saveECfg({ dietPref: v })), h.label(h.input({ type: 'checkbox', checked: c.carbCycle, onchange: e => saveECfg({ carbCycle: e.target.checked }) }), ' High-sRPE Carb Cycling (+15%)'))
+          )) : null,
+          isOwn ? h.details(h.summary('Vision Meal Capture & Allergen Alerts (EU-14 / FDA-9)'), G(6,
+            Row('margin-top:8px;font-size:12px',
+              Sel([['on-device', 'On-Device CV (default)'], ['zero-retention', 'Zero-Retention Endpoint']], nc.cvMode, v => saveNutriCfg({ cvMode: v })),
+              h.label(h.input({ type: 'checkbox', checked: !!nc.savePhoto, onchange: e => saveNutriCfg({ savePhoto: e.target.checked, zeroRetention: !e.target.checked }) }), ' Save confirmed meal photos')
+            ),
+            h.small('My Allergens (highlighted red on confirmation sheet):'),
+            Row('gap:4px', ...ALG_CODES.map(a => Btn(a, () => { const cur = nc.allergens || [], nx = cur.includes(a) ? cur.filter(x => x !== a) : [...cur, a]; saveNutriCfg({ allergens: nx }); }, { 'data-on': () => (nc.allergens || []).includes(a), style: 'padding:1px 6px;font-size:11px' })))
           )) : null
         );
       },
       () => canOwn() ? Card('display:grid;gap:8px',
-        Row('justify-content:space-between', h.b(`Today's Food Log (${enS.val.todayFood.kcal || 0} kcal)`), SBtn('Scan Barcode', async () => { const r = await mesh?.rpc?.('scan', 'barcodeScan', []).catch?.(() => null); ui.toast(r?.code ? `Scanned barcode ${r.code} — enter nutrition values` : 'Companion barcode scanner unavailable'); })),
-        Row('', kI, pI, cI, fI, fbI, h.label({ style: 'font-size:12px' }, cChk, ' Complete day'), Btn('+ Add', () => logF(true), { 'data-on': 'true' }), Btn('Set Total', () => logF(false)))
+        Row('justify-content:space-between', h.b(`Today's Food Log (${enS.val.todayFood.kcal || 0} kcal)`),
+          Row('gap:4px',
+            SBtn('Snap Meal', () => events.emit('cv:meal', { day: iso(), source: 'energy-hub' }), { 'data-on': 'true' }),
+            SBtn('Log Verified', () => openMealConfirm({ proposals: [], src: 'catalog_confirmed' })),
+            SBtn('Scan Barcode', scanBar)
+          )
+        ),
+        () => {
+          const ms = mealTdS.val; if (!ms.length) return null;
+          return G(4, ...ms.map(m => Card('padding:6px 8px;display:grid;gap:3px;border-left:3px solid #10b981',
+            Row('justify-content:space-between;font-size:12px',
+              h.span(h.b(`${m.label || 'Meal'} · ${m.kcal} kcal`), h.small(` [${m.src || 'confirmed'}]`)),
+              SBtn('×', () => deleteMeal(m.day, m.key), { title: 'Delete confirmed meal' })
+            ),
+            h.small((m.items || []).map(i => `${i.name} ${i.g}g`).join(' · ')),
+            m.algHits?.length ? h.small({ style: 'color:#ef4444' }, `⚠ Allergen hit: ${m.algHits.join(', ')}`) : null
+          )));
+        },
+        h.details(h.summary('Quick Manual Macro Override'), Row('margin-top:6px', kI, pI, cI, fI, fbI, h.label({ style: 'font-size:12px' }, cChk, ' Complete day'), Btn('+ Add', () => logF(true), { 'data-on': 'true' }), Btn('Set Total', () => logF(false))))
       ) : h.small({ class: 'pk-card' }, 'Read-only nutrition view — intake logging disabled.')
     );
   };
@@ -1275,13 +1514,14 @@ export default function init(ctx) {
     if (now < wS) { const tr = ns.troughHr == null ? Math.round(avg) : Math.min(ns.troughHr, Math.round(avg)); if (tr !== ns.troughHr) nsS.val = { ...ns, troughHr: tr }; }
     else if (now < ns.deadlineTs && ns.troughHr != null && avg >= ns.troughHr + 5) fireAl('arousal_hr');
   });
+  events.on('meal:proposed', payload => openMealConfirm(payload));
   events.on('db:changed', t => {
     if (t.some(x => x === '*' || x === 'vault_items')) entRev.val++;
     if (t.some(x => /^(\*|daily_bio|sessions|schedule|kv_cfg|profile|vault_items)$/.test(x))) recompute(), loadCal();
   });
   events.on('nutrition:plan', () => (recompute(), loadCal()));
   events.on('entitle:changed', () => entRev.val++);
-  events.on('backup:restored', () => (entRev.val++, recompute(), loadCal()));
+  events.on('backup:restored', () => (entRev.val++, foodSeeded = false, seedFoods(), recompute(), loadCal()));
   events.on('biometrics:daily', async d => { await recompute(); loadCal(); d?.kind !== 'hrv' ? propHrv(false) : rJit('morning_hrv', 'acted', { via: 'sync' }); });
   events.on('wearable:sync', async () => { await recompute(); loadCal(); propHrv(false); });
   events.on('training:load', async d => {
@@ -1292,8 +1532,12 @@ export default function init(ctx) {
   });
   events.on('notify:action', onNotif); events.on('native:action', onNotif);
 
-  const dispose = () => { cClk?.(); cClk = null; clrRec(); stopNS(); dragR = null; };
-  defer(dispose); recompute();
+  const dispose = () => {
+    cClk?.(); cClk = null; clrRec(); stopNS(); dragR = null;
+    for (const u of tempUrls) try { URL.revokeObjectURL(u); } catch {}
+    tempUrls.clear();
+  };
+  defer(dispose); seedFoods(); recompute();
 
   return {
     facets: [
