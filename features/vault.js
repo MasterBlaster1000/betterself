@@ -9,7 +9,7 @@
 * - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
 * - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
 * - Secures progress photos (`vault_items` `kind='photo'`) behind owner RBAC (`VAULT_SEC`), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle (`privacy.photoBackup`).
-* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`, `rbac_keypair`, and `active_role_sess`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`, `rbac_keypair`, and `active_role_sess`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries (including upcoming `race` and `taper` milestones from `schedule`) as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
 * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
  */
 export default function init(ctx) {
@@ -1463,10 +1463,11 @@ export default function init(ctx) {
 
   const buildClinicianHtml = async days => {
     if (!can(PERM.READ_BIO | PERM.READ_SESS)) throw new Error('Insufficient permissions for summary');
-    const cutTs = Date.now() - days * 864e5, cutDay = new Date(cutTs).toISOString().slice(0, 10);
-    const [bio, sess] = await Promise.all([
+    const now = Date.now(), cutTs = now - days * 864e5, cutDay = new Date(cutTs).toISOString().slice(0, 10), today = new Date(now).toISOString().slice(0, 10);
+    const [bio, sess, schedRows] = await Promise.all([
       db.query(`SELECT day,kind,key,val,meta FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cutDay]).catch(() => []),
-      db.query(`SELECT day,sport,kind,dur_s,srpe,trimp,metrics FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => [])
+      db.query(`SELECT day,sport,kind,dur_s,srpe,trimp,metrics FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => []),
+      db.query(`SELECT day,kind,spec FROM schedule WHERE kind IN ('race','taper') AND day>=? ORDER BY day ASC`, [today]).catch(() => [])
     ]);
     const avg = arr => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) : '—';
     const hrvVals = bio.filter(b => b.kind === 'hrv' && b.val != null).map(b => Math.exp(b.val));
@@ -1476,24 +1477,38 @@ export default function init(ctx) {
     for (const s of sess) dayLoad.set(s.day, (dayLoad.get(s.day) || 0) + (s.srpe || s.trimp || (s.dur_s || 0) / 60));
     let ew7 = 0, ew28 = 0;
     for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), v = dayLoad.get(d) || 0;
+      const d = new Date(now - i * 864e5).toISOString().slice(0, 10), v = dayLoad.get(d) || 0;
       ew7 += (2 / 8) * (v - ew7); ew28 += (2 / 29) * (v - ew28);
     }
-    const wkLoad = [...dayLoad.entries()].filter(([d]) => d >= new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)).reduce((a, [, v]) => a + v, 0);
+    const wkLoad = [...dayLoad.entries()].filter(([d]) => d >= new Date(now - 7 * 864e5).toISOString().slice(0, 10)).reduce((a, [, v]) => a + v, 0);
     const rowsHtml = sess.slice(0, 60).map(s => `<tr><td>${esc(s.day)}</td><td>${esc(s.sport || s.kind)}</td><td>${Math.round((s.dur_s || 0) / 60)}m</td><td>${(s.srpe || s.trimp || 0).toFixed(0)}</td></tr>`).join('');
+    const msList = [];
+    for (const r of schedRows) {
+      let sp = {};
+      try { sp = JSON.parse(r.spec || '{}'); } catch {}
+      if (sp.status === 'skipped' || sp.status === 'done') continue;
+      const title = sp.title || (r.kind === 'race' ? 'Target Race' : 'Taper');
+      const prev = sp.blockId && msList.find(m => m.kind === r.kind && m.blockId === sp.blockId && m.title === title);
+      if (prev) prev.end = r.day;
+      else msList.push({ start: r.day, end: r.day, kind: r.kind, title, blockId: sp.blockId || '' });
+    }
+    const msHtml = msList.length
+      ? `<h2>Upcoming Race &amp; Taper Milestones</h2><table><thead><tr><th>Date</th><th>Type</th><th>Milestone</th></tr></thead><tbody>${msList.map(m => `<tr><td>${esc(m.start)}${m.end !== m.start ? ` – ${esc(m.end)}` : ''}</td><td>${esc(m.kind)}</td><td>${esc(m.title)}</td></tr>`).join('')}</tbody></table>`
+      : '';
     return `<!doctype html><html><head><meta charset="utf-8"><title>Clinician Summary (${days}d)</title><style>
 body{font:13px/1.5 system-ui,sans-serif;max-width:760px;margin:24px auto;color:#111}
+h2{font-size:14px;margin:16px 0 4px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}.box{border:1px solid #ccc;border-radius:8px;padding:10px}
 table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left}
 @media print{body{margin:0;max-width:none}.box{break-inside:avoid}}
 </style></head><body><h1>Athlete Health & Load Summary (${days} Days)</h1>
-<p>Generated ${new Date().toISOString().slice(0, 10)} · Read-only local export${isGuest() ? ' (Guest Preview)' : activeRole.val !== 'owner' ? ` (${esc(activeRole.val)})` : ''}</p>
+<p>Generated ${today} · Read-only local export${isGuest() ? ' (Guest Preview)' : activeRole.val !== 'owner' ? ` (${esc(activeRole.val)})` : ''}</p>
 <div class="grid">
 <div class="box"><b>HRV / RHR</b><br>${avg(hrvVals)} ms · ${avg(rhrVals)} bpm</div>
 <div class="box"><b>Sleep / SCS</b><br>${avg(slpVals)} h · SCS ${state.sleepScs?.scs ?? '—'}</div>
 <div class="box"><b>7d Load</b><br>${wkLoad.toFixed(0)} AU</div>
 <div class="box"><b>EWMA 7d / 28d</b><br>${ew7.toFixed(1)} / ${ew28.toFixed(1)}</div>
-</div><table><thead><tr><th>Date</th><th>Modality</th><th>Duration</th><th>Load</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="4">No sessions in range</td></tr>'}</tbody></table></body></html>`;
+</div><table><thead><tr><th>Date</th><th>Modality</th><th>Duration</th><th>Load</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="4">No sessions in range</td></tr>'}</tbody></table>${msHtml}</body></html>`;
   };
 
   const exportClinician = async (asPdf = false) => {
