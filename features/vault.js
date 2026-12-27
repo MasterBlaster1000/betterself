@@ -1,18 +1,19 @@
 /**
- * @fileoverview Vault, Identity, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
- * - Verifies offline cryptographic `pck1.<claims>.<sig>` capability grants (`Ed25519` / `ECDSA P-256` against `#app` `entitlementPubKey`) and StoreKit 2 / Google Play Billing companion transactions in `vault_items(kind='grant')`, computes P2P CRDT grant unions with offline grace windows (`exp + grace`), ingests `#grant=` / `#role=` URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
- * - Enforces bitmask Role-Based Access Control (`owner`, `coach`, `clinician_ro`, `member`, `guest`) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed `clinician_ro` (free) and `coach` (`role:mint` gated) delegation links stored in `vault_items(kind='role')`.
- * - Hosts the non-hostile Contextual Paywall Sheet (`paywall:open`) with Workout-Active Immunity (`cardioActive` / `kineActive` / `strWid`), 24-hour soft-teaser snoozing (`kv_cfg('paywall_snooze')`), offline `pck1` license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (`billing.catalog`/`purchase`/`restore` with `allowExternalLink` compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (`kv_cfg('price_quote')`), and (3) offline deterministic 12-currency `Intl` timezone/locale PPP estimation.
- * - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
- * - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
- * - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
- * - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
- * - Secures progress photos (`vault_items` `kind='photo'`) behind owner RBAC (`VAULT_SEC`), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle.
- * - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc` and `rbac_keypair`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
- * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
+* @fileoverview Vault, Identity, Master Profile & Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+* - Manages the version-1 Master Profile (`kv_cfg('profile')`, `state.profile`, `ctx.profile`), launches a 2-step (<20s) Day-0 onboarding modal when `!state.profile.persona` (Persona, Units, optional 60d wearable backfill, skippable birth year + equipment preset with `'day0'` provenance and Tanaka `'default'` HRmax bootstrap), exposes a collapsible `"Master Profile"` editor with provenance badges (`wearable`/`passive`/`manual`/`jit`/`day0`/`default`), and monitors 30d+ session history on `db:changed` (`sessions`) to trigger `ctx.profile.propose('persona', ...)` when >35% of recent sessions fall outside the current persona focus.
+* - Verifies offline cryptographic `pck1.<claims>.<sig>` capability grants (`Ed25519` / `ECDSA P-256` against `#app` `entitlementPubKey`) and StoreKit 2 / Google Play Billing companion transactions in `vault_items(kind='grant')`, computes P2P CRDT grant unions with offline grace windows (`exp + grace`), ingests `#grant=` / `#role=` URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
+* - Enforces bitmask Role-Based Access Control (`owner`, `coach`, `clinician_ro`, `member`, `guest`) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed `clinician_ro` (free) and `coach` (`role:mint` gated) delegation links stored in `vault_items(kind='role')`.
+* - Hosts the non-hostile Contextual Paywall Sheet (`paywall:open`) with Workout-Active Immunity (`cardioActive` / `kineActive` / `strWid`), 24-hour soft-teaser snoozing (`kv_cfg('paywall_snooze')`), offline `pck1` license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (`billing.catalog`/`purchase`/`restore` with `allowExternalLink` compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (`kv_cfg('price_quote')`), and (3) offline deterministic 12-currency `Intl` timezone/locale PPP estimation.
+* - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
+* - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, 12-muscle soreness data, and a canonical `kv_cfg('profile')` row.
+* - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
+* - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
+* - Secures progress photos (`vault_items` `kind='photo'`) behind owner RBAC (`VAULT_SEC`), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle (`privacy.photoBackup`).
+* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`, `rbac_keypair`, and `active_role_sess`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+* - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, config, db, assets, mesh, share, entitle, can: ctxCan, prefs, guest, notify, sched, jitai, events, ui, url, defer } = ctx;
+  const { van, state, capabilities, config, db, assets, mesh, share, entitle, can: ctxCan, prefs, guest, notify, sched, jitai, profile, events, ui, url, defer } = ctx;
   const { tags: h, state: vState } = van;
   const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -44,6 +45,27 @@ export default function init(ctx) {
     'role:mint': ['Unlock Coach Hosting & Delegation', 'Create private P2P cohorts, mint signed Coach write-plan access links, and host cooperative team leaderboards. (Joining an invited cohort is free.)'],
     'opt-in:social': ['Unlock Cohort Social Pack', 'Host P2P cohort rooms, shared team schedules, and cooperative consistency leagues.']
   };
+  const DEF_PROFILE = {
+    v: 1,
+    persona: null,
+    units: 'metric',
+    bio: { birthYear: null, sex: null, kg: null, cm: null, cycleTrack: null },
+    hr: { max: null, rhr: null, lthr: null, model: 'tanaka', zones: null },
+    train: {
+      exp: null, split: 'full', format: 'circuit', tone: 'calm',
+      durMin: 30, tempoBpm: 100, equip: null, injuries: null, calibrated: false
+    },
+    goals: { steps: 8000, sleepMin: 480, wakeTargetMin: null, streak: true },
+    privacy: { cohortShare: false, photoBackup: false, reportMute: false },
+    _meta: {}
+  };
+  const EQUIP_OPTS = ['bw', 'db', 'kb', 'barbell', 'pullup', 'bench', 'gym'];
+  const INJURY_OPTS = ['none', 'knee', 'shoulder', 'low_back', 'ankle', 'wrist'];
+  const EQUIP_PRESETS = {
+    Bodyweight: ['bw'],
+    'Home DB/KB': ['bw', 'db', 'kb'],
+    'Full Gym': ['bw', 'db', 'kb', 'barbell', 'pullup', 'bench', 'gym']
+  };
   const DEF_NOTIF = { ch: { inapp: 1, web: 1, native: 1, mesh: 1 }, dailyCap: 3, quiet: [1320, 420], autoSleep: 1, dnd: 0, webhook: '' };
   const DEF_QUIET = { startM: 1320, endM: 420, syncSleep: true, bufferM: 15, autoShift: true, allow: ['wake_alarm', 'race'] };
   const DEF_JITAI = { capDay: 2, minGapMin: 180, quietStart: 1320, quietEnd: 420, paused: false, fired: { day: '', n: 0, ts: 0 } };
@@ -66,6 +88,28 @@ export default function init(ctx) {
     return typeof g === 'object' && g !== null && 'val' in g ? g.val : g;
   };
   const isGuest = () => !!guestVal();
+  const profileVal = () => {
+    const p = state.profile;
+    return p && typeof p === 'object' && 'val' in p ? p.val : p;
+  };
+  const getP = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
+  const setP = (o, p, v) => {
+    const ks = p.split('.'), k = ks.pop();
+    ks.reduce((a, c) => (a[c] ??= {}), o)[k] = v;
+  };
+  const mergeProf = raw => {
+    const base = structuredClone(DEF_PROFILE);
+    if (!raw || typeof raw !== 'object') return base;
+    return {
+      ...base, ...raw,
+      bio: { ...base.bio, ...(raw.bio || {}) },
+      hr: { ...base.hr, ...(raw.hr || {}) },
+      train: { ...base.train, ...(raw.train || {}) },
+      goals: { ...base.goals, ...(raw.goals || {}) },
+      privacy: { ...base.privacy, ...(raw.privacy || {}) },
+      _meta: { ...(raw._meta || {}) }
+    };
+  };
   const defPersona = () => (PERSONAS[config?.guest?.defaultPersona] ? config.guest.defaultPersona : 'Holistic Health');
   const setPref = (k, v) => (prefs?.set ? prefs.set(k, v) : localStorage.setItem(k, JSON.stringify(v)));
 
@@ -91,12 +135,16 @@ export default function init(ctx) {
     };
   };
 
+  const profState = vState(mergeProf(profileVal()));
   const quota = vState({ sqliteBytes: 0, mediaBytes: 0, usage: 0, quota: 1 });
   const jitaiCfg = vState({ ...DEF_JITAI }), jitaiMem = vState({});
   const authCreds = vState([]), authCaps = vState({}), authSess = vState(null), hasPrfRoom = vState(false);
   const pinHash = vState(''), photoBak = vState(false), unlocked = vState(false);
   const photos = vState([]), cmpA = vState(''), cmpB = vState(''), split = vState(50), summaryDays = vState(30);
   const pickedPersona = vState(defPersona()), welcomeDismissed = vState(false);
+
+  const day0Step = vState(1), day0Persona = vState(defPersona()), day0Units = vState('metric');
+  const day0By = vState(''), day0Equip = vState('Home DB/KB'), day0Syncing = vState(false);
 
   const entitledSet = vState(new Set()), planTier = vState('free'), planMeta = vState({ exp: 0, inGrace: false, count: 0 });
   const activeRole = vState('owner'), roleSess = vState(null), issuedRoles = vState([]), roleDays = vState(30);
@@ -105,7 +153,8 @@ export default function init(ctx) {
 
   const photoUrls = new Map();
   let secretBuf = '', vaultKey = null, prfRoomSecret = '', encTokensRaw = '', rbacKeyRaw = '', condAbort = null;
-  let paywallDlg = null, roleDlg = null, pairDlg = null;
+  let paywallDlg = null, roleDlg = null, pairDlg = null, day0Dlg = null;
+  let lastAppliedPersona = null, evoBusy = false, lastEvoSig = '';
 
   const rand = n => crypto.getRandomValues(new Uint8Array(n));
   const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf instanceof ArrayBuffer ? buf : buf.buffer ? buf.subarray?.(0) || buf : buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -123,6 +172,58 @@ export default function init(ctx) {
     const s = roleSess.val;
     if (s?.exp && Date.now() / 1000 > s.exp) return false;
     return ((ROLE_MASK[activeRole.val] ?? 255) & mask) === mask;
+  };
+
+  const getProf = () => profState.val || mergeProf(profileVal());
+  const syncProfState = p => {
+    profState.val = p;
+    try {
+      if (state.profile && typeof state.profile === 'object' && 'val' in state.profile) state.profile.val = p;
+      else state.profile = p;
+    } catch {}
+  };
+
+  const profPatch = async (updates, src = 'manual') => {
+    if (!isGuest() && !can(PERM.WRITE_OWN)) return ui.toast('Read-only delegated view');
+    if (profile?.patch) {
+      await profile.patch(updates, src);
+      profState.val = mergeProf(profileVal());
+    } else {
+      const p = structuredClone(getProf()), now = Date.now();
+      p._meta = p._meta || {};
+      for (const [path, val] of Object.entries(updates)) {
+        setP(p, path, val);
+        p._meta[path] = { ts: now, src, snoozeUntil: 0 };
+      }
+      syncProfState(p);
+      await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('profile',?)`, [JSON.stringify(p)], ['kv_cfg', 'profile']);
+    }
+    if ('privacy.photoBackup' in updates) photoBak.val = !!updates['privacy.photoBackup'];
+    if ('persona' in updates && updates.persona) {
+      pickedPersona.val = updates.persona;
+      lastAppliedPersona = updates.persona;
+    }
+  };
+
+  const profPropose = (path, nextVal, reason, prio = 3) => {
+    if (isGuest() || !can(PERM.WRITE_OWN)) return;
+    profile?.propose?.(path, nextVal, reason, prio);
+  };
+
+  const provBadge = (p, path) => {
+    const src = p?._meta?.[path]?.src;
+    if (!src) return null;
+    const col = src === 'wearable' ? '#0284c7' : src === 'passive' ? '#10b981' : src === 'default' ? '#64748b' : '#8b5cf6';
+    const ts = p._meta[path].ts;
+    const title = ts ? `${src} · ${new Date(ts).toISOString().slice(0, 10)}` : src;
+    return h.small({ title, style: `font-size:10px;padding:1px 5px;border-radius:999px;background:${col}22;color:${col};border:1px solid ${col}44;white-space:nowrap` }, src);
+  };
+
+  const tanakaFromYear = by => {
+    const yr = Number(by);
+    if (!Number.isFinite(yr) || yr < 1920 || yr > 2015) return null;
+    const age = new Date().getUTCFullYear() - yr;
+    return age >= 10 && age <= 105 ? Math.round(208 - 0.7 * age) : null;
   };
 
   const derToRawP256 = der => {
@@ -616,7 +717,8 @@ export default function init(ctx) {
   const seedGuest = async (targetDb = db, persona = pickedPersona.val || defPersona()) => {
     let s = 42;
     const rnd = () => ((s = (s + 0x6d2b79f5) | 0, Math.imul(s ^ (s >>> 15), 1 | s)) >>> 0) / 4294967296;
-    const now = Date.now(), dayStr = d => new Date(now + d * 864e5).toISOString().slice(0, 10);
+    const now = Date.now(), yrNow = new Date(now).getUTCFullYear();
+    const dayStr = d => new Date(now + d * 864e5).toISOString().slice(0, 10);
     const isRunner = persona === 'Runner', isLifter = persona === 'Strength Lifter';
     const stmts = [
       [`DELETE FROM sessions WHERE src='seed'`, []],
@@ -744,10 +846,32 @@ export default function init(ctx) {
     stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_iv_1', 'interval', '6x3m VO2 Cruise', 'quads,calves', 'none', '', '{"steps":"6x(180@4:Work,90@2:Rest)"}']]);
     stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_tpl_1', 'tpl', 'Upper / Lower Prime', 'quads,chest,lats', 'barbell,dumbbell', '', '{"sets":[["bb_flat_press",4,6],["bb_back_squat",4,5],["db_row",3,8]]}']]);
     stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`, ['seed_sch_1', dayStr(1), isLifter ? 'strength' : 'cardio', isLifter ? 'seed_tpl_1' : 'seed_iv_1', '{"src":"seed"}']]);
-    stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['cardio_prof', '{"age":32,"rhr":51,"hrMax":186,"lthr":171,"model":"karvonen"}']]);
-    stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['kine_cfg', '{"calibrated":true,"split":"upper_lower","tone":"concise","durMin":35,"bwKg":76.2,"bpm":60,"equip":["barbell","dumbbell","pullup_bar"],"injuries":[]}']]);
 
-    await targetDb.batch(stmts, ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg']);
+    const seedProf = {
+      v: 1,
+      persona,
+      units: 'metric',
+      bio: { birthYear: yrNow - 32, sex: null, kg: 76.2, cm: 178, cycleTrack: null },
+      hr: { max: 186, rhr: 51, lthr: 171, model: 'karvonen', zones: null },
+      train: {
+        exp: isLifter ? 'int' : 'novice', split: 'upper_lower', format: 'circuit', tone: 'concise',
+        durMin: 35, tempoBpm: 60, equip: ['bw', 'db', 'barbell', 'pullup'], injuries: [], calibrated: true
+      },
+      goals: { steps: 8000, sleepMin: 480, wakeTargetMin: 430, streak: true },
+      privacy: { cohortShare: false, photoBackup: false, reportMute: false },
+      _meta: {
+        persona: { ts: now, src: 'day0', snoozeUntil: 0 },
+        'bio.birthYear': { ts: now, src: 'day0', snoozeUntil: 0 },
+        'bio.kg': { ts: now, src: 'wearable', snoozeUntil: 0 },
+        'hr.rhr': { ts: now, src: 'wearable', snoozeUntil: 0 },
+        'hr.max': { ts: now, src: 'passive', snoozeUntil: 0 },
+        'hr.lthr': { ts: now, src: 'passive', snoozeUntil: 0 },
+        'train.equip': { ts: now, src: 'day0', snoozeUntil: 0 }
+      }
+    };
+    stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['profile', JSON.stringify(seedProf)]]);
+
+    await targetDb.batch(stmts, ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg', 'profile']);
   };
 
   const enterGuest = async (persona = pickedPersona.val || defPersona()) => {
@@ -1063,6 +1187,7 @@ export default function init(ctx) {
     paywallDlg?.close?.(); paywallDlg = null;
     roleDlg?.close?.(); roleDlg = null;
     pairDlg?.close?.(); pairDlg = null;
+    day0Dlg?.close?.(); day0Dlg = null;
     secretBuf = ''; vaultKey = null; prfRoomSecret = ''; encTokensRaw = ''; rbacKeyRaw = ''; hasPrfRoom.val = false;
     unlocked.val = false; clearPhotoUrls(); photos.val = [];
     if (state.auth) state.auth = { ...state.auth, unlocked: false, accessToken: null };
@@ -1121,12 +1246,46 @@ export default function init(ctx) {
     await saveNotifCfg({ ch: { [key]: checked ? 1 : 0 } });
   };
 
-  const loadCfg = async () => {
-    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state','auth_creds','auth_session','auth_tokens_enc')`).catch(() => []);
+  const applyPersona = async (name, { silentGate = false, skipPatch = false } = {}) => {
+    if (!PERSONAS[name]) return;
+    const [packs, widgets] = PERSONAS[name];
+    const execApply = async () => {
+      pickedPersona.val = name;
+      lastAppliedPersona = name;
+      for (const p of PACKS) {
+        const want = isGuest() || (packs.includes(p) && hasCap(p === 'opt-in:social' && state.cohortId ? 'cohort:access' : p));
+        await window.pocketPlug?.togglePack?.(p, want);
+      }
+      setPref('home_widgets', { order: widgets, hidden: [] });
+      if (!skipPatch) await profPatch({ persona: name }, 'manual');
+      if (isGuest()) await seedGuest(db, name);
+      ui.toast(`Applied ${name} preset${isGuest() ? ' (re-seeded 45d demo)' : ''}`);
+    };
+    if (!silentGate && !isGuest() && packs.includes('opt-in:pro-lab') && !hasCap('opt-in:pro-lab')) {
+      setPref('home_widgets', { order: widgets, hidden: [] });
+      return gateCap('opt-in:pro-lab', { src: 'persona_power' }, execApply);
+    }
+    await execApply();
+  };
+
+  const loadCfg = async (resetIfMissing = false) => {
+    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('profile','pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state','auth_creds','auth_session','auth_tokens_enc')`).catch(() => []);
     const map = Object.fromEntries(rows.map(r => [r.k, r.v]));
     const ownerOk = !isGuest() && activeRole.val === 'owner';
+
+    let rawProf = null;
+    try { rawProf = map.profile ? JSON.parse(map.profile) : null; } catch {}
+    const mergedP = rawProf ? mergeProf(rawProf) : resetIfMissing ? mergeProf(null) : mergeProf(profileVal());
+    if (rawProf?.privacy?.photoBackup == null && map.photo_backup === '1') mergedP.privacy.photoBackup = true;
+    const prevApplied = lastAppliedPersona;
+    syncProfState(mergedP);
+    if (mergedP.persona) {
+      pickedPersona.val = mergedP.persona;
+      if (prevApplied === null) lastAppliedPersona = mergedP.persona;
+    }
+
     pinHash.val = ownerOk ? (map.pin_hash || '') : '';
-    photoBak.val = ownerOk && map.photo_backup === '1';
+    photoBak.val = ownerOk && !!mergedP.privacy.photoBackup;
     encTokensRaw = ownerOk ? (map.auth_tokens_enc || '') : '';
     try { authCreds.val = ownerOk ? (map.auth_creds ? JSON.parse(map.auth_creds) : []) : []; } catch { authCreds.val = []; }
     try { authSess.val = ownerOk ? (map.auth_session ? JSON.parse(map.auth_session) : null) : null; } catch { authSess.val = null; }
@@ -1143,6 +1302,53 @@ export default function init(ctx) {
     try { jitaiMem.val = { ...(jitai?.state || {}), ...(map.jitai_state ? JSON.parse(map.jitai_state) : {}) }; } catch {}
     await loadEntitlementsAndRoles();
     await syncAuthState();
+
+    if (!isGuest() && can(PERM.WRITE_OWN) && prevApplied !== null && mergedP.persona && mergedP.persona !== prevApplied && mergedP._meta?.persona?.src === 'passive') {
+      await applyPersona(mergedP.persona, { silentGate: true, skipPatch: true });
+    }
+  };
+
+  const checkPersonaEvolution = async () => {
+    if (evoBusy || isGuest() || !can(PERM.WRITE_OWN) || state.cardioActive || state.kineActive || state.strWid) return;
+    const cur = getProf().persona;
+    if (!cur || cur === 'Power User' || !PERSONAS[cur]) return;
+    evoBusy = true;
+    try {
+      const rows = await db.query(`SELECT ts,kind FROM sessions WHERE kind IN ('cardio','strength','kine') AND src!='seed' ORDER BY ts ASC`).catch(() => []);
+      if (rows.length < 8) return;
+      const now = Date.now(), sig = `${cur}:${rows.length}:${rows[rows.length - 1]?.ts || 0}`;
+      if (sig === lastEvoSig || now - Number(rows[0].ts || now) < 30 * 864e5) return;
+      lastEvoSig = sig;
+      const recent = rows.filter(r => Number(r.ts || 0) >= now - 30 * 864e5), tot = recent.length;
+      if (tot < 6) return;
+      let cardio = 0, strength = 0, kine = 0;
+      for (const r of recent) {
+        if (r.kind === 'cardio') cardio++;
+        else if (r.kind === 'strength') strength++;
+        else if (r.kind === 'kine') kine++;
+      }
+      let suggested = null, pct = 0;
+      if (cur === 'Runner') {
+        const out = strength + kine;
+        if (out / tot > 0.35) {
+          pct = Math.round((out / tot) * 100);
+          suggested = strength / tot >= 0.25 && cardio / tot >= 0.25 ? 'Power User' : strength >= kine ? 'Strength Lifter' : 'Holistic Health';
+        }
+      } else if (cur === 'Strength Lifter') {
+        const out = cardio + kine;
+        if (out / tot > 0.35) {
+          pct = Math.round((out / tot) * 100);
+          suggested = cardio / tot >= 0.25 && strength / tot >= 0.25 ? 'Power User' : cardio >= kine ? 'Runner' : 'Holistic Health';
+        }
+      } else if (cur === 'Holistic Health') {
+        if (cardio / tot > 0.55) { suggested = 'Runner'; pct = Math.round((cardio / tot) * 100); }
+        else if (strength / tot > 0.55) { suggested = 'Strength Lifter'; pct = Math.round((strength / tot) * 100); }
+        else if (cardio / tot >= 0.25 && strength / tot >= 0.25 && kine / tot < 0.2) { suggested = 'Power User'; pct = Math.round(((cardio + strength) / tot) * 100); }
+      }
+      if (suggested && suggested !== cur) {
+        profPropose('persona', suggested, `${pct}% of your last 30d sessions fall outside ${cur} — switch preset to ${suggested}?`, 3);
+      }
+    } finally { evoBusy = false; }
   };
 
   const loadPhotos = async () => {
@@ -1307,25 +1513,6 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     gateCap(reqCap, { src: 'vault_pack' }, () => window.pocketPlug?.togglePack?.(p, true));
   };
 
-  const applyPersona = async name => {
-    const [packs, widgets] = PERSONAS[name];
-    const execApply = async () => {
-      pickedPersona.val = name;
-      for (const p of PACKS) {
-        const want = isGuest() || (packs.includes(p) && hasCap(p === 'opt-in:social' && state.cohortId ? 'cohort:access' : p));
-        await window.pocketPlug?.togglePack?.(p, want);
-      }
-      setPref('home_widgets', { order: widgets, hidden: [] });
-      if (isGuest()) await seedGuest(db, name);
-      ui.toast(`Applied ${name} preset${isGuest() ? ' (re-seeded 45d demo)' : ''}`);
-    };
-    if (!isGuest() && packs.includes('opt-in:pro-lab') && !hasCap('opt-in:pro-lab')) {
-      setPref('home_widgets', { order: widgets, hidden: [] });
-      return gateCap('opt-in:pro-lab', { src: 'persona_power' }, execApply);
-    }
-    await execApply();
-  };
-
   const openPairModal = () => {
     if (!can(PERM.VAULT_SEC)) return ui.toast('Pairing requires owner vault');
     const rIn = h.input({ placeholder: 'Room ID', value: state.roomId || '' });
@@ -1351,6 +1538,271 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     );
     pairDlg = ui.modal(node);
   };
+
+  const openDay0Modal = (force = false) => {
+    if (!force && (isGuest() || activeRole.val !== 'owner' || !can(PERM.WRITE_OWN) || getProf().persona)) return;
+    if (!isGuest() && !can(PERM.WRITE_OWN)) return ui.toast('Read-only delegated view');
+    const cur = getProf();
+    day0Step.val = 1;
+    day0Persona.val = cur.persona && PERSONAS[cur.persona] ? cur.persona : defPersona();
+    day0Units.val = cur.units || 'metric';
+    day0By.val = cur.bio?.birthYear ? String(cur.bio.birthYear) : '';
+    day0Equip.val = 'Home DB/KB';
+    day0Dlg?.close?.();
+
+    const triggerWearableBackfill = async () => {
+      if (day0Syncing.val) return;
+      day0Syncing.val = true;
+      try {
+        if (typeof state.wearableSync === 'function') {
+          await state.wearableSync({ days: 60, backfill: true });
+          ui.toast('Wearable synced & baseline hydrated');
+        } else if (state.phoneId) {
+          events.emit('wearable:sync-req', { days: 60, backfill: true });
+          ui.toast('60-day wearable backfill started');
+        } else {
+          ui.toast('Pair companion phone in Vault to sync wearables');
+        }
+      } catch {
+        ui.toast('Wearable sync unavailable');
+      } finally {
+        day0Syncing.val = false;
+      }
+    };
+
+    const finishDay0 = async (withOptional = false) => {
+      const updates = { persona: day0Persona.val, units: day0Units.val };
+      let derivedMax = null;
+      if (withOptional) {
+        if (day0Equip.val && EQUIP_PRESETS[day0Equip.val]) updates['train.equip'] = EQUIP_PRESETS[day0Equip.val];
+        const by = Number(day0By.val);
+        if (day0By.val.trim() && Number.isFinite(by) && by >= 1920 && by <= 2015) {
+          updates['bio.birthYear'] = Math.round(by);
+          const pNow = getProf();
+          if (pNow.hr.max == null || pNow._meta?.['hr.max']?.src === 'default') derivedMax = tanakaFromYear(Math.round(by));
+        }
+      }
+      await profPatch(updates, 'day0');
+      if (derivedMax != null) await profPatch({ 'hr.max': derivedMax, 'hr.model': 'tanaka' }, 'default');
+      await applyPersona(day0Persona.val, { silentGate: true, skipPatch: true });
+      day0Dlg?.close?.(); day0Dlg = null;
+    };
+
+    const node = h.div({ style: 'display:grid;gap:12px;max-width:440px' }, () => {
+      if (day0Step.val === 1) {
+        return h.div({ style: 'display:grid;gap:10px' },
+          h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' },
+            h.h3({ style: 'margin:0' }, 'Quick Setup (1/2)'),
+            h.button({ type: 'button', onclick: () => { day0Dlg?.close?.(); day0Dlg = null; } }, 'Not Now')
+          ),
+          h.small('Pick your focus to personalize Home widgets and defaults. Takes under 20 seconds.'),
+          h.div({ style: 'display:grid;grid-template-columns:repeat(2,1fr);gap:6px' },
+            ...Object.keys(PERSONAS).map(k => h.button({
+              type: 'button',
+              'data-on': () => day0Persona.val === k,
+              style: `padding:10px;border:1px solid ${day0Persona.val === k ? '#2563eb' : '#8885'}`,
+              onclick: () => { day0Persona.val = k; }
+            }, k))
+          ),
+          h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
+            h.small('Units:'),
+            ...[['metric', 'Metric (kg/km)'], ['imperial', 'Imperial (lb/mi)']].map(([u, lbl]) => h.button({
+              type: 'button',
+              'data-on': () => day0Units.val === u,
+              style: `border:1px solid ${day0Units.val === u ? '#2563eb' : '#8885'}`,
+              onclick: () => { day0Units.val = u; }
+            }, lbl))
+          ),
+          h.button({ type: 'button', disabled: day0Syncing.val, onclick: triggerWearableBackfill },
+            day0Syncing.val ? 'Syncing Wearable...' : 'Connect Wearable (Optional 60d Backfill)'
+          ),
+          h.div({ style: 'display:flex;gap:6px;justify-content:flex-end' },
+            h.button({ type: 'button', onclick: () => { day0Step.val = 2; } }, 'Next')
+          )
+        );
+      }
+      const estMax = day0By.val.trim() ? tanakaFromYear(day0By.val) : null;
+      return h.div({ style: 'display:grid;gap:10px' },
+        h.h3({ style: 'margin:0' }, 'Optional Baseline (2/2)'),
+        h.small('Skip anything now — we only prompt later when a tool actually needs it.'),
+        h.label({ style: 'display:grid;gap:4px' },
+          h.small(`Birth Year${estMax ? ` · Est. Max HR ${estMax} bpm (Tanaka)` : ''}`),
+          h.input({
+            type: 'number', min: 1920, max: 2015, placeholder: 'e.g. 1992',
+            value: day0By.val,
+            oninput: e => { day0By.val = e.target.value; }
+          })
+        ),
+        h.div({ style: 'display:grid;gap:4px' },
+          h.small('Equipment Preset'),
+          h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+            ...Object.keys(EQUIP_PRESETS).map(preset => h.button({
+              type: 'button',
+              'data-on': () => day0Equip.val === preset,
+              style: `border:1px solid ${day0Equip.val === preset ? '#2563eb' : '#8885'}`,
+              onclick: () => { day0Equip.val = preset; }
+            }, preset))
+          )
+        ),
+        h.div({ style: 'display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap' },
+          h.button({ type: 'button', onclick: () => { day0Step.val = 1; } }, 'Back'),
+          h.div({ style: 'display:flex;gap:6px' },
+            h.button({ type: 'button', onclick: () => finishDay0(false) }, 'Skip & Start'),
+            h.button({ type: 'button', onclick: () => finishDay0(true) }, 'Finish')
+          )
+        )
+      );
+    });
+    day0Dlg = ui.modal(node);
+  };
+
+  const renderProfileSection = () => h.details({ class: 'pk-card' },
+    h.summary(h.b('Master Profile')),
+    () => {
+      const p = getProf(), ro = !isGuest() && !can(PERM.WRITE_OWN);
+      const fld = (label, path, control) => h.div({ style: 'display:grid;gap:3px' },
+        h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+          h.small(label), provBadge(p, path)
+        ),
+        control
+      );
+      const numPatch = (path, raw, min, max, afterFn) => {
+        const s = String(raw ?? '').trim();
+        if (!s) return profPatch({ [path]: null }, 'manual');
+        const n = Number(s);
+        if (!Number.isFinite(n) || (min != null && n < min) || (max != null && n > max)) return ui.toast(`Invalid value for ${path}`);
+        return (async () => {
+          await profPatch({ [path]: n }, 'manual');
+          if (afterFn) await afterFn(n);
+        })();
+      };
+      const toggleChip = (path, chip, noneVal = null) => {
+        const cur = Array.isArray(getP(getProf(), path)) ? [...getP(getProf(), path)] : [];
+        let next;
+        if (noneVal && chip === noneVal) next = cur.includes(noneVal) ? [] : [noneVal];
+        else {
+          const base = noneVal ? cur.filter(x => x !== noneVal) : cur;
+          next = base.includes(chip) ? base.filter(x => x !== chip) : [...base, chip];
+        }
+        return profPatch({ [path]: next }, 'manual');
+      };
+      const equipArr = Array.isArray(p.train.equip) ? p.train.equip : [];
+      const injArr = Array.isArray(p.train.injuries) ? p.train.injuries : [];
+
+      return h.fieldset({ disabled: ro, style: 'border:0;padding:0;margin:8px 0 0;display:grid;gap:10px' },
+        isGuest() ? h.small({ style: 'opacity:0.8' }, 'Editing ephemeral Guest Preview profile (resets on exit).') : null,
+        h.div({ style: 'display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:8px' },
+          fld('Persona', 'persona', h.select({ onchange: e => e.target.value ? applyPersona(e.target.value) : profPatch({ persona: null }, 'manual') },
+            h.option({ value: '', selected: !p.persona }, 'Unset'),
+            ...Object.keys(PERSONAS).map(k => h.option({ value: k, selected: p.persona === k }, k))
+          )),
+          fld('Units', 'units', h.select({ onchange: e => profPatch({ units: e.target.value }, 'manual') },
+            h.option({ value: 'metric', selected: p.units === 'metric' }, 'Metric (kg/km)'),
+            h.option({ value: 'imperial', selected: p.units === 'imperial' }, 'Imperial (lb/mi)')
+          ))
+        ),
+        h.small({ style: 'font-weight:600;opacity:0.85' }, 'Biometrics'),
+        h.div({ style: 'display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:8px' },
+          fld('Birth Year', 'bio.birthYear', h.input({
+            type: 'number', min: 1920, max: 2015, placeholder: '1992', value: p.bio.birthYear ?? '',
+            onchange: e => numPatch('bio.birthYear', e.target.value, 1920, 2015, async by => {
+              const cur = getProf();
+              if (cur.hr.max == null || cur._meta?.['hr.max']?.src === 'default') {
+                const mx = tanakaFromYear(by);
+                if (mx != null) await profPatch({ 'hr.max': mx, 'hr.model': 'tanaka' }, 'default');
+              }
+            })
+          })),
+          fld('Category (DOTS/Wilks)', 'bio.sex', h.select({ onchange: e => profPatch({ 'bio.sex': e.target.value || null }, 'manual') },
+            h.option({ value: '', selected: !p.bio.sex }, 'Unset'),
+            ...[['f', 'Female'], ['m', 'Male'], ['x', 'Other / Skip']].map(([v, l]) => h.option({ value: v, selected: p.bio.sex === v }, l))
+          )),
+          fld('Weight (kg)', 'bio.kg', h.input({ type: 'number', step: 0.1, min: 25, max: 300, value: p.bio.kg ?? '', onchange: e => numPatch('bio.kg', e.target.value, 25, 300) })),
+          fld('Height (cm)', 'bio.cm', h.input({ type: 'number', step: 1, min: 100, max: 250, value: p.bio.cm ?? '', onchange: e => numPatch('bio.cm', e.target.value, 100, 250) }))
+        ),
+        h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+          h.label(h.input({ type: 'checkbox', checked: !!p.bio.cycleTrack, onchange: e => profPatch({ 'bio.cycleTrack': e.target.checked }, 'manual') }), ' Adjust readiness for menstrual cycle'),
+          provBadge(p, 'bio.cycleTrack')
+        ),
+        h.small({ style: 'font-weight:600;opacity:0.85' }, 'Heart Rate & Zones'),
+        h.div({ style: 'display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:8px' },
+          fld('Max HR (bpm)', 'hr.max', h.input({ type: 'number', min: 110, max: 230, value: p.hr.max ?? '', onchange: e => numPatch('hr.max', e.target.value, 110, 230) })),
+          fld('Resting HR (bpm)', 'hr.rhr', h.input({ type: 'number', min: 30, max: 110, value: p.hr.rhr ?? '', onchange: e => numPatch('hr.rhr', e.target.value, 30, 110) })),
+          fld('LTHR (bpm)', 'hr.lthr', h.input({ type: 'number', min: 90, max: 215, value: p.hr.lthr ?? '', onchange: e => numPatch('hr.lthr', e.target.value, 90, 215) })),
+          fld('Zone Model', 'hr.model', h.select({ onchange: e => profPatch({ 'hr.model': e.target.value }, 'manual') },
+            ...['tanaka', 'karvonen', 'lthr', 'custom'].map(m => h.option({ value: m, selected: p.hr.model === m }, m))
+          ))
+        ),
+        fld('Custom Zone Caps (5 BPM values)', 'hr.zones', h.input({
+          placeholder: 'e.g. 122, 141, 158, 173, 186',
+          value: Array.isArray(p.hr.zones) ? p.hr.zones.join(', ') : '',
+          onchange: e => {
+            const raw = e.target.value.trim();
+            if (!raw) return profPatch({ 'hr.zones': null }, 'manual');
+            const nums = raw.split(/[\s,]+/).map(Number).filter(n => Number.isFinite(n) && n >= 40 && n <= 230);
+            if (nums.length !== 5) return ui.toast('Enter 5 BPM values or leave blank');
+            return profPatch({ 'hr.zones': nums.sort((a, b) => a - b) }, 'manual');
+          }
+        })),
+        h.small({ style: 'font-weight:600;opacity:0.85' }, 'Training Preferences'),
+        h.div({ style: 'display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:8px' },
+          fld('Experience', 'train.exp', h.select({ onchange: e => profPatch({ 'train.exp': e.target.value || null }, 'manual') },
+            h.option({ value: '', selected: !p.train.exp }, 'Unset'),
+            ...[['novice', 'Novice'], ['int', 'Intermediate'], ['adv', 'Advanced']].map(([v, l]) => h.option({ value: v, selected: p.train.exp === v }, l))
+          )),
+          fld('Split', 'train.split', h.select({ onchange: e => profPatch({ 'train.split': e.target.value }, 'manual') },
+            ...['full', 'upper_lower', 'ppl', 'custom'].map(v => h.option({ value: v, selected: p.train.split === v }, v))
+          )),
+          fld('Format', 'train.format', h.select({ onchange: e => profPatch({ 'train.format': e.target.value }, 'manual') },
+            ...['circuit', 'straight', 'superset', 'emom'].map(v => h.option({ value: v, selected: p.train.format === v }, v))
+          )),
+          fld('Coaching Tone', 'train.tone', h.select({ onchange: e => profPatch({ 'train.tone': e.target.value }, 'manual') },
+            ...['calm', 'concise', 'direct', 'silent'].map(v => h.option({ value: v, selected: p.train.tone === v }, v))
+          )),
+          fld('Default Duration (min)', 'train.durMin', h.input({ type: 'number', min: 5, max: 180, value: p.train.durMin ?? 30, onchange: e => numPatch('train.durMin', e.target.value, 5, 180) })),
+          fld('Tempo BPM', 'train.tempoBpm', h.input({ type: 'number', min: 40, max: 180, value: p.train.tempoBpm ?? 100, onchange: e => numPatch('train.tempoBpm', e.target.value, 40, 180) }))
+        ),
+        fld('Equipment', 'train.equip', h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' },
+          ...EQUIP_OPTS.map(eq => h.button({
+            type: 'button',
+            'data-on': equipArr.includes(eq),
+            style: `font-size:11px;padding:3px 7px;border:1px solid ${equipArr.includes(eq) ? '#2563eb' : '#8885'}`,
+            onclick: () => toggleChip('train.equip', eq)
+          }, eq))
+        )),
+        fld('Active Limitations', 'train.injuries', h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' },
+          ...INJURY_OPTS.map(inj => h.button({
+            type: 'button',
+            'data-on': injArr.includes(inj),
+            style: `font-size:11px;padding:3px 7px;border:1px solid ${injArr.includes(inj) ? '#f59e0b' : '#8885'}`,
+            onclick: () => toggleChip('train.injuries', inj, 'none')
+          }, inj))
+        )),
+        h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+          h.label(h.input({ type: 'checkbox', checked: !!p.train.calibrated, onchange: e => profPatch({ 'train.calibrated': e.target.checked }, 'manual') }), ' Strength calibration completed'),
+          provBadge(p, 'train.calibrated')
+        ),
+        h.small({ style: 'font-weight:600;opacity:0.85' }, 'Goals & Privacy'),
+        h.div({ style: 'display:grid;grid-template-columns:repeat(3,minmax(90px,1fr));gap:8px' },
+          fld('Daily Steps', 'goals.steps', h.input({ type: 'number', step: 500, min: 1000, max: 50000, value: p.goals.steps ?? 8000, onchange: e => numPatch('goals.steps', e.target.value, 1000, 50000) })),
+          fld('Sleep Goal (m)', 'goals.sleepMin', h.input({ type: 'number', step: 15, min: 240, max: 720, value: p.goals.sleepMin ?? 480, onchange: e => numPatch('goals.sleepMin', e.target.value, 240, 720) })),
+          fld('Target Wake', 'goals.wakeTargetMin', h.input({
+            type: 'time', value: p.goals.wakeTargetMin != null ? fmtMin(p.goals.wakeTargetMin) : '',
+            onchange: e => profPatch({ 'goals.wakeTargetMin': e.target.value ? parseMin(e.target.value) : null }, 'manual')
+          }))
+        ),
+        h.div({ style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center' },
+          h.label(h.input({ type: 'checkbox', checked: !!p.goals.streak, onchange: e => profPatch({ 'goals.streak': e.target.checked }, 'manual') }), ' Show step streak'),
+          h.label(h.input({ type: 'checkbox', checked: !!p.privacy.cohortShare, onchange: e => profPatch({ 'privacy.cohortShare': e.target.checked }, 'manual') }), ' Cohort PR proofs'),
+          h.label(h.input({ type: 'checkbox', checked: !!p.privacy.photoBackup, onchange: e => profPatch({ 'privacy.photoBackup': e.target.checked }, 'manual') }), ' Backup photos'),
+          h.label(h.input({ type: 'checkbox', checked: !!p.privacy.reportMute, onchange: e => profPatch({ 'privacy.reportMute': e.target.checked }, 'manual') }), ' Mute auto report')
+        ),
+        h.div({ style: 'display:flex;justify-content:flex-end' },
+          h.button({ type: 'button', onclick: () => openDay0Modal(true) }, 'Run Day-0 Setup')
+        )
+      );
+    }
+  );
 
   const renderWelcomeWidget = () => h.div(() => {
     if (config?.guest?.autoOfferUnpaired === false || state.phoneId || isGuest() || welcomeDismissed.val || activeRole.val !== 'owner') return h.span({ style: 'display:none' });
@@ -1563,6 +2015,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
       renderGuestSection(),
       renderEntitlementSection(),
       renderAuthSection(),
+      renderProfileSection(),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         h.b('Peer Mesh & Outbox'),
         () => isGuest()
@@ -1688,7 +2141,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
         h.button({ onclick: () => upIn.click() }, '+ Add Photo'), upIn,
         h.label(h.input({
           type: 'checkbox', checked: photoBak.val,
-          onchange: async e => { photoBak.val = e.target.checked; await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('photo_backup',?)`, [photoBak.val ? '1' : '0'], ['kv_cfg']); }
+          onchange: async e => { photoBak.val = e.target.checked; await profPatch({ 'privacy.photoBackup': photoBak.val }, 'manual'); }
         }), ' Include in ZIP backup'),
         h.button({ style: 'margin-left:auto', onclick: lockVault }, 'Lock')
       ),
@@ -1727,17 +2180,20 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     }
   });
   events.on('guest:changed', async () => {
+    lastAppliedPersona = null;
+    lastEvoSig = '';
     lockVault();
-    await Promise.all([loadCfg(), refreshQuota()]);
+    await Promise.all([loadCfg(true), refreshQuota()]);
   });
   events.on('guest:seed', e => seedGuest(db, e?.detail?.persona || e?.persona || guestVal() || defPersona()));
   events.on('db:changed', tags => {
     const all = tags.includes('*');
-    if (all || tags.includes('kv_cfg')) loadCfg();
+    if (all || tags.includes('kv_cfg') || tags.includes('profile')) loadCfg();
     if (all || tags.includes('vault_items')) {
       loadEntitlementsAndRoles();
       if (unlocked.val && !isGuest() && can(PERM.VAULT_SEC)) loadPhotos();
     }
+    if (all || tags.includes('sessions')) checkPersonaEvolution();
   });
   events.on('vault:backup', exportBackup);
   const onHash = () => consumeHashTokens();
@@ -1760,6 +2216,9 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     resolvePricing();
     refreshQuota();
     if (!isGuest() && can(PERM.VAULT_SEC) && authCaps.val.conditionalGet && authCreds.val.length && !unlocked.val) unlockPasskey('conditional');
+    if (!isGuest() && activeRole.val === 'owner' && can(PERM.WRITE_OWN) && !getProf().persona && !paywallDlg && !roleDlg && !pairDlg && !(state.cardioActive || state.kineActive || state.strWid)) {
+      openDay0Modal();
+    }
   })();
 
   return {
@@ -1769,6 +2228,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
       { kind: 'tab', id: 'vault-photos', pillar: 'Body/More', title: 'Photos', render: renderPhotos },
       { kind: 'action', id: 'vault-plans-cmd', title: 'Plans, Licenses & Access', run: () => openPaywall({ cap: 'opt-in:pro-lab', src: 'cmd_palette' }) },
       { kind: 'action', id: 'vault-guest-cmd', title: 'Guest Preview (Cloak My Vault)', run: () => (isGuest() ? exitGuest(false) : enterGuest(pickedPersona.val)) },
+      { kind: 'action', id: 'vault-setup-cmd', title: 'Run Day-0 Profile Setup', run: () => openDay0Modal(true) },
       { kind: 'action', id: 'vault-backup-cmd', title: 'Backup', run: exportBackup }
     ],
     dispose: lockVault
