@@ -1,16 +1,16 @@
 /**
- * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Adaptive JITAI Reminder Engine, and Flexible Scheduling integration cartridge.
+ * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, and Flexible Scheduling integration cartridge.
  *
  * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (`state.dailyReadiness` with illness/injury/travel/taper/race overrides, `+0.35 SD` luteal phase adjustment, and soft reschedule suggestions via `ctx.sched` during illness/injury/low-readiness states), 3-tier cross-modality load (`state.cardioLoad`: weekly/WHO, 7d/28d EWMA, `opt-in:pro-lab` 60d z-score SVG & raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
- * - Embeds the zero-expansion Adaptive JITAI Reminder Engine (`kv_cfg('jitai_model')`), unifying 7 context-gated rules (`hrv_am`, `caff_cut`, `train_win`, `step_gap`, `wind_down`, `recover_post`, `deload_guard`) with Beta-Bernoulli UCB + circular hour-affinity learning, passive SQLite outcome attribution, exponential annoyance backoff, active-session/Quiet-Hours/life-context suppression, an inline Home Readiness nudge slot + settings drawer, and Quiet-Hours-gated local notification scheduling (`ctx.sched.notify`).
+ * - Delegates all behavioral nudge policy, snooze shifting, fatigue throttling, contextual suppression, and global daily caps to the kernel `ctx.jitai` engine (`web/kernel.js`), proposing circadian wind-down/wake (`sleep_wind`, `sleep_wake`), Social Jetlag (`sleep_jetlag`), post-wake Morning HRV (`morning_hrv`), and post-session recovery (`recovery_check`) intents and calling `ctx.jitai.record(<id>, 'acted')` on direct UI logs for automatic OS notification cancellation.
  * - Integrates Smart Alarms & Wake-Window Policy (`kv_cfg('sleep_prefs').alarm`): circular `atan2` SCS jetlag guardrails ("Bridge Wake"), automatic wind-down anchoring, life-context overrides (`race`/`travel` strict deadline lock, `illness`/sleep-debt "Recovery Shift"), anti-inertia snooze caps, native `notify.alarmSync` OS scheduling, degraded Web Nightstand fallback (`ble:hr` + `DeviceMotionEvent` arousal + `ctx.audio.ramp` + hard deadline), and closed-loop `alarm:dismiss` wake-time auto-fill into `daily_bio`.
  * - Provides manual and CSV raw-R-R/summary HRV logging (`state.hrvMeta`) paired with a 60-day context-annotated baseline SVG and `hrv:inspect` triggers on rejected captures.
- * - Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps `<240m`), pre-sleep factors with automatic 3h late-workout cross-tagging, circular `atan2` Sleep Consistency Score (`state.sleepScs` publishing 7d circular `bedM`/`wakeM` for `ctx.sched.quietBounds` auto-sync), circadian wind-down (`bypassQuiet: false`) and consistent-wake (`bypassQuiet: true`) reminders routed through `ctx.sched.notify`, dynamic CBT-I guidance, and a bitmask bedroom checklist (`kv_cfg('sleep_prefs')`).
+ * - Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps `<240m`), pre-sleep factors with automatic 3h late-workout cross-tagging, circular `atan2` Sleep Consistency Score (`state.sleepScs` publishing 7d circular `bedM`/`wakeM` for Quiet Hours auto-sync), dynamic CBT-I guidance, and a bitmask bedroom checklist (`kv_cfg('sleep_prefs')`).
  * - Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS `conic-gradient` step ring and detail sheet (`kv_cfg('step_cfg')`), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (`state.muscleReadiness`) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
- * - Side effects: Reads/writes `daily_bio`, `sessions`, `schedule` (via `ctx.sched`), and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, `biometrics:daily`, and local `native:action` on web alarm dismiss, routes circadian & adaptive reminders via `ctx.sched.notify` and exact alarms via `ctx.mesh.rpc('notify','alarmSync',...)`, and releases cooldown/nightstand timers, motion listeners, audio ramps, and wake locks in `dispose()`.
+ * - Side effects: Reads/writes `daily_bio`, `sessions`, `schedule` (via `ctx.sched`), and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, `biometrics:daily`, and local `native:action` on web alarm dismiss, proposes behavioral nudges via `ctx.jitai.propose` and exact alarms via `ctx.mesh.rpc('notify','alarmSync',...)`, and releases cooldown/recovery/nightstand timers, motion listeners, audio ramps, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, db, mesh, notify, sched, audio, ui, clock, wake, events, defer } = ctx;
+  const { van, state, capabilities, db, mesh, notify, sched, jitai, audio, ui, clock, wake, events, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
@@ -37,24 +37,16 @@ export default function init(ctx) {
     mobility: [['Diaphragmatic reset', 120], ['Joint circles', 90], ['Hydrate', 60]],
     'active-aging': [['Supported balance cooldown', 120], ['Ankle & shoulder mobility', 120], ['Hydrate & rest', 60]]
   };
-  const JITAI_META = {
-    hrv_am: { label: 'Morning HRV', prio: 1.0, view: 'body-hrv', title: 'Morning HRV Check', body: 'Capture a quick 60s HRV reading to calibrate today’s readiness.' },
-    caff_cut: { label: 'Caffeine Cutoff', prio: 0.8, view: 'sleep-suite', title: 'Caffeine Cutoff Window', body: '8h to target bedtime — switch to decaf to protect sleep latency.' },
-    train_win: { label: 'Training Window', prio: 0.9, view: 'rec-hub', perf: true, title: 'Primed Training Window', body: 'Readiness is high — good window for your planned session.' },
-    step_gap: { label: 'Step Gap', prio: 0.75, view: 'readiness', perf: true, title: 'Afternoon Movement Gap', body: 'Short brisk walk now closes your daily step target before evening.' },
-    wind_down: { label: 'Wind-Down', prio: 0.95, view: 'sleep-suite', title: 'Wind-Down Window', body: '60m before target bedtime — dim screens and cool the room.' },
-    recover_post: { label: 'Post-Workout Recovery', prio: 0.85, view: 'rec-hub', title: 'Cooldown & Soreness Check', body: 'Log muscle soreness or run a brief decompression protocol.' },
-    deload_guard: { label: 'Deload Guard', prio: 0.9, view: 'rec-hub', title: 'Recovery Load Check', body: 'Sustained fatigue signals detected — favor light aerobic or mobility work.' }
-  };
 
   const jParse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const dayOff = n => isoDay(Date.now() - n * 864e5);
   const normMin = m => ((Math.round(m) % 1440) + 1440) % 1440;
+  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
   const toMin = hhmm => { const [a, b] = String(hhmm || '00:00').split(':').map(Number); return normMin((a || 0) * 60 + (b || 0)); };
   const fmtMin = m => { const x = normMin(m); return `${String((x / 60) | 0).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
-  const inMinWin = (m, s, e) => { const x = normMin(m), a = normMin(s), b = normMin(e); return a <= b ? (x >= a && x <= b) : (x >= a || x <= b); };
-  const schedNotify = req => (sched?.notify ? sched.notify(req) : notify?.schedule?.(req));
+  const proposeJitai = p => jitai?.propose?.(p);
+  const recordJitai = (id, act, extra) => jitai?.record?.(id, act, extra);
   const nextTs = minOfDay => {
     const m = normMin(minOfDay), d = new Date();
     d.setHours((m / 60) | 0, m % 60, 0, 0);
@@ -75,7 +67,6 @@ export default function init(ctx) {
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
   const sd = a => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
   const med = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
-  const ang = h24 => (h24 / 24) * Math.PI * 2;
   const erfc = x => {
     const z = Math.abs(x), t = 1 / (1 + 0.3275911 * z);
     const r = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z);
@@ -90,31 +81,6 @@ export default function init(ctx) {
   };
   const circDiff = (a, b) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
   const signedCircDiff = (target, base) => (((target - base) % 1440) + 2160) % 1440 - 720;
-
-  // Adaptive JITAI model helpers (stored in kv_cfg 'jitai_model')
-  const initModel = () => ({ maxPerDay: 2, muted: [], n: 0, sentDay: '', sentCount: 0, lastTs: 0, arms: {}, pending: [] });
-  const initArm = () => ({ a: 2, b: 2, sx: 0, sy: 0, nextTs: 0, streak: 0 });
-  const scoreRule = (arm, prio, h24, totalN) => {
-    const n = arm.a + arm.b;
-    const ucb = arm.a / n + 0.2 * Math.sqrt(Math.log(totalN + 2) / n);
-    const hw = arm.sx || arm.sy ? 0.55 + 0.45 * Math.cos(ang(h24) - Math.atan2(arm.sy, arm.sx)) : 1;
-    return prio * ucb * hw;
-  };
-  const learn = (model, id, outcome, hour = new Date().getHours() + new Date().getMinutes() / 60) => {
-    const arm = (model.arms[id] ??= initArm()), now = Date.now();
-    model.n = (model.n || 0) + 1;
-    if (outcome === 'acted') {
-      arm.a = +(arm.a * 0.92 + 1).toFixed(3);
-      arm.sx = +(arm.sx * 0.85 + Math.cos(ang(hour))).toFixed(3);
-      arm.sy = +(arm.sy * 0.85 + Math.sin(ang(hour))).toFixed(3);
-      arm.streak = 0; arm.nextTs = now + 432e5;
-    } else if (outcome === 'snoozed') {
-      arm.b = +(arm.b * 0.96 + 0.25).toFixed(3); arm.nextTs = now + 27e5;
-    } else {
-      arm.b = +(arm.b * 0.92 + 1).toFixed(3); arm.streak = Math.min((arm.streak || 0) + 1, 4);
-      arm.nextTs = now + (2 ** arm.streak) * 864e5;
-    }
-  };
 
   // Reactive snapshots
   const bioRows = vState([]), sessRows = vState([]), hrvKey = vState(''), activeMode = vState('recovery');
@@ -132,15 +98,15 @@ export default function init(ctx) {
   const bodySnap = vState({ list: [], med7: [], latest: null });
   const stepSnap = vState({ today: 0, target: 8000, showStreak: true, streak: 0, hist: [] });
   const musSnap = vState({ now: {}, cal7: [], sore: {}, latestSess: null });
-  const jitaiSnap = vState({ active: null, model: initModel() });
   const coolRem = vState(0), coolStep = vState('');
 
   let coolClockOff = null, reportMute = false, computing = false;
-  let jitaiModel = initModel(), lastJitaiJson = '', lastQueueSig = '', lastAlarmSig = '', lastRemSig = '';
+  let lastAlarmSig = '', lastRemSig = '', lastJetlagDay = '', lastMorningHrvDay = '', recNudgeTimer = null;
   let reschedDismissDay = '', lastReschedSig = '';
   let nightClockOff = null, alarmStop = null, nightWake = null, motHandler = null;
   let nightHrBuf = [], nightMotHits = 0, nightSnoozeUntil = 0;
 
+  const clearRecNudge = () => { if (recNudgeTimer) { clearTimeout(recNudgeTimer); recNudgeTimer = null; } };
   const stopAlarmAudio = () => { alarmStop?.(); alarmStop = null; };
   const stopNightstand = () => {
     stopAlarmAudio();
@@ -215,14 +181,6 @@ export default function init(ctx) {
     });
   };
 
-  const persistJitai = async (model, notifyTags = []) => {
-    const json = JSON.stringify(model);
-    jitaiModel = model;
-    if (json === lastJitaiJson) return;
-    lastJitaiJson = json;
-    await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('jitai_model',?)`, [json], notifyTags).catch(() => {});
-  };
-
   const applySoftResched = async (items, swapRecovery = false) => {
     const today = isoDay(), tomorrow = isoDay(Date.now() + 864e5);
     if (sched?.plan) {
@@ -250,135 +208,40 @@ export default function init(ctx) {
     recompute();
   };
 
-  const evaluateJitai = async ({ today, bio, sess, schedRows, sPrefs, bedMin, wakeMin, qStart, qEnd, score, ctxFlags, jetlag, avgLat, hrvObj, todaySteps, stepTarget }) => {
-    const now = Date.now(), dNow = new Date(now), nowMin = dNow.getHours() * 60 + dNow.getMinutes(), nowH = nowMin / 60;
-    const model = { ...initModel(), ...jitaiModel, arms: { ...(jitaiModel.arms || {}) }, muted: [...(jitaiModel.muted || [])], pending: [...(jitaiModel.pending || [])] };
-    if (model.sentDay !== today) { model.sentDay = today; model.sentCount = 0; }
-
-    const hasHrvToday = bio.some(b => b.kind === 'hrv' && b.day === today);
-    const hasCaffLate = bio.some(b => b.kind === 'factor' && b.day === today && String(b.key).startsWith('caffeine'));
-    const hasRecToday = sess.some(s => s.kind === 'recovery' && s.day === today) || bio.some(b => b.kind === 'soreness' && b.day === today);
-    const trainSess = sess.filter(s => ['cardio', 'strength', 'kine'].includes(s.kind));
-    const latestTrain = trainSess[0] || null;
-    const hasTrainSince = ts => trainSess.some(s => s.ts >= ts - 3e5);
-    const hiTrainToday = trainSess.find(s => s.day === today && ((s.srpe ?? s.trimp ?? 0) >= 30 || (s.dur_s || 0) >= 2400));
-    const slpToday = bio.find(b => b.kind === 'sleep' && b.day === today && !jParse(b.meta, {}).nap);
-    const lowHrvStreak = hrvObj.calibrated && hrvObj.days.slice(-2).length >= 2 && hrvObj.days.slice(-2).every(d => d.val < hrvObj.swc[0]);
-
-    const stillPending = [];
-    for (const p of model.pending) {
-      let done = false;
-      if (p.id === 'hrv_am') done = hasHrvToday;
-      else if (p.id === 'train_win') done = hasTrainSince(p.ts);
-      else if (p.id === 'step_gap') done = todaySteps >= stepTarget || (todaySteps - (p.baseSteps || 0)) >= 1000;
-      else if (p.id === 'recover_post') done = hasRecToday;
-      else if (p.id === 'wind_down' && slpToday) done = circDiff(jParse(slpToday.meta, {}).bedMin ?? bedMin, bedMin) <= 30;
-      else if (p.id === 'caff_cut' && now >= p.expTs) done = !hasCaffLate;
-      else if (p.id === 'deload_guard' && now >= p.expTs) done = !hiTrainToday;
-
-      if (done) learn(model, p.id, 'acted', nowH);
-      else if (now >= p.expTs) learn(model, p.id, 'ignored', nowH);
-      else stillPending.push(p);
-    }
-    model.pending = stillPending;
-
-    const sessionLock = Boolean(state.kineActive || state.strWid || state.cardioLive);
-    const quietNow = inMinWin(nowMin, qStart, qEnd);
-    const raceMute = ctxFlags.includes('race'), illMute = ctxFlags.includes('illness') || ctxFlags.includes('injury');
-    const windMin = sPrefs.wind ? toMin(sPrefs.wind) : normMin(bedMin - 60);
-    const trainArm = model.arms.train_win || initArm();
-    const peakTrainMin = (trainArm.sx || trainArm.sy) ? normMin((Math.atan2(trainArm.sy, trainArm.sx) / (2 * Math.PI)) * 1440) : 1020;
-
-    const rules = [
-      { id: 'hrv_am', win: [wakeMin, wakeMin + 90], atMin: wakeMin + 15, ok: !hasHrvToday },
-      { id: 'caff_cut', win: [bedMin - 510, bedMin - 450], atMin: bedMin - 480, ok: (avgLat > 25 || bio.some(b => b.kind === 'factor' && String(b.key).startsWith('caffeine'))) && !hasCaffLate },
-      { id: 'train_win', win: [peakTrainMin - 90, peakTrainMin + 90], atMin: peakTrainMin, ok: score >= 70 && (schedRows.length > 0 || !latestTrain || (now - latestTrain.ts) >= 1728e5) && !hasTrainSince(Date.parse(today + 'T00:00:00Z')) },
-      { id: 'step_gap', win: [bedMin - 240, bedMin - 90], atMin: bedMin - 180, ok: todaySteps < stepTarget * 0.75 && score >= 55 },
-      { id: 'wind_down', win: [windMin - 20, windMin + 40], atMin: windMin, ok: Boolean(sPrefs.rem || sPrefs.alarm?.enabled || jetlag > 45), body: jetlag > 45 ? `Social jetlag ${jetlag}m — anchor bedtime near ${fmtMin(bedMin)} to realign.` : JITAI_META.wind_down.body },
-      { id: 'recover_post', win: hiTrainToday ? [((new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes()) + 30), ((new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes()) + 90)] : [0, 0], atMin: hiTrainToday ? (new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes() + 35) : 0, ok: Boolean(hiTrainToday) && !hasRecToday },
-      { id: 'deload_guard', win: [wakeMin + 30, wakeMin + 180], atMin: wakeMin + 60, ok: Boolean(lowHrvStreak || state.strDeload) }
-    ];
-
-    const allowed = r => r.ok && !model.muted.includes(r.id) && !(illMute && JITAI_META[r.id].perf);
-
-    let activeNudge = null;
-    if (!sessionLock && !quietNow && !raceMute) {
-      const keep = model.pending.find(p => { const r = rules.find(x => x.id === p.id); return r && allowed(r); });
-      if (keep) {
-        const r = rules.find(x => x.id === keep.id);
-        activeNudge = { ...JITAI_META[keep.id], id: keep.id, body: r.body || JITAI_META[keep.id].body };
-      } else if (model.sentCount < model.maxPerDay && (now - (model.lastTs || 0)) >= 108e5) {
-        const cands = rules
-          .filter(r => allowed(r) && inMinWin(nowMin, r.win[0], r.win[1]) && now >= ((model.arms[r.id]?.nextTs) || 0))
-          .map(r => ({ r, sc: scoreRule(model.arms[r.id] || initArm(), JITAI_META[r.id].prio, nowH, model.n) }))
-          .filter(x => x.sc >= 0.35)
-          .sort((a, b) => b.sc - a.sc);
-        if (cands.length) {
-          const win = cands[0].r;
-          model.pending.push({ id: win.id, ts: now, expTs: now + 54e5, baseSteps: todaySteps });
-          model.sentCount++; model.lastTs = now;
-          activeNudge = { ...JITAI_META[win.id], id: win.id, body: win.body || JITAI_META[win.id].body, score: +cands[0].sc.toFixed(2) };
-        }
-      }
-    }
-
-    const remBudget = raceMute ? 0 : Math.max(0, model.maxPerDay - model.sentCount);
-    const futureSlots = [];
-    if (remBudget > 0) {
-      const scored = rules
-        .filter(r => allowed(r) && !model.pending.some(p => p.id === r.id))
-        .map(r => {
-          const at = nextTs(r.atMin), arm = model.arms[r.id] || initArm();
-          const hAt = normMin(r.atMin) / 60, sc = scoreRule(arm, JITAI_META[r.id].prio, hAt, model.n);
-          return { r, at, sc, quiet: inMinWin(r.atMin, qStart, qEnd) && r.id !== 'hrv_am', okTs: at >= (arm.nextTs || 0) };
-        })
-        .filter(x => x.okTs && !x.quiet && x.sc >= 0.35)
-        .sort((a, b) => b.sc - a.sc);
-      for (const s of scored) {
-        if (futureSlots.length >= remBudget) break;
-        if (futureSlots.every(f => Math.abs(f.at - s.at) >= 108e5)) futureSlots.push(s);
-      }
-    }
-    const qSig = futureSlots.map(s => `${s.r.id}@${Math.round(s.at / 6e4)}`).join('|');
-    if (qSig !== lastQueueSig) {
-      lastQueueSig = qSig;
-      notify?.cancel?.(['jitai_*']);
-      for (const s of futureSlots) {
-        const meta = JITAI_META[s.r.id];
-        schedNotify({
-          id: `jitai_${s.r.id}`, tag: s.r.id, actionTypeId: 'JITAI', cat: 'nudge', prio: 'normal', at: s.at,
-          bypassQuiet: s.r.id === 'hrv_am',
-          title: meta.title, body: s.r.body || meta.body,
-          actions: ['ACT', 'SNOOZE', 'DISMISS'], data: { ruleId: s.r.id, view: meta.view }
-        });
-      }
-    }
-
-    await persistJitai(model);
-    jitaiSnap.val = { active: activeNudge, model };
-    state.jitai = { active: activeNudge, maxPerDay: model.maxPerDay, sentCount: model.sentCount };
+  const maybeProposeMorningHrv = (force = false) => {
+    const today = isoDay();
+    if (lastMorningHrvDay === today) return;
+    if (bioRows.val.some(b => b.kind === 'hrv' && b.day === today)) return;
+    const wakeM = state.sleepScs?.wakeM ?? 420, m = nowMin();
+    const diff = signedCircDiff(m, wakeM);
+    if (!force && (diff < 0 || diff > 180)) return;
+    lastMorningHrvDay = today;
+    proposeJitai({
+      id: 'morning_hrv', prio: 1, baseMin: normMin(wakeM + 15),
+      title: 'Morning HRV & Readiness',
+      body: 'Capture a 60s HRV reading or quick readiness check-in to calibrate today.',
+      ctxGate: s => !s.hrvTodayDone,
+      action: { view: 'body-hrv' }
+    });
   };
 
-  const handleJitaiOutcome = async (ruleId, outcome) => {
-    const meta = JITAI_META[ruleId]; if (!meta) return;
-    const model = { ...initModel(), ...jitaiModel, arms: { ...(jitaiModel.arms || {}) }, muted: [...(jitaiModel.muted || [])], pending: (jitaiModel.pending || []).filter(p => p.id !== ruleId) };
-    learn(model, ruleId, outcome);
-    notify?.cancel?.([`jitai_${ruleId}`]);
-    if (outcome === 'snoozed') {
-      schedNotify({
-        id: `jitai_${ruleId}`, tag: ruleId, actionTypeId: 'JITAI', cat: 'nudge', prio: 'normal', at: Date.now() + 27e5,
-        bypassQuiet: false,
-        title: `${meta.title} (Snoozed)`, body: meta.body,
-        actions: ['ACT', 'SNOOZE', 'DISMISS'], data: { ruleId, view: meta.view }
+  const scheduleRecoveryNudge = () => {
+    clearRecNudge();
+    const fire = () => {
+      const today = isoDay();
+      const hasRecToday = sessRows.val.some(s => s.kind === 'recovery' && s.day === today) || bioRows.val.some(b => b.kind === 'soreness' && b.day === today);
+      if (hasRecToday) return;
+      proposeJitai({
+        id: 'recovery_check', prio: 2, baseMin: normMin(nowMin() + (state.phoneId ? 15 : 0)),
+        scheduleOnly: Boolean(state.phoneId), allowMuted: true,
+        title: 'Cooldown & Soreness Check',
+        body: 'Log worked-muscle soreness or run a brief decompression protocol.',
+        ctxGate: s => !s.recTodayDone,
+        action: { view: 'rec-hub' }
       });
-      ui.toast(`${meta.label} snoozed 45m`);
-    } else if (outcome === 'acted' && meta.view && meta.view !== 'readiness') {
-      state.activeView = meta.view;
-    }
-    await persistJitai(model);
-    jitaiSnap.val = { active: null, model };
-    lastQueueSig = '';
-    recompute();
+    };
+    if (state.phoneId) fire();
+    else recNudgeTimer = setTimeout(fire, 9e5);
   };
 
   const evalRecoveryAt = (tMs, sessions, soreRows, sysScore) => {
@@ -438,16 +301,12 @@ export default function init(ctx) {
       const [bio, sess, cfgs, schedRows] = await Promise.all([
         db.query(`SELECT day,kind,key,val,meta,prio FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cut60]).catch(() => []),
         db.query(`SELECT id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,src FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => []),
-        db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('sleep_prefs','step_cfg','report_mute','jitai_model')`).catch(() => []),
+        db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('sleep_prefs','step_cfg','report_mute')`).catch(() => []),
         db.query(`SELECT id,day,start_m,dur_m,prio,kind,tpl_id,spec FROM schedule WHERE day=? ORDER BY start_m ASC`, [today]).catch(() => [])
       ]);
       bioRows.val = bio; sessRows.val = sess;
       const cfgMap = Object.fromEntries(cfgs.map(c => [c.k, c.v]));
       reportMute = cfgMap.report_mute === '1';
-      if (cfgMap.jitai_model && cfgMap.jitai_model !== lastJitaiJson) {
-        lastJitaiJson = cfgMap.jitai_model;
-        jitaiModel = { ...initModel(), ...jParse(cfgMap.jitai_model, {}) };
-      }
       const rawSPrefs = jParse(cfgMap.sleep_prefs, {});
       const sPrefs = {
         mask: 0, rem: false, wake: '07:00', wind: '22:30', windDownMin: 45, ...rawSPrefs,
@@ -458,6 +317,8 @@ export default function init(ctx) {
 
       // --- HRV Baseline partitioned strictly by key (metric:method) ---
       const hrvAll = bio.filter(b => b.kind === 'hrv');
+      state.hrvTodayDone = hrvAll.some(b => b.day === today);
+      state.recTodayDone = sess.some(s => s.kind === 'recovery' && s.day === today) || bio.some(b => b.kind === 'soreness' && b.day === today);
       const byKey = new Map();
       for (const r of hrvAll) { if (!byKey.has(r.key)) byKey.set(r.key, []); byKey.get(r.key).push({ ...r, meta: jParse(r.meta, {}) }); }
       const keys = [...byKey.keys()];
@@ -498,8 +359,7 @@ export default function init(ctx) {
       const avgH = slp7.length ? +(mean(slp7.map(r => r.val)) / 60).toFixed(1) : 0;
       const avgLat = slp7.length ? Math.round(mean(slp7.map(r => r.meta.latMin || 0))) : 0;
       const factors = bio.filter(b => b.kind === 'factor');
-      const scsObj = { scs, socialJetlagMin: jetlag, avgH, avgLat, bedM, wakeM };
-      state.sleepScs = scsObj;
+      state.sleepScs = { scs, socialJetlagMin: jetlag, avgH, avgLat, bedM, wakeM };
 
       // Cross-tag late workouts within 3h before bedtime
       const lateStmts = [];
@@ -581,10 +441,11 @@ export default function init(ctx) {
         lastReschedSig = rSig;
         ui.toast(`${reschedOffer.reason} — ${plannedToday.length} planned workout(s) can be shifted`);
       }
-      const rdObj = { score, text, ctx: ctxFlags, subj: todayRd?.val ?? null, lutealAdj, reschedOffer };
+      const tier = score >= 80 ? 'high' : score >= 60 ? 'steady' : 'low';
+      const rdObj = { score, tier, text, ctx: ctxFlags, subj: todayRd?.val ?? null, lutealAdj, reschedOffer };
       readySnap.val = rdObj; state.dailyReadiness = rdObj;
 
-      // --- Smart Alarms, Wake-Window Policy & Circadian Reminders via ctx.sched.notify ---
+      // --- Smart Alarms, Wake-Window Policy & Kernel JITAI Circadian Proposals ---
       const al = sPrefs.alarm;
       const strictLock = ctxFlags.includes('race') || ctxFlags.includes('travel');
       const effAlarm = {
@@ -615,21 +476,32 @@ export default function init(ctx) {
       const remSig = sPrefs.rem ? `${windTarget}|${sPrefs.wake}` : 'off';
       if (remSig !== lastRemSig) {
         lastRemSig = remSig;
-        notify?.cancel?.(['sleep:winddown', 'sleep:wake']);
-        if (sPrefs.rem) {
-          schedNotify({
-            id: 'sleep:winddown', tag: 'wind_down', cat: 'sleep', prio: 'normal',
-            at: nextTs(toMin(windTarget)), bypassQuiet: false,
+        if (!sPrefs.rem) {
+          mesh?.rpc?.('notify', 'cancel', [['jitai:sleep_wind', 'jitai:sleep_wake']]).catch?.(() => {});
+          notify?.cancel?.(['jitai:sleep_wind', 'jitai:sleep_wake']);
+        } else {
+          proposeJitai({
+            id: 'sleep_wind', prio: 2, baseMin: toMin(windTarget), scheduleOnly: true, allowMuted: true,
             title: 'Wind-Down Reminder', body: `Dim screens and cool room before Quiet Hours (${fmtMin(bedM)}).`,
-            data: { view: 'sleep-suite' }
+            action: { view: 'sleep-suite' }
           });
-          schedNotify({
-            id: 'sleep:wake', tag: 'wake_alarm', cat: 'sleep', prio: 'high',
-            at: nextTs(toMin(sPrefs.wake)), bypassQuiet: true,
+          proposeJitai({
+            id: 'sleep_wake', prio: 1, baseMin: toMin(sPrefs.wake), scheduleOnly: true, allowMuted: true, bypassQuiet: true,
             title: 'Consistent Wake Anchor', body: `Target wake ${sPrefs.wake} to anchor Sleep Consistency.`,
-            data: { view: 'sleep-suite' }
+            action: { view: 'sleep-suite' }
           });
         }
+      }
+
+      if (jetlag > 45 && lastJetlagDay !== today) {
+        lastJetlagDay = today;
+        proposeJitai({
+          id: 'sleep_jetlag', prio: 2, baseMin: normMin(bedM - 90), allowMuted: true,
+          title: `Social Jetlag (${jetlag}m)`,
+          body: `Anchor wake time within 30m of weekdays and aim for bed near ${fmtMin(bedM)}.`,
+          ctxGate: () => sleepSnap.val.jetlag > 45,
+          action: { view: 'sleep-suite' }
+        });
       }
 
       // --- AR(1) Prewhitened + BH-FDR Insights (n >= 28) ---
@@ -683,13 +555,6 @@ export default function init(ctx) {
       });
       state.muscleReadiness = nowRec;
       musSnap.val = { now: nowRec, cal7, sore: soreToday, latestSess: sess[0] || null };
-
-      // --- Adaptive JITAI Decision, Attribution & Quiet-Hours-Gated 24h Queue ---
-      const [qStart, qEnd] = sched?.quietBounds ? sched.quietBounds(today) : [bedM, wakeM];
-      await evaluateJitai({
-        today, bio, sess, schedRows, sPrefs: { ...sPrefs, wind: windTarget },
-        bedMin: bedM, wakeMin: wakeM, qStart, qEnd, score, ctxFlags, jetlag, avgLat, hrvObj, todaySteps, stepTarget: stCfg.target
-      });
     } finally { computing = false; }
   };
 
@@ -750,17 +615,13 @@ export default function init(ctx) {
   // --- FACET RENDERS ---
   const renderHomeReadiness = () => h.div({ style: 'display:grid;gap:8px' },
     () => {
-      const r = readySnap.val, l = loadSnap.val, m = musSnap.val.now, j = jitaiSnap.val;
+      const r = readySnap.val, l = loadSnap.val, m = musSnap.val.now, pNudge = state.jitaiPassive;
       const saveCheckIn = async (val, flag) => {
         const nextCtx = flag ? (r.ctx.includes(flag) ? r.ctx.filter(x => x !== flag) : [...r.ctx, flag]) : r.ctx;
         await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'readiness','main',?,?,1)`,
           [isoDay(), val ?? r.subj ?? 3, JSON.stringify({ ctx: nextCtx })], ['daily_bio']);
+        recordJitai('morning_hrv', 'acted', { via: 'readiness' });
         events.emit('biometrics:daily', { day: isoDay(), kind: 'readiness' });
-      };
-      const updateJitai = async patch => {
-        const next = { ...initModel(), ...j.model, ...patch };
-        lastQueueSig = '';
-        await persistJitai(next, ['kv_cfg']);
       };
       return h.div({ style: 'display:grid;gap:6px' },
         h.div({ style: 'display:flex;justify-content:space-between;align-items:baseline' },
@@ -782,34 +643,20 @@ export default function init(ctx) {
             h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => { reschedDismissDay = isoDay(); readySnap.val = { ...r, reschedOffer: null }; } }, 'Keep Plan')
           )
         ) : null,
-        j.active ? h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:6px;border-color:var(--ac)' },
+        pNudge ? h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:6px;border-color:var(--ac)' },
           h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
-            h.b(j.active.title), h.small(`Adaptive · ${j.model.sentCount}/${j.model.maxPerDay}`)
+            h.b(pNudge.title), h.small(pNudge.reason ? `Quiet (${pNudge.reason})` : 'Smart Reminder')
           ),
-          h.small(j.active.body),
+          pNudge.body ? h.small(pNudge.body) : null,
           h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
-            h.button({ 'data-on': 'true', style: 'padding:2px 8px;font-size:12px', onclick: () => handleJitaiOutcome(j.active.id, 'acted') }, 'Do Now'),
-            h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => handleJitaiOutcome(j.active.id, 'snoozed') }, 'Snooze 45m'),
-            h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => handleJitaiOutcome(j.active.id, 'dismissed') }, 'Dismiss')
+            h.button({ 'data-on': 'true', style: 'padding:2px 8px;font-size:12px', onclick: () => { recordJitai(pNudge.id, 'acted'); if (pNudge.action?.view) state.activeView = pNudge.action.view; state.jitaiPassive = null; } }, 'Done'),
+            h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => { recordJitai(pNudge.id, 'snoozed', { snoozeMin: 15 }); state.jitaiPassive = null; } }, 'Snooze +15m'),
+            h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => { recordJitai(pNudge.id, 'dismissed'); state.jitaiPassive = null; } }, 'Dismiss')
           )
         ) : null,
         h.div({ style: 'display:flex;gap:4px;overflow-x:auto;padding-top:2px' }, ...MUSCLES.slice(0, 8).map(k =>
           h.small({ style: `padding:2px 5px;border-radius:6px;background:${(m[k] ?? 100) >= 80 ? '#10b98133' : (m[k] ?? 100) >= 55 ? '#f59e0b33' : '#ef444433'}` }, `${k.slice(0, 4)} ${m[k] ?? 100}%`)
-        )),
-        h.details(h.summary({ style: 'font-size:12px;cursor:pointer' }, `Adaptive Nudges (${j.model.sentCount}/${j.model.maxPerDay} today)`),
-          h.div({ style: 'display:grid;gap:6px;margin-top:6px;font-size:12px' },
-            h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
-              h.label('Daily cap ', h.input({ type: 'number', min: 0, max: 5, value: j.model.maxPerDay, style: 'width:52px', onchange: e => updateJitai({ maxPerDay: Math.max(0, Math.min(5, +e.target.value || 0)) }) })),
-              h.button({ style: 'padding:2px 8px', onclick: () => { updateJitai(initModel()); ui.toast('JITAI model reset'); } }, 'Reset Learner')
-            ),
-            h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...Object.entries(JITAI_META).map(([id, meta]) =>
-              h.label(h.input({
-                type: 'checkbox', checked: !j.model.muted.includes(id),
-                onchange: e => updateJitai({ muted: e.target.checked ? j.model.muted.filter(x => x !== id) : [...new Set([...j.model.muted, id])] })
-              }), ` ${meta.label}`)
-            ))
-          )
-        )
+        ))
       );
     }
   );
@@ -857,6 +704,10 @@ export default function init(ctx) {
         await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'sleep',?,?,?,1)`,
           [day, key, net, JSON.stringify({ bedMin, wakeMin, latMin, awakeMin, nap, src: 'manual', ...draft })], ['daily_bio']);
         if (draft.trigger) alarmWakeDraft.val = null;
+        if (!nap) {
+          recordJitai('sleep_wind', 'acted');
+          if (sleepSnap.val.jetlag > 45) recordJitai('sleep_jetlag', 'acted');
+        }
         events.emit('biometrics:daily', { day, kind: 'sleep', net, nap });
         ui.toast(nap ? `Nap logged (${net}m)` : `Sleep saved (${(net / 60).toFixed(1)}h)`);
       }
@@ -877,7 +728,7 @@ export default function init(ctx) {
         const s = sleepSnap.val, p = s.prefs, al = p.alarm, ac = s.alarmCtx, ns = nightstand.val;
         const savePrefs = async next => {
           const merged = { ...p, ...next };
-          lastQueueSig = ''; lastAlarmSig = ''; lastRemSig = '';
+          lastAlarmSig = ''; lastRemSig = '';
           await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('sleep_prefs',?)`, [JSON.stringify(merged)], ['kv_cfg']);
         };
         const saveAlarm = patch => {
@@ -938,7 +789,7 @@ export default function init(ctx) {
             ) : null
           ),
           h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
-            h.label(h.input({ type: 'checkbox', checked: p.rem, onchange: e => savePrefs({ rem: e.target.checked }) }), ' Adaptive Circadian Nudges'),
+            h.label(h.input({ type: 'checkbox', checked: p.rem, onchange: e => savePrefs({ rem: e.target.checked }) }), ' Circadian Reminders (JITAI)'),
             h.input({ type: 'time', value: p.wind, onchange: e => savePrefs({ wind: e.target.value }) }),
             h.input({ type: 'time', value: p.wake, onchange: e => savePrefs({ wake: e.target.value }) })
           ),
@@ -985,6 +836,8 @@ export default function init(ctx) {
             const dur = steps.reduce((a, b) => a + b[1], 0);
             await db.exec(`INSERT OR IGNORE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,metrics,details,src) VALUES(?,?,?,?,'recovery',?,1,'{}','{}','live')`,
               [`rec_${Date.now()}`, isoDay(), Date.now(), dur, sport || 'mobility'], ['sessions']);
+            clearRecNudge();
+            recordJitai('recovery_check', 'acted', { via: 'cooldown' });
             ui.toast('Cooldown logged');
           }
         }
@@ -1012,8 +865,12 @@ export default function init(ctx) {
         h.b('Soreness (Tap 0–3) & Hard Sets'),
         () => h.div({ style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:6px' }, ...MUSCLES.map(m => {
           const cur = musSnap.val.sore[m] || { sev: 0, sets: 0 }, rec = musSnap.val.now[m] ?? 100;
-          const saveS = (sev, sets) => db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'soreness',?,?,?,1)`,
-            [isoDay(), m, sev, JSON.stringify({ sets, sessionId: musSnap.val.latestSess?.day === isoDay() ? musSnap.val.latestSess.id : null })], ['daily_bio']);
+          const saveS = async (sev, sets) => {
+            await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'soreness',?,?,?,1)`,
+              [isoDay(), m, sev, JSON.stringify({ sets, sessionId: musSnap.val.latestSess?.day === isoDay() ? musSnap.val.latestSess.id : null })], ['daily_bio']);
+            clearRecNudge();
+            recordJitai('recovery_check', 'acted', { via: 'soreness' });
+          };
           return h.div({ class: 'pk-card', style: `padding:6px;display:flex;justify-content:space-between;align-items:center;border-color:${['#8884', '#10b981', '#f59e0b', '#ef4444'][cur.sev]}` },
             h.span({ style: 'cursor:pointer', onclick: () => saveS((cur.sev + 1) % 4, cur.sets) }, h.b(m), h.div(h.small(`${rec}% · S${cur.sev}`))),
             h.button({ style: 'padding:2px 6px', onclick: () => saveS(cur.sev, cur.sets + 1) }, `+${cur.sets}`)
@@ -1109,6 +966,7 @@ export default function init(ctx) {
               const v = +mHrvIn.value; if (!(v > 0)) return;
               await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv','rmssd:manual',?,?,3)`,
                 [isoDay(), +Math.log(v).toFixed(4), JSON.stringify({ ...(state.hrvMeta || {}), rawMs: v, rhr: +mRhrIn.value || null, sqi: 100, src: 'manual' })], ['daily_bio']);
+              recordJitai('morning_hrv', 'acted', { via: 'manual' });
               events.emit('biometrics:daily', { day: isoDay(), kind: 'hrv' });
               mHrvIn.value = ''; ui.toast('Manual HRV saved');
             }
@@ -1125,7 +983,11 @@ export default function init(ctx) {
                 const rr = nums.map(x => x > 0.25 && x < 2.2 ? x * 1000 : x).filter(x => x >= 250 && x <= 2200);
                 if (rr.length >= 20) stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv','rmssd:csv',NULL,?,3)`, [isoDay(), JSON.stringify({ ...(state.hrvMeta || {}), rr, src: 'csv' })]]);
               }
-              if (stmts.length) { await db.batch(stmts, ['daily_bio']); csvIn.value = ''; ui.toast(`Imported ${stmts.length} HRV record(s)`); }
+              if (stmts.length) {
+                await db.batch(stmts, ['daily_bio']);
+                recordJitai('morning_hrv', 'acted', { via: 'csv' });
+                csvIn.value = ''; ui.toast(`Imported ${stmts.length} HRV record(s)`);
+              }
             }
           }, 'Import CSV'))
         )
@@ -1168,21 +1030,17 @@ export default function init(ctx) {
       const wakeMin = d.getHours() * 60 + d.getMinutes();
       const patch = { alarmFiredMin: wakeMin, trigger: a?.trigger || a?.data?.trigger || 'deadline', snoozes: Number(a?.snoozes ?? a?.data?.snoozes ?? 0) };
       alarmWakeDraft.val = { day, wakeMin, ...patch };
+      recordJitai('sleep_wake', 'acted', { via: 'alarm' });
       const ex = (await db.query(`SELECT key,val,meta,prio FROM daily_bio WHERE day=? AND kind='sleep' ORDER BY prio ASC LIMIT 1`, [day]).catch(() => []))[0];
       if (ex) {
         const meta = { ...jParse(ex.meta, {}), ...patch };
         await db.exec(`UPDATE daily_bio SET meta=? WHERE day=? AND kind='sleep' AND key=?`, [JSON.stringify(meta), day, ex.key], ['daily_bio']).catch(() => {});
       }
+      if (sleepSnap.val.prefs.alarm.promptHrvOnWake) maybeProposeMorningHrv(true);
       return;
     }
-    const m = type.match(/^jitai:(act|snooze|dismiss):(.+)$/i);
-    if (m) return handleJitaiOutcome(m[2], m[1].toLowerCase() === 'act' ? 'acted' : m[1].toLowerCase() === 'snooze' ? 'snoozed' : 'dismissed');
     const id = String(a?.id || '');
-    if (id.startsWith('jitai_')) {
-      const ruleId = a?.data?.ruleId || id.slice(6), act = String(a?.actionId || 'ACT').toUpperCase();
-      return handleJitaiOutcome(ruleId, act === 'SNOOZE' ? 'snoozed' : act === 'DISMISS' ? 'dismissed' : 'acted');
-    }
-    if (/^(sleep|jetlag):/.test(id) && a?.actionId === 'OPEN') state.activeView = 'sleep-suite';
+    if (/^(jitai:)?(sleep|jetlag)/.test(id) && a?.actionId === 'OPEN') state.activeView = 'sleep-suite';
   };
 
   events.on('ble:hr', f => {
@@ -1205,16 +1063,26 @@ export default function init(ctx) {
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('daily_bio') || tags.includes('sessions') || tags.includes('schedule') || tags.includes('kv_cfg')) recompute();
   });
-  events.on('biometrics:daily', recompute);
-  events.on('wearable:sync', recompute);
+  events.on('biometrics:daily', async d => {
+    await recompute();
+    if (d?.kind !== 'hrv') maybeProposeMorningHrv(false);
+    else recordJitai('morning_hrv', 'acted', { via: 'sync' });
+  });
+  events.on('wearable:sync', async () => {
+    await recompute();
+    maybeProposeMorningHrv(false);
+  });
   events.on('training:load', async d => {
     await recompute();
-    if (d?.id && !d.deleted && !d.updated && !reportMute) openReportSheet(d.id);
+    if (d?.id && !d.deleted && !d.updated) {
+      if (!reportMute) openReportSheet(d.id);
+      scheduleRecoveryNudge();
+    }
   });
   events.on('notify:action', onNotifAction);
   events.on('native:action', onNotifAction);
 
-  const dispose = () => { coolClockOff?.(); coolClockOff = null; stopNightstand(); };
+  const dispose = () => { coolClockOff?.(); coolClockOff = null; clearRecNudge(); stopNightstand(); };
   defer(dispose);
   recompute();
 
