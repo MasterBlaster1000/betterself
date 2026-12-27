@@ -2,7 +2,7 @@
 * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming,
 * 5-beat median HRV scoring, background GPS, single-pass wearable backfill, Master Profile auto-hydration,
 * smart BLE health alerts, Smart Alarm wake-to-HRV handoff, OAuth 2.0 SSO token reuse, Freemium Entitlement
-* hooks, and RBAC guards.
+* hooks, RBAC guards, and Energy/TDEE provenance policies.
  *
 * - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`)
 *   across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating
@@ -17,10 +17,15 @@
 * - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch`
 *   (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`)
 *   on web and resetting the anchor point across pauses to prevent distance spikes.
-* - Executes un-gated `free`-tier single-pass wearable syncing (60d Day-1 historical backfill to unlock
+*- Executes un-gated `free`-tier single-pass wearable syncing (60d Day-1 historical backfill to unlock
 *   `physiology.js` HRV baselines and AR(1) "Aha-moment" insight previews, 7d incremental thereafter) across
 *   `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, reusing decrypted
 *   Google OAuth 2.0 SSO grants from `state.auth` / `auth:changed` and Passkey PRF-encrypted `kv_cfg('auth_tokens_enc')`.
+* - Tags synced smart-scale body composition in `daily_bio(day,'body','weight')` with explicit `meta.bfSrc`
+*   provenance (defaulting strictly to `'CONSUMER_BIA'`, promoting only validated `'DXA'`, `'BODPOD'`, or
+*   `'MULTI_FREQ_BIA'` sources/models so consumer scales never unlock Katch-McArdle in `physiology.js`), and
+*   stores wearable active calories strictly as passive session telemetry (`activeKcalMode: 'passive'`)—never
+*   emitted or persisted as additive daily TDEE offsets.
 * - Auto-hydrates ONLY currently `null` Master Profile fields (`bio.kg`, `bio.birthYear`, `bio.sex`, `hr.rhr`)
 *   via `ctx.profile.patch(..., 'wearable')` after wearable sync / backfill (never overwriting explicit values).
 * - Integrates Unified Entitlement & RBAC boundaries: gates Rear-Camera Optical PPG (`hrv:ppg`) behind
@@ -36,6 +41,9 @@ export default function init(ctx) {
   const { tags: h, state: vState, derive } = van;
 
   const WRITE_OWN = 16; // RBAC bitmask: READ_BIO=1, READ_SESS=2, WRITE_PLAN=4, MESH_POST=8, WRITE_OWN=16, VAULT_SEC=32
+  const VALID_BF_SRC = new Set(['DXA', 'BODPOD', 'MULTI_FREQ_BIA']);
+  const OTHER_BF_SRC = new Set(['CONSUMER_BIA', 'NAVY', 'MANUAL']);
+
   const canWriteOwn = () => {
     const role = state.activeRole;
     return typeof ctx.can === 'function' ? !!ctx.can(WRITE_OWN) : (!role || role === 'owner');
@@ -73,6 +81,15 @@ export default function init(ctx) {
       if (k >= bestKey) { bestKey = k; best = v; }
     }
     return best;
+  };
+  const normBfSrc = b => {
+    const explicit = String(b?.bfSrc ?? b?.bf_src ?? b?.bodyFatSrc ?? b?.bodyFatSource ?? b?.body_fat_source ?? '').trim().toUpperCase();
+    if (VALID_BF_SRC.has(explicit) || OTHER_BF_SRC.has(explicit)) return explicit;
+    const hint = `${explicit} ${b?.method ?? ''} ${b?.device ?? ''} ${b?.model ?? ''} ${b?.source ?? ''}`;
+    if (/\b(dxa|dexa)\b/i.test(hint)) return 'DXA';
+    if (/\bbod[\s_-]?pod\b/i.test(hint)) return 'BODPOD';
+    if (/\b(multi[\s_-]?freq(?:uency)?[\s_-]?bia|inbody[\s_-]*(?:120|230|270|370|380|570|580|770|970|s10|bwa)|seca[\s_-]?mbca|tanita[\s_-]?mc)\b/i.test(hint)) return 'MULTI_FREQ_BIA';
+    return 'CONSUMER_BIA';
   };
   const normSex = v => {
     const s = String(v ?? '').trim().toLowerCase();
@@ -450,8 +467,21 @@ export default function init(ctx) {
         stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'rhr',?,?,?,2)`, [r.day || isoDay(toMs(r.ts || Date.now())), r.source || 'hub', v, JSON.stringify({ src: r.source || 'hub' })]]);
       }
       for (const b of bodyList) {
-        const kg = b.kg ?? b.val; if (!(kg > 0)) continue;
-        stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'body','weight',?,?,2)`, [b.day || isoDay(toMs(b.ts || Date.now())), kg, JSON.stringify({ bf: b.bf, src: b.source || 'hub' })]]);
+        const kg = +(b.kg ?? b.val); if (!(Number.isFinite(kg) && kg > 0)) continue;
+        const rawBf = b.bf ?? b.bodyFatPct ?? b.body_fat_pct;
+        const bfNum = rawBf != null && rawBf !== '' ? +rawBf : NaN;
+        const bf = Number.isFinite(bfNum) && bfNum > 0 && bfNum < 80 ? +bfNum.toFixed(1) : null;
+        const bfSrc = bf != null ? normBfSrc(b) : 'CONSUMER_BIA';
+        const meta = {
+          src: b.source || 'hub',
+          ...(bf != null ? { bf, lbm: +(kg * (1 - bf / 100)).toFixed(2) } : {}),
+          bfSrc,
+          ...(b.girths && typeof b.girths === 'object' ? { girths: b.girths } : {})
+        };
+        stmts.push([
+          `INSERT INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'body','weight',?,?,2) ON CONFLICT(day,kind,key) DO UPDATE SET val=excluded.val,meta=CASE WHEN json_extract(excluded.meta,'$.bf') IS NOT NULL AND (json_extract(daily_bio.meta,'$.bfSrc') IS NULL OR json_extract(daily_bio.meta,'$.bfSrc') NOT IN ('DXA','BODPOD','MULTI_FREQ_BIA') OR json_extract(excluded.meta,'$.bfSrc')='DXA' OR (json_extract(excluded.meta,'$.bfSrc') IN ('BODPOD','MULTI_FREQ_BIA') AND json_extract(daily_bio.meta,'$.bfSrc')!='DXA')) THEN excluded.meta WHEN json_extract(daily_bio.meta,'$.bf') IS NOT NULL THEN daily_bio.meta ELSE excluded.meta END,prio=MIN(daily_bio.prio,excluded.prio)`,
+          [b.day || isoDay(toMs(b.ts || Date.now())), kg, JSON.stringify(meta)]
+        ]);
       }
       let latestSleep = null;
       for (const s of pick('sleep')) {
@@ -468,11 +498,23 @@ export default function init(ctx) {
         const existing = await db.query(`SELECT id,ts,dur_s,metrics,track FROM sessions WHERE kind='cardio' AND ts>=?`, [cutTs]).catch(() => []);
         for (const w of wList) {
           const ts = toMs(w.ts || Date.now()), dur = w.dur_s || w.duration || 0;
-          const m = { distM: w.distM, eleGainM: w.eleGainM, hrAvg: w.hrAvg, hrMax: w.hrMax, wattsAvg: w.wattsAvg, kcal: w.kcal };
+          const kcalNum = +(w.kcal ?? NaN), actNum = +(w.activeKcal ?? w.active_kcal ?? NaN);
+          const hasKcal = Number.isFinite(kcalNum) && kcalNum > 0;
+          const hasAct = Number.isFinite(actNum) && actNum > 0;
+          const m = {
+            distM: w.distM, eleGainM: w.eleGainM, hrAvg: w.hrAvg, hrMax: w.hrMax, wattsAvg: w.wattsAvg,
+            ...(hasKcal ? { kcal: kcalNum } : {}),
+            ...(hasAct ? { activeKcal: actNum } : {}),
+            ...(hasKcal || hasAct ? { activeKcalMode: 'passive' } : {})
+          };
           const dup = existing.find(e => Math.abs(e.ts - ts) <= 60000 && Math.abs(e.dur_s - dur) <= Math.max(1, e.dur_s) * 0.05);
           if (dup) {
-            const curM = JSON.parse(dup.metrics || '{}'), merged = { ...m };
-            for (const k of Object.keys(curM)) if (curM[k] != null) merged[k] = curM[k];
+            const curM = JSON.parse(dup.metrics || '{}'), merged = { ...curM };
+            for (const [k, v] of Object.entries(m)) {
+              if (k === 'activeKcalMode') continue;
+              if (merged[k] == null && v != null) merged[k] = v;
+            }
+            if ((curM.kcal == null && hasKcal) || (curM.activeKcal == null && hasAct)) merged.activeKcalMode = 'passive';
             stmts.push([`UPDATE sessions SET metrics=?,track=COALESCE(track,?) WHERE id=?`, [JSON.stringify(merged), w.track ? JSON.stringify(w.track) : null, dup.id]]);
           } else {
             const id = w.id || `w_${w.source || 'hub'}_${ts}`;
