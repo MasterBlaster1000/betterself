@@ -1,10 +1,11 @@
 /**
- * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, Adaptive JITAI reminders, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Cross-Platform Entitlements, Contextual Paywalls, Calendar deep-launch hooks, and Cryptographic RBAC.
+ * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, Adaptive JITAI reminders, Master Profile / Staged JIT / Adaptive Refresh integration, Unified Cross-Platform Entitlements, Contextual Paywalls, Calendar deep-launch hooks, null-safe Energy/Macro/Hydration ("Today's Fuel & Fluid") badge integration, and Cryptographic RBAC.
  *
- * - Enforces kernel RBAC bitmasks (`ctx.can`: `READ_SESS=2`, `WRITE_PLAN=4`, `MESH_POST=8`, `WRITE_OWN=16`) across all UI facets, SQLite mutations, and background alarms: owners (`WRITE_OWN`) control live recording, imports, profile calibration, and session CRUD; delegated coaches (`WRITE_PLAN`) can author and schedule interval workouts into `catalog`/`schedule` without mutating personal history or triggering local device alarms; read-only clinicians (`READ_SESS`) inspect telemetry, routes, PBs, and free session summaries with zero write surface.
+ * - Enforces kernel RBAC bitmasks (`ctx.can`: `READ_BIO=1`, `READ_SESS=2`, `WRITE_PLAN=4`, `MESH_POST=8`, `WRITE_OWN=16`) across all UI facets, SQLite mutations, and background alarms: owners (`WRITE_OWN`) control live recording, imports, profile calibration, and session CRUD; delegated coaches (`WRITE_PLAN`) can author and schedule interval workouts into `catalog`/`schedule` without mutating personal history or triggering local device alarms; read-only clinicians (`READ_SESS`) inspect telemetry, routes, PBs, and free session summaries with zero write surface.
  * - Integrates with the Unified Entitlement Engine (`ctx.entitle.gate` / `ctx.capabilities`) and Contextual Paywall Placement: keeps live recording, BLE/GPS, PBs, OSM map editing, FIT/GPX/TCX import, and single-session basic summary export on the `free` tier, while gating single/active/date-range `.GPX 1.1` (`gpxtpx` HR/cadence/power) and `.TCX` (lap splits) export behind `opt-in:pro-lab` (`src: 'batch_export'`) with active-workout paywall immunity (`state.cardioActive` / `state.cardioLive`).
  * - Reads HR zone and privacy settings directly from Master Profile (`state.profile` / `kv_cfg('profile')`, never duplicating `cardio_prof`), hydrates 14d median RHR from `daily_bio` when `hr.rhr` is null, gates zone setup via `ctx.profile.ensure(['bio.birthYear','hr.max'])` (plus `['hr.rhr']` for Karvonen HRR when no RHR history exists) with Talk-Test RPE fallback, and proposes HRmax (sustained 10s rolling HR >= `hr.max + 3`) and LTHR (20m steady effort × 0.95 shift >= 3 bpm) adaptive refreshes via `ctx.profile.propose` (with `ctx.jitai` / `ctx.notify` fallback).
- * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, scheduled via `ctx.sched.plan` into `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`) with automatic schedule reconciliation (`done` + `sessionId` marking or `ctx.sched.rippleMissed`).
+ * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, scheduled via `ctx.sched.plan` into `schedule` `kind='cardio'` with `dur_m` feeding the +500 ml/hr hydration offset) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'` with `srpe` feeding carb periodization) with automatic schedule reconciliation (`done` + `sessionId` marking or `ctx.sched.rippleMissed`).
+ * - Null-safely reads `state.energyTarget` (gated on `READ_BIO`, zero import/write coupling to `physiology.js`) to render today's compact carb-periodization badge (`High-Carb Day` / `Base`) and direct beverage hydration target (`fluidMl`) inside the active workout header and read-only clinician status bar.
  * - Handles Unified Calendar deep-launch payloads via `nav:change` / `state.pendingLaunch` (`launch.kind === 'cardio'`): hydrates scheduled `catalog` intervals (applying optional `spec.loadMul` zone/rep/duration scaling), clears `state.pendingLaunch`, and stamps the exact `sched_id` row `status:'done'` + `sessionId` on save (persisted across `ckpt_active` crash recovery).
  * - Routes scheduled daily cardio workout reminders through `ctx.jitai.propose({ id: 'workout', ... })` with readiness-modulated copy (swapping high-intensity prompts to mobility/Z1 recovery when `state.dailyReadiness?.tier === 'low'`), auto-fulfills pending workout reminders via `ctx.jitai.record('workout', 'acted')` on completion, and relays `notify:action` / `native:action` outcomes back into JITAI telemetry.
  * - Pairs a 2-tap quick workout logger with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, 8-second deferred Undo deletion flushed deterministically on `dispose()`, paired SVG route/elevation plots, zero-library Web Mercator OSM slippy-tile map editing, sliding-window Haversine running & multi-sport PBs (`challenge:proof` gated on `MESH_POST` and `state.profile.privacy.cohortShare`), and zero-dependency `.FIT`/`.GPX`/`.TCX` I/O.
@@ -26,6 +27,7 @@ export default function init(ctx) {
   ];
 
   const authRev = vState(0);
+  const energyRev = vState(0);
   const can = mask => (authRev.val, state.activeRole, ctx.can ? Boolean(ctx.can(mask)) : true);
   const hasCap = cap => (authRev.val, entitle?.has ? entitle.has(cap) : (capabilities?.has ? capabilities.has(cap) : true));
   const gate = (cap, meta, fn) => {
@@ -46,6 +48,30 @@ export default function init(ctx) {
     const R = 6371e3, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;
     const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
     return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  };
+
+  const fuelBadge = () => {
+    energyRev.val; authRev.val;
+    if (!can(PERM.READ_BIO)) return '';
+    const et = state.energyTarget;
+    if (!et || !(et.fluidMl > 0 || et.carbDay)) return '';
+    const high = et.carbDay === 'high';
+    const carb = high ? 'High-Carb Day' : 'Base';
+    const fluid = et.fluidMl > 0 ? `${Math.round(et.fluidMl)} ml fluid` : '';
+    const tip = [
+      et.fluidLabel || 'Direct Fluid / Beverage Target (excludes ~20% water from food)',
+      et.c != null ? `${Math.round(et.c)}g carbs` : '',
+      et.kcal != null ? `${Math.round(et.kcal)} kcal` : ''
+    ].filter(Boolean).join(' · ');
+    return h.small(
+      {
+        class: 'pk-pill',
+        'data-fuel': high ? 'high' : 'base',
+        title: tip,
+        style: `padding:2px 7px;border-radius:999px;border:1px solid ${high ? '#10b98188' : '#8884'};background:${high ? '#10b98118' : 'transparent'};white-space:nowrap`
+      },
+      [carb, fluid].filter(Boolean).join(' · ')
+    );
   };
 
   const schedNotify = req => (sched?.notify ? sched.notify(req) : notify?.schedule(req));
@@ -582,7 +608,7 @@ export default function init(ctx) {
         const srpe = rpe != null ? +(rpe * dur / 60).toFixed(1) : row.srpe;
         await db.exec(`UPDATE sessions SET sport=?,dur_s=?,srpe=?,metrics=?,details=? WHERE id=?`,
           [fd.sport, dur, srpe, JSON.stringify(nm), JSON.stringify({ ...d, note: fd.note || '' }), row.id], ['sessions']);
-        events.emit('training:load', { id: row.id, updated: true });
+        events.emit('training:load', { id: row.id, kind: 'cardio', sport: fd.sport, srpe, updated: true });
         if (nm.hrAvg) evaluateHrRefresh(null, dur, nm.hrAvg);
         sh.close();
       }
@@ -1066,8 +1092,9 @@ export default function init(ctx) {
     return h.div({ style: 'display:grid;gap:12px' },
       () => !can(PERM.READ_SESS) ? h.div({ class: 'pk-card' }, h.small('Session history restricted for current role.')) : h.span(),
       () => !can(PERM.WRITE_OWN) && can(PERM.READ_SESS)
-        ? h.div({ class: 'pk-card', style: 'display:flex;justify-content:space-between;align-items:center' },
-          h.small(can(PERM.WRITE_PLAN) ? 'Coach Mode: Interval authoring & scheduling enabled' : 'Clinician Read-Only View: Personal mutations disabled')
+        ? h.div({ class: 'pk-card', style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap' },
+          h.small(can(PERM.WRITE_PLAN) ? 'Coach Mode: Interval authoring & scheduling enabled' : 'Clinician Read-Only View: Personal mutations disabled'),
+          () => fuelBadge()
         )
         : h.span(),
       () => can(PERM.WRITE_OWN) && ckptAvail.val && !liveOn.val ? h.div({ class: 'pk-card', style: 'border-color:#f59e0b;display:flex;gap:8px;align-items:center' },
@@ -1080,6 +1107,7 @@ export default function init(ctx) {
           h.div({ style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
             h.b('Live & Intervals'),
             h.select({ onchange: e => { liveSport.val = e.target.value; } }, ...SPORTS.map(s => h.option({ value: s, selected: liveSport.val === s }, s))),
+            () => fuelBadge(),
             h.button({ style: 'margin-left:auto', onclick: () => impIn.click() }, 'Import .FIT/.GPX/.TCX'), impIn
           ),
           () => liveOn.val
@@ -1286,6 +1314,7 @@ export default function init(ctx) {
   events.on('ble:hr', f => { if (f?.bpm) liveHr.val = f.bpm; });
   events.on('gps:delta', d => { if (liveOn.val && !livePaused.val && d?.pt) { liveDist.val = d.distM; liveEle.val = d.eleGainM; liveTrack.push(d.pt); } });
   events.on('cardio:track', d => { if (d && !d.live && (d.inspect || d.id)) openMapSheet(d.id, d.track); });
+  events.on('biometrics:daily', () => { energyRev.val++; });
   events.on('nav:change', d => {
     const l = d?.detail?.launch || d?.launch || state.pendingLaunch;
     if (l?.kind === 'cardio') consumeLaunch(l);
@@ -1305,9 +1334,9 @@ export default function init(ctx) {
   });
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('vault_items')) { authRev.val++; loadActivity(); loadRoutes(); computePbs(); }
-    if (tags.includes('*') || tags.includes('sessions')) { loadActivity(); loadRoutes(); computePbs(); }
-    if (tags.includes('*') || tags.includes('profile') || tags.includes('kv_cfg') || tags.includes('daily_bio')) { loadProf(); syncTodaySchedule(); }
-    if (tags.includes('*') || tags.includes('schedule')) syncTodaySchedule();
+    if (tags.includes('*') || tags.includes('sessions')) { energyRev.val++; loadActivity(); loadRoutes(); computePbs(); }
+    if (tags.includes('*') || tags.includes('profile') || tags.includes('kv_cfg') || tags.includes('daily_bio')) { energyRev.val++; loadProf(); syncTodaySchedule(); }
+    if (tags.includes('*') || tags.includes('schedule')) { energyRev.val++; syncTodaySchedule(); }
     if (tags.includes('*') || tags.includes('catalog')) db.query(`SELECT id,name,spec FROM catalog WHERE kind='interval'`).then(r => { ivPlans.val = r; }).catch(() => {});
   });
 
