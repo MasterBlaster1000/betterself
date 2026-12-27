@@ -4,7 +4,7 @@
  * - Operates as the physical mobile runtime boundary (`pocket-companion`), opening an encrypted local SQLite database (`pocket.db`) via `FastSQL`, bootstrapping/migrating the 6-table spine (including Flexible Scheduling columns `start_m`, `dur_m`, `prio` on `schedule`), and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (`db`, `haptics`, `geo`, `health`, `notify`, `auth`, `scan`/`barcode`/`qr`).
  * - Executes parameterized SQL queries, `BEGIN IMMEDIATE` transactional batches, FK-safe table restores, and 64 KB chunked raw `snap.sqlite` binary exports for web OPFS mirroring and vault backups.
  * - Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (`BackgroundGeolocation` with standard `Geolocation` fallback) streaming `geo` frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
- * - Implements native Multi-Channel Smart Notification Delivery (`notify.deliver`, `notify.schedule`, `notify.cancel`, `notify.liveActivity`, `notify.alarmSync`) across semantic OS channels (`workout-live`, `coach-urgent`, `alarm-soft`, `daily-nudge`, `silent-nudge`, `cohort-chat`) honoring Flexible Scheduling options (`{ at, silent, channel, bypassQuiet }`), iOS interruption levels (`UNNotificationRequest`), native DND checks, wildcard prefix cancellation (`jitai_*`, `pocket_alarm_*`), exact OS-level wake-window & hard-deadline alarm scheduling (`AlarmManager` exact / iOS time-sensitive `UNCalendarNotificationTrigger` with staged pre-window alerts), interactive action types (`REST`, `JITAI`, `ALARM`, `ALARM_STRICT`, `DEFAULT`), and normalized `native:action` tap-backs (including `jitai:<action>:<ruleId>` and `alarm:dismiss`/`alarm:snooze`).
+ * - Implements native Multi-Channel Smart Notification Delivery (`notify.deliver`, `notify.schedule`, `notify.cancel`, `notify.liveActivity`, `notify.alarmSync`) across semantic OS channels (`workout-live`, `coach-urgent`, `alarm-soft`, `daily-nudge`, `silent-nudge`, `cohort-chat`) honoring Flexible Scheduling options (`{ at, atMin, silent, channel, bypassQuiet }`), iOS interruption levels (`UNNotificationRequest`), native DND checks, wildcard prefix cancellation (`jitai:*`, `jitai_*`, `pocket_alarm_*`), exact OS-level wake-window & hard-deadline alarm scheduling (`AlarmManager` exact / iOS time-sensitive `UNCalendarNotificationTrigger` with staged pre-window alerts), Adaptive JITAI interactive notification actions (`DONE`, `SNOOZE` +15m with native offline snooze rescheduling & `daily_bio` telemetry persistence when peers are disconnected, `DISMISS`), plus `REST`, `ALARM`, `ALARM_STRICT`, and `DEFAULT` action types relaying normalized `native:action` callbacks (`{ kind: 'jitai', id, act, snoozeMin, ts }` and `alarm:dismiss`/`alarm:snooze`).
  * - Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside `dispose()`.
  */
 export default async function init(cfg = {}) {
@@ -30,28 +30,39 @@ export default async function init(cfg = {}) {
   ];
   const CAT = { live: 'workout-live', urgent: 'coach-urgent', alarm: 'coach-urgent', alarmSoft: 'alarm-soft', nudge: 'daily-nudge', silent: 'silent-nudge', jitai: 'daily-nudge', social: 'cohort-chat' };
   const LV = Object.fromEntries(CH.map(x => [x.id, x.lv]));
+  const JITAI_ACT = { DONE: 'acted', act: 'acted', SNOOZE: 'snoozed', snooze: 'snoozed', DISMISS: 'dismissed', dismiss: 'dismissed' };
   const hid = s => Number.isInteger(s) && s > 0 ? s : (Math.abs([...String(s || '0')].reduce((h, ch) => ((h << 5) - h + ch.charCodeAt(0)) | 0, 0)) % 2147483640 || 1);
   const isDnd = async () => Boolean((await P.DeviceSettings?.getInterruptionFilter?.().catch(() => null))?.dnd);
+  const minToAt = m => {
+    const now = new Date(), t = new Date(now), mm = ((Number(m) % 1440) + 1440) % 1440;
+    t.setHours(Math.floor(mm / 60), mm % 60, 0, 0);
+    if (t <= now) t.setDate(t.getDate() + 1);
+    return t;
+  };
   const mkN = (n = {}, useAt = false) => {
-    const rid = String(n.id ?? ''), id = hid(n.id), isJ = n.actionTypeId === 'JITAI' || rid.startsWith('jitai_') || n.cat === 'jitai';
+    const rid = String(n.id ?? ''), id = hid(n.id);
+    const isJ = n.actionTypeId === 'JITAI' || n.actionTypeId === 'JITAI_ACTIONS' || /^jitai[:_]/.test(rid) || n.cat === 'jitai' || (Array.isArray(n.actions) && n.actions.includes('DISMISS') && n.actions.includes('SNOOZE'));
     if (rid) jn.set(rid, id);
     const silent = Boolean(n.silent), bypass = Boolean(n.bypassQuiet), chReq = n.channel || n.channelId;
     const channelId = (chReq && (LV[chReq] ? chReq : CAT[chReq])) || (silent ? 'silent-nudge' : (CAT[n.cat] || (n.prio === 'urgent' || bypass ? 'coach-urgent' : 'daily-nudge')));
     const actionTypeId = isJ ? 'JITAI' : (n.actionTypeId || (n.actions?.includes('NEXT') ? 'REST' : (n.actions?.length ? 'DEFAULT' : undefined)));
-    const at = useAt && n.at != null ? new Date(n.at) : null;
+    const at = useAt ? (n.at != null ? new Date(n.at) : (n.atMin != null ? minToAt(n.atMin) : null)) : null;
     const exact = bypass || n.prio === 'urgent' || n.cat === 'alarm' || n.cat === 'alarmSoft';
     const interruptionLevel = silent ? 'passive' : (bypass ? 'time-sensitive' : LV[channelId]);
+    const ruleId = n.ruleId || (isJ ? rid.replace(/^jitai[:_]/, '').split(':')[0] : undefined);
+    const snoozeMin = isJ ? (Number(n.snoozeMin) || 15) : undefined;
     return {
       id, title: n.title || 'Pocket', body: n.body || '', channelId, actionTypeId, interruptionLevel,
       ...(silent ? { sound: null } : {}),
       group: n.group || (channelId === 'cohort-chat' ? 'cohort-chat' : undefined),
       ongoing: channelId === 'workout-live', autoCancel: channelId !== 'workout-live',
       extra: {
-        id: n.id, cat: n.cat,
+        id: n.id, cat: n.cat || (isJ ? 'jitai' : undefined),
         ...(n.tag ? { tag: n.tag } : {}),
         ...(silent ? { silent: true } : {}),
         ...(bypass ? { bypassQuiet: true } : {}),
-        ...(n.ruleId ? { ruleId: n.ruleId } : {}),
+        ...(ruleId ? { ruleId } : {}),
+        ...(snoozeMin ? { snoozeMin, firedTs: at && !Number.isNaN(at.getTime()) ? at.getTime() : Date.now() } : {}),
         ...(n.data || n.extra || {})
       },
       ...(at && !Number.isNaN(at.getTime()) ? { schedule: { at, allowWhileIdle: exact } } : {})
@@ -89,7 +100,7 @@ export default async function init(cfg = {}) {
     await N.registerActionTypes?.({
       types: [
         { id: 'REST', actions: [{ id: 'NEXT', title: 'Next Set' }, { id: '+30s', title: '+30s' }] },
-        { id: 'JITAI', actions: [{ id: 'act', title: 'Do Now', foreground: true }, { id: 'snooze', title: 'Snooze 45m' }, { id: 'dismiss', title: 'Dismiss', destructive: true }] },
+        { id: 'JITAI', actions: [{ id: 'DONE', title: 'Done', foreground: true }, { id: 'SNOOZE', title: 'Snooze +15m' }, { id: 'DISMISS', title: 'Dismiss', destructive: true }] },
         { id: 'ALARM', actions: [{ id: 'dismiss', title: 'Dismiss', foreground: true }, { id: 'snooze', title: 'Snooze 5m' }] },
         { id: 'ALARM_STRICT', actions: [{ id: 'dismiss', title: 'Dismiss', foreground: true }] },
         { id: 'DEFAULT', actions: [{ id: 'DONE', title: 'Done' }, { id: 'SNOOZE', title: 'Snooze' }, { id: 'OPEN', title: 'Open', foreground: true }] }
@@ -188,13 +199,29 @@ export default async function init(cfg = {}) {
       }
       return pub({ topic: 'native:action', payload: { id, actionId: 'dismiss', type: 'alarm:dismiss', ts, trigger, snoozes, data: ex } });
     }
-    const isJ = e.notification?.actionTypeId === 'JITAI' || id.startsWith('jitai_') || ex.cat === 'jitai';
-    const actionId = e.actionId === 'tap' ? (isJ ? 'act' : 'OPEN') : e.actionId;
-    const ruleId = ex.ruleId || id.replace(/^jitai_/, '').split(':')[0];
-    pub({
-      topic: 'native:action',
-      payload: { id, actionId, ...(isJ ? { action: `jitai:${actionId}:${ruleId}` } : {}), data: ex }
-    });
+    const isJ = e.notification?.actionTypeId === 'JITAI' || /^jitai[:_]/.test(id) || ex.cat === 'jitai';
+    if (isJ) {
+      const ts = Date.now(), snoozeMin = Number(ex.snoozeMin) || 15;
+      const actionId = e.actionId === 'tap' ? 'DONE' : e.actionId, act = JITAI_ACT[actionId] || 'acted';
+      const ruleId = ex.ruleId || id.replace(/^jitai[:_]/, '').split(':')[0];
+      if (act === 'snoozed') {
+        await nf(mkN({
+          id, cat: 'jitai', title: e.notification?.title || 'Pocket', body: e.notification?.body || '',
+          actionTypeId: 'JITAI', at: ts + snoozeMin * 6e4, ruleId, snoozeMin, data: ex
+        }, true))?.catch?.(() => {});
+      }
+      if (!Object.keys(r.getPeers?.() || {}).length) {
+        const day = new Date(ts).toISOString().slice(0, 10), lat = ex.firedTs ? Math.max(0, Math.round((ts - ex.firedTs) / 1e3)) : -1;
+        await d.exec('INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,9)',
+          [day, 'jitai', `${ruleId}:${ts}`, lat, JSON.stringify({ act, snoozeMin, native: true, ts })]).catch(() => {});
+      }
+      return pub({
+        topic: 'native:action',
+        payload: { kind: 'jitai', id: ruleId, ruleId, notifId: id, act, actionId, action: `jitai:${act}:${ruleId}`, snoozeMin, ts, data: ex }
+      });
+    }
+    const actionId = e.actionId === 'tap' ? 'OPEN' : e.actionId;
+    pub({ topic: 'native:action', payload: { id, actionId, data: ex } });
   })];
 
   rx(async (m, p) => {
