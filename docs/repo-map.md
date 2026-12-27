@@ -41,24 +41,44 @@ Supports workout template snapshotting (catalog kind='tpl'), multi-week deload m
 Side effects: Writes to sessions, catalog, schedule, and kv_cfg, invokes ctx.sched, ctx.jitai, and ctx.notify, emits training:load, cv:open, and challenge:proof, attaches document visibility/blur listeners, and releases timers, rAF loops, wake locks, audio nodes, and cast streams in dispose().
 
 ### features/vault.js
-Vault &amp; Identity configuration drawer, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation &amp; Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak &amp; 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling &amp; Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+Vault, Identity, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall &amp; 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation &amp; Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak &amp; 45-Day Correlated Biophysical Seeder, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling &amp; Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
 
+Verifies offline cryptographic pck1.&lt;claims&gt;.&lt;sig&gt; capability grants (Ed25519 / ECDSA P-256 against #app entitlementPubKey) and StoreKit 2 / Google Play Billing companion transactions in vault_items(kind='grant'), computes P2P CRDT grant unions with offline grace windows (exp + grace), ingests #grant= / #role= URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
+Enforces bitmask Role-Based Access Control (owner, coach, clinician_ro, member, guest) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed clinician_ro (free) and coach (role:mint gated) delegation links stored in vault_items(kind='role').
+Hosts the non-hostile Contextual Paywall Sheet (paywall:open) with Workout-Active Immunity (cardioActive / kineActive / strWid), 24-hour soft-teaser snoozing (kv_cfg('paywall_snooze')), offline pck1 license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (billing.catalog/purchase/restore with allowExternalLink compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (kv_cfg('price_quote')), and (3) offline deterministic 12-currency Intl timezone/locale PPP estimation.
 Manages offline-verifiable WebAuthn L3 Passkeys (kv_cfg('auth_creds')) with local ECDSA P-256 assertion checks, prf HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google &amp; Sign in with Apple OAuth 2.0 PKCE / native companion.js SSO (kv_cfg('auth_session'/'auth_tokens_enc'), state.auth, auth:changed).
-Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoOfferUnpaired) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF secrets and photo object URLs on transition, cloaks the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
-Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
+Integrates Guest Preview Mode (ctx.guest, ctx.prefs, guest:changed) for unpaired cold-start onboarding (guest.autoOfferUnpaired) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition, and 12-muscle soreness data.
+Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (state.deadLetters), colorScheme theme switching, live OPFS quota bars comparing snap.sqlite mirror usage against media assets, entitlement-aware opt-in pack toggles (window.pocketPlug.togglePack), and 4 one-tap athlete persona presets updating packs and ctx.prefs (home_widgets).
 Embeds collapsible &quot;Smart Reminders (JITAI)&quot;, &quot;Notifications&quot;, and &quot;Quiet Hours &amp; Scheduling&quot; panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, &quot;Send Test Alert&quot; via ctx.notify, Quiet Hours &amp; Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via ctx.sched.
-Secures progress photos (vault_items kind='photo') behind Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle.
-Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &lt;iframe&gt; PDF printouts.
-Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, ctx.prefs, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF secrets, revokes photo object URLs, and locks the gallery inside dispose() and on guest:changed.
+Secures progress photos (vault_items kind='photo') behind owner RBAC (VAULT_SEC), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (kv_cfg('pin_hash')) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS clip-path comparison slider, and opt-in backup manifest toggle.
+Discovers all user tables dynamically via sqlite_master (FK-safe order) to bundle JSON dumps (excluding auth_tokens_enc and rbac_keypair) and OPFS media into a zero-dependency Method-0 STORE .zip archive with bitwise CRC32, downloads raw snap.sqlite binaries via companion RPC, restores .zip/.json backups idempotently, and exports 30–90d read-only clinician summaries as standalone .html or hidden @media print &lt;iframe&gt; PDF printouts.
+Side effects: Reads/writes kv_cfg, vault_items, all discovered tables, sessionStorage.pk_oauth, ctx.prefs, and OPFS assets; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory CryptoKey/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside dispose() and on guest:changed.
 
 ### mobile/companion.js
-Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQLite and native device plugins over Trystero WebRTC.
+Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQLite,
+Unified Cross-Platform Entitlements (StoreKit 2 / Play Billing + Ed25519 pck1 grants), cryptographic RBAC,
+localized storefront pricing, and native device plugins over Trystero WebRTC.
 
-Operates as the physical mobile runtime boundary (pocket-companion), opening an encrypted local SQLite database (pocket.db) via FastSQL, bootstrapping/migrating the 6-table spine (including Flexible Scheduling columns start_m, dur_m, prio on schedule), and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (db, haptics, geo, health, notify, auth, scan/barcode/qr).
-Executes parameterized SQL queries, BEGIN IMMEDIATE transactional batches, FK-safe table restores, and 64 KB chunked raw snap.sqlite binary exports for web OPFS mirroring and vault backups.
-Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (BackgroundGeolocation with standard Geolocation fallback) streaming geo frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict rmssd vs HealthKit sdnn isolation, biometric Keychain/Keystore secret unlock, native WebAuthn Level 3 passkeys (auth.passkey with prf extension output) &amp; native Google/Apple OAuth 2.0 SSO (auth.sso), and unified barcode/QR scanning.
-Implements native Multi-Channel Smart Notification Delivery (notify.deliver, notify.schedule, notify.cancel, notify.liveActivity, notify.alarmSync) across semantic OS channels (workout-live, coach-urgent, alarm-soft, daily-nudge, silent-nudge, cohort-chat) honoring Flexible Scheduling options ({ at, atMin, silent, channel, bypassQuiet }), iOS interruption levels (UNNotificationRequest), native DND checks, wildcard prefix cancellation (jitai:*, jitai_*, pocket_alarm_*), exact OS-level wake-window &amp; hard-deadline alarm scheduling (AlarmManager exact / iOS time-sensitive UNCalendarNotificationTrigger with staged pre-window alerts), Adaptive JITAI interactive notification actions (DONE, SNOOZE +15m with native offline snooze rescheduling &amp; daily_bio telemetry persistence when peers are disconnected, DISMISS), plus REST, ALARM, ALARM_STRICT, and DEFAULT action types relaying normalized native:action callbacks ({ kind: 'jitai', id, act, snoozeMin, ts } and alarm:dismiss/alarm:snooze).
-Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
+Operates as the physical mobile runtime boundary (pocket-companion), opening an encrypted local SQLite database
+(pocket.db) via FastSQL, bootstrapping/migrating the 6-table spine (including Flexible Scheduling columns
+start_m, dur_m, prio on schedule), and hosting a password-protected Trystero peer room with a strict
+RBAC-enforced allowlist RPC dispatcher (db, billing, rbac, haptics, geo, ble, health, notify, auth, scan/barcode/qr).
+Unified Entitlement Engine &amp; Tier-1 Pricing Localization (billing.*): Queries native StoreKit 2 / Google Play Billing
+catalogs for authoritative storefront currency, localized displayPrice, intro/trial eligibility, and regional external-link
+compliance flags (EU DMA / storefront policy, with deterministic 12-currency Intl + PPP offline fallback); executes native
+purchases/restores (with live-workout interruption immunity for soft triggers); verifies offline Ed25519 (pck1.*) Web MoR
+license grants (pocket://grant deep-link + RPC import); enforces 14-day offline grace windows and ethical non-destructive
+downgrades while syncing vault_items(kind='grant') across paired Trystero peers.
+Cryptographic RBAC (rbac.* + SQL/RPC boundary guard): Verifies vendor (pck1.*) and zero-server owner-minted (pckr1.*)
+capability tokens (owner, coach, clinician_ro, admin, member, guest) against vault_items(kind='role') revocation
+tombstones. Keeps clinician_ro 30–90d medical sharing free while gating coach/admin delegation minting on role:mint;
+enforces read-only queries for clinician_ro, restricts coach writes strictly to catalog/schedule, and isolates
+vault_items (photo/grant) and kv_cfg('pin_hash') secrets from non-owner peers.
+Hardware &amp; Smart Notifications: Haptics, BackgroundGeolocation + fallback Geolocation, optional native Capacitor BLE
+(0x180d/0x2a37 HR + R-R + 0x180f battery) bridge, single-pass 30–60d HealthKit/Health Connect/WearOS/Garmin/Pedometer
+backfill preserving strict rmssd vs HealthKit sdnn isolation, biometric Keychain unlock, WebAuthn Level 3 passkeys,
+Apple/Google SSO, barcode/QR scan, and Multi-Channel Smart Notifications (exact wake-window alarms, DND checks, Live Activity,
+and Adaptive JITAI interactive actions with offline daily_bio telemetry persistence).
 
 ### opt/cohort.js
 Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, Passkey/SSO identity binding, and 60s burst-coalesced cohort-chat smart notification delivery.
@@ -89,27 +109,29 @@ Side effects: Requests rear camera/torch MediaStream, writes to daily_bio, emits
 
 ### web/kernel.js
 Microkernel substrate, multi-facet cartridge loader, dock shell,
-UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
-(Quiet Hours Enforcement &amp; Conflict Resolution), 5-channel Smart Notification
-Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai), OAuth/Passkey
-auth boot substrate (ctx.config.auth, state.auth, state.authCallback, auth:changed),
-and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs, state.guestMode, guest:changed).
+UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
+Freemium Entitlement Engine (ctx.entitle, state.entitlement, entitle:changed),
+Cryptographic RBAC &amp; SQLite Boundary Guard (ctx.rbac, ctx.can, state.activeRole,
+rbac:changed), Contextual Paywall &amp; 3-Tier Pricing Localization Engine (paywall:open),
+Flexible Scheduling Engine (Quiet Hours Enforcement &amp; Conflict Resolution), 5-channel
+Smart Notification Delivery router, Adaptive JITAI Reminder Engine (ctx.jitai),
+OAuth/Passkey auth boot substrate (ctx.config.auth, state.auth, state.authCallback,
+auth:changed), and Guest Preview I/O Virtualizer (ctx.guest, ctx.prefs, ctx.opfs,
+state.guestMode, guest:changed).
 
-Boots the application from the declarative JSON manifest inside #app, applies document.title
-and ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth (rpId/redirectUri),
-intercepts &amp; scrubs OAuth callback tokens (code, id_token, access_token, state, error)
-into state.authCallback, ingests ?guest=1, ?view=, ?act=, and #share= URL payloads, sweeps
-stale guest_* OPFS directories, and initializes the canonical 6-table SQLite spine (sessions,
-daily_bio, catalog, schedule with start_m/dur_m/prio, kv_cfg, vault_items).
-Exposes a frozen ctx ABI across all sibling cartridges featuring ctx.config, an auto-vivifying
-VanJS state Proxy (initialized with guest state.auth), reactive capabilities pack registry,
-virtualized ctx.prefs and ctx.opfs, ctx.guest (enter, exit, clear, reseed, registerSeeder),
-microtask-coalesced db:changed EventTarget bus (supporting auth:changed and guest:changed),
-per-cartridge AbortController scoping (events.on, timer, url, wake, audio.ramp, defer),
-lazy trigger-stub mounting via window.pocketPlug, ctx.sched (plan, planBatch, rippleMissed,
-notify, quietBounds), unified ctx.notify (send, schedule, prefix-aware cancel,
-flushQueue), and ctx.jitai (propose, record, setCfg, reset, cfg, state).
-Virtualizes ctx.db onto lazy-loaded @sqlite.org/sqlite-wasm (:memory:), ctx.assets onto a
-32 MB RAM Map, ctx.opfs onto isolated guest_&lt;dir&gt; handles, ctx.prefs onto an ephemeral Map
-overlay, and ctx.mesh onto a silent loopback stub whenever Guest Preview Mode is active—supporting
-both unpaired cold-start trials (with Claim &amp; Pair outbox migration) and paired Vault Privacy Cloaking.
+Boots from the declarative JSON manifest inside #app, applies document.title and
+ctx.prefs ui_theme (colorScheme), resolves ctx.config.auth and ctx.config.billing,
+intercepts &amp; scrubs OAuth callback params plus #grant= / #role= capability tokens from
+the URL, ingests ?guest=1, ?view=, ?act=, and #share= payloads, sweeps stale
+guest_* OPFS directories, and bootstraps the canonical 6-table SQLite spine (sessions,
+daily_bio, catalog, schedule, kv_cfg, vault_items).
+Verifies offline Ed25519 (pck1.) and paired-companion HMAC-SHA256 (pckh.) grants
+stored in vault_items(kind='grant') with offline grace windows and CRDT set union across
+StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
+on subscription lapse.
+Enforces bitmask RBAC (owner, coach, clinician_ro, plus cohort admin/member/guest)
+via self-sovereign Ed25519 (pckr.) capability tokens and revocation tombstones in
+vault_items(kind='role'), guarding ctx.db reads/writes and ctx.assets mutations.
+Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+(Native StoreKit/Play RPC -&gt; cached 7d Web MoR PPP/VAT quote -&gt; offline 12-currency Intl PPP).
