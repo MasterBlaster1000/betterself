@@ -1,15 +1,16 @@
 /**
- * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, body composition, steps, 12-muscle recovery, and Adaptive JITAI Reminder Engine cartridge.
+ * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, and Adaptive JITAI Reminder Engine cartridge.
  *
  * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (`state.dailyReadiness` with illness/injury/travel/taper/race overrides and `+0.35 SD` luteal phase adjustment), 3-tier cross-modality load (`state.cardioLoad`: weekly/WHO, 7d/28d EWMA, `opt-in:pro-lab` 60d z-score SVG & raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
  * - Embeds the zero-expansion Adaptive JITAI Reminder Engine (`kv_cfg('jitai_model')`), unifying 7 context-gated rules (`hrv_am`, `caff_cut`, `train_win`, `step_gap`, `wind_down`, `recover_post`, `deload_guard`) with Beta-Bernoulli UCB + circular hour-affinity learning, passive SQLite outcome attribution, exponential annoyance backoff, active-session/circadian/life-context suppression, an inline Home Readiness nudge slot + settings drawer, and self-canceling 24h local notification scheduling (`jitai_*`).
+ * - Integrates Smart Alarms & Wake-Window Policy (`kv_cfg('sleep_prefs').alarm`): circular `atan2` SCS jetlag guardrails ("Bridge Wake"), automatic wind-down anchoring, life-context overrides (`race`/`travel` strict deadline lock, `illness`/sleep-debt "Recovery Shift"), anti-inertia snooze caps, native `notify.alarmSync` OS scheduling, degraded Web Nightstand fallback (`ble:hr` + `DeviceMotionEvent` arousal + `ctx.audio.ramp` + hard deadline), and closed-loop `alarm:dismiss` wake-time auto-fill into `daily_bio`.
  * - Provides manual and CSV raw-R-R/summary HRV logging (`state.hrvMeta`) paired with a 60-day context-annotated baseline SVG and `hrv:inspect` triggers on rejected captures.
  * - Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps `<240m`), pre-sleep factors with automatic 3h late-workout cross-tagging, circular `atan2` Sleep Consistency Score (`state.sleepScs`), quiet-hours `state.sleepWindow` publishing, dynamic CBT-I guidance, and a bitmask bedroom checklist (`kv_cfg('sleep_prefs')`).
  * - Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS `conic-gradient` step ring and detail sheet (`kv_cfg('step_cfg')`), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (`state.muscleReadiness`) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
- * - Side effects: Reads/writes `daily_bio`, `sessions`, `schedule` (read), and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, and `biometrics:daily`, routes adaptive reminders via `ctx.notify` (`notify:action` / `native:action`), and cancels active cooldown timers in `dispose()`.
+ * - Side effects: Reads/writes `daily_bio`, `sessions`, `schedule` (read), and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, `biometrics:daily`, and local `native:action` on web alarm dismiss, routes adaptive reminders & exact alarms via `ctx.notify` / `ctx.mesh.rpc('notify','alarmSync',...)`, and releases cooldown/nightstand timers, motion listeners, audio ramps, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, db, notify, audio, ui, clock, events, defer } = ctx;
+  const { van, state, capabilities, db, mesh, notify, audio, ui, clock, wake, events, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
@@ -24,6 +25,11 @@ export default function init(ctx) {
   const CONTEXTS = ['illness', 'injury', 'travel', 'taper', 'race'];
   const FACTORS = [['caffeine', -6], ['alcohol', -3], ['meal', -2], ['screen', -1]];
   const BED_CHECKS = ['Dark room', 'Cool 16–19°C', 'No screens 45m', 'Consistent wake', 'Quiet / white noise'];
+  const DAYS_LBL = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const DEF_ALARM = {
+    enabled: false, deadlineMin: 420, windowMin: 25, daysMask: 62, maxJetlagShiftMin: 45,
+    snooze: 'single5', rampS: 45, sensorMode: 'auto', promptHrvOnWake: true, skipDay: ''
+  };
   const PROTOCOLS = {
     strength: [['Decompression breathing', 120], ['Worked-muscle static stretch', 180], ['Thoracic / hip opener', 120], ['Protein + hydration', 60]],
     cardio: [['5m easy walk cooldown', 300], ['Calf & hamstring stretch', 120], ['Hip flexor release', 120], ['Electrolytes + carbs', 60]],
@@ -54,6 +60,17 @@ export default function init(ctx) {
     if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
     return d.getTime();
   };
+  const nextAlarmTs = (deadlineMin, daysMask, skipDay) => {
+    const m = normMin(deadlineMin);
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i); d.setHours((m / 60) | 0, m % 60, 0, 0);
+      if (d.getTime() <= Date.now()) continue;
+      if (daysMask && !((daysMask >> d.getDay()) & 1)) continue;
+      if (skipDay && isoDay(d.getTime()) === skipDay) continue;
+      return d.getTime();
+    }
+    return nextTs(m);
+  };
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
   const sd = a => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
   const med = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
@@ -71,6 +88,7 @@ export default function init(ctx) {
     return { mid, R };
   };
   const circDiff = (a, b) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
+  const signedCircDiff = (target, base) => (((target - base) % 1440) + 2160) % 1440 - 720;
 
   // Adaptive JITAI model helpers (stored in kv_cfg 'jitai_model')
   const initModel = () => ({ maxPerDay: 2, muted: [], n: 0, sentDay: '', sentCount: 0, lastTs: 0, arms: {}, pending: [] });
@@ -103,7 +121,13 @@ export default function init(ctx) {
   const readySnap = vState({ score: 75, text: 'Building baseline', ctx: [], subj: null, lutealAdj: false });
   const loadSnap = vState({ wkLoad: 0, whoMin: 0, ew7: 0, ew28: 0, ratio: 1, activeDays: 0, z60: [], ledger: [] });
   const insightSnap = vState({ ready: false, nMax: 0, takeaways: [], diag: [] });
-  const sleepSnap = vState({ list: [], scs: 0, jetlag: 0, avgH: 0, avgLat: 0, factors: [], prefs: { mask: 0, rem: false, wake: '07:00', wind: '22:30' } });
+  const sleepSnap = vState({
+    list: [], scs: 0, jetlag: 0, avgH: 0, avgLat: 0, factors: [],
+    prefs: { mask: 0, rem: false, wake: '07:00', wind: '22:30', windDownMin: 45, alarm: { ...DEF_ALARM } },
+    alarmCtx: { effective: { ...DEF_ALARM }, strictLock: false, bridgeMin: null, driftMin: 0, recoveryOffer: false, autoWind: '22:15' }
+  });
+  const alarmWakeDraft = vState(null);
+  const nightstand = vState({ on: false, ringing: false, trigger: '', snoozes: 0, deadlineTs: 0, troughHr: null });
   const bodySnap = vState({ list: [], med7: [], latest: null });
   const stepSnap = vState({ today: 0, target: 8000, showStreak: true, streak: 0, hist: [] });
   const musSnap = vState({ now: {}, cal7: [], sore: {}, latestSess: null });
@@ -111,7 +135,83 @@ export default function init(ctx) {
   const coolRem = vState(0), coolStep = vState('');
 
   let coolClockOff = null, reportMute = false, computing = false;
-  let jitaiModel = initModel(), lastJitaiJson = '', lastQueueSig = '';
+  let jitaiModel = initModel(), lastJitaiJson = '', lastQueueSig = '', lastAlarmSig = '';
+  let nightClockOff = null, alarmStop = null, nightWake = null, motHandler = null;
+  let nightHrBuf = [], nightMotHits = 0, nightSnoozeUntil = 0;
+
+  const stopAlarmAudio = () => { alarmStop?.(); alarmStop = null; };
+  const stopNightstand = () => {
+    stopAlarmAudio();
+    nightClockOff?.(); nightClockOff = null;
+    if (motHandler) { window.removeEventListener('devicemotion', motHandler); motHandler = null; }
+    nightWake?.release?.().catch?.(() => {}); nightWake = null;
+    nightHrBuf = []; nightMotHits = 0; nightSnoozeUntil = 0;
+    if (nightstand.val.on || nightstand.val.ringing)
+      nightstand.val = { on: false, ringing: false, trigger: '', snoozes: 0, deadlineTs: 0, troughHr: null };
+  };
+
+  const fireWebAlarm = trigger => {
+    if (nightstand.val.ringing) return;
+    const eff = sleepSnap.val.alarmCtx.effective;
+    nightstand.val = { ...nightstand.val, ringing: true, trigger };
+    stopAlarmAudio();
+    if (audio?.ramp) alarmStop = audio.ramp(440, eff.rampS || 45);
+    else {
+      audio?.beep?.(440, 220);
+      const id = setInterval(() => audio?.beep?.(440, 220), 1500);
+      alarmStop = () => clearInterval(id);
+    }
+  };
+
+  const dismissWebAlarm = () => {
+    const ns = nightstand.val;
+    stopNightstand();
+    events.emit('native:action', { type: 'alarm:dismiss', ts: Date.now(), trigger: ns.trigger || 'deadline', snoozes: ns.snoozes });
+  };
+
+  const snoozeWebAlarm = () => {
+    const ns = nightstand.val, eff = sleepSnap.val.alarmCtx.effective;
+    if (eff.snooze === 'off' || (eff.snooze === 'single5' && ns.snoozes >= 1)) return;
+    stopAlarmAudio();
+    const snoozes = ns.snoozes + 1;
+    nightSnoozeUntil = Date.now() + 3e5;
+    nightstand.val = { ...ns, ringing: false, snoozes };
+    events.emit('native:action', { type: 'alarm:snooze', ts: Date.now(), trigger: ns.trigger, snoozes });
+    ui.toast('Alarm snoozed 5m (anti-inertia cap)');
+  };
+
+  const startNightstand = async () => {
+    const eff = sleepSnap.val.alarmCtx.effective;
+    stopNightstand();
+    const deadlineTs = nextAlarmTs(eff.deadlineMin, eff.daysMask, eff.skipDay);
+    nightWake = await wake?.().catch?.(() => null);
+    nightstand.val = { on: true, ringing: false, trigger: '', snoozes: 0, deadlineTs, troughHr: null };
+
+    if (eff.windowMin > 0 && eff.sensorMode !== 'strict' && typeof DeviceMotionEvent !== 'undefined') {
+      if (typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission().catch(() => {});
+      let lastMag = null;
+      motHandler = e => {
+        const a = e.accelerationIncludingGravity || e.acceleration; if (!a) return;
+        const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0), ns = nightstand.val;
+        if (lastMag != null && ns.on && !ns.ringing) {
+          const winStart = ns.deadlineTs - eff.windowMin * 6e4;
+          if (Date.now() >= winStart && Date.now() < ns.deadlineTs) {
+            if (Math.abs(mag - lastMag) > 0.65) { if (++nightMotHits >= 6) fireWebAlarm('arousal_motion'); }
+            else nightMotHits = Math.max(0, nightMotHits - 0.25);
+          }
+        }
+        lastMag = mag;
+      };
+      window.addEventListener('devicemotion', motHandler);
+    }
+
+    nightClockOff = clock(now => {
+      const ns = nightstand.val;
+      if (!ns.on || ns.ringing) return;
+      if (nightSnoozeUntil && now >= nightSnoozeUntil) { nightSnoozeUntil = 0; return fireWebAlarm('deadline'); }
+      if (!nightSnoozeUntil && now >= ns.deadlineTs) fireWebAlarm('deadline');
+    });
+  };
 
   const persistJitai = async (model, notifyTags = []) => {
     const json = JSON.stringify(model);
@@ -136,7 +236,6 @@ export default function init(ctx) {
     const slpToday = bio.find(b => b.kind === 'sleep' && b.day === today && !jParse(b.meta, {}).nap);
     const lowHrvStreak = hrvObj.calibrated && hrvObj.days.slice(-2).length >= 2 && hrvObj.days.slice(-2).every(d => d.val < hrvObj.swc[0]);
 
-    // 1. Passive proximal success / expiration attribution on pending nudges
     const stillPending = [];
     for (const p of model.pending) {
       let done = false;
@@ -154,7 +253,6 @@ export default function init(ctx) {
     }
     model.pending = stillPending;
 
-    // 2. Hard suppression gates
     const sessionLock = Boolean(state.kineActive || state.strWid || state.cardioLive);
     const quietNow = inMinWin(nowMin, bedMin, wakeMin);
     const raceMute = ctxFlags.includes('race'), illMute = ctxFlags.includes('illness') || ctxFlags.includes('injury');
@@ -162,20 +260,18 @@ export default function init(ctx) {
     const trainArm = model.arms.train_win || initArm();
     const peakTrainMin = (trainArm.sx || trainArm.sy) ? normMin((Math.atan2(trainArm.sy, trainArm.sx) / (2 * Math.PI)) * 1440) : 1020;
 
-    // 3. Declarative 7-rule eligibility & decision windows
     const rules = [
       { id: 'hrv_am', win: [wakeMin, wakeMin + 90], atMin: wakeMin + 15, ok: !hasHrvToday },
       { id: 'caff_cut', win: [bedMin - 510, bedMin - 450], atMin: bedMin - 480, ok: (avgLat > 25 || bio.some(b => b.kind === 'factor' && String(b.key).startsWith('caffeine'))) && !hasCaffLate },
       { id: 'train_win', win: [peakTrainMin - 90, peakTrainMin + 90], atMin: peakTrainMin, ok: score >= 70 && (sched.length > 0 || !latestTrain || (now - latestTrain.ts) >= 1728e5) && !hasTrainSince(Date.parse(today + 'T00:00:00Z')) },
       { id: 'step_gap', win: [bedMin - 240, bedMin - 90], atMin: bedMin - 180, ok: todaySteps < stepTarget * 0.75 && score >= 55 },
-      { id: 'wind_down', win: [windMin - 20, windMin + 40], atMin: windMin, ok: Boolean(sPrefs.rem || jetlag > 45), body: jetlag > 45 ? `Social jetlag ${jetlag}m — anchor bedtime near ${fmtMin(bedMin)} to realign.` : JITAI_META.wind_down.body },
+      { id: 'wind_down', win: [windMin - 20, windMin + 40], atMin: windMin, ok: Boolean(sPrefs.rem || sPrefs.alarm?.enabled || jetlag > 45), body: jetlag > 45 ? `Social jetlag ${jetlag}m — anchor bedtime near ${fmtMin(bedMin)} to realign.` : JITAI_META.wind_down.body },
       { id: 'recover_post', win: hiTrainToday ? [((new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes()) + 30), ((new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes()) + 90)] : [0, 0], atMin: hiTrainToday ? (new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes() + 35) : 0, ok: Boolean(hiTrainToday) && !hasRecToday },
       { id: 'deload_guard', win: [wakeMin + 30, wakeMin + 180], atMin: wakeMin + 60, ok: Boolean(lowHrvStreak || state.strDeload) }
     ];
 
     const allowed = r => r.ok && !model.muted.includes(r.id) && !(illMute && JITAI_META[r.id].perf);
 
-    // 4. Foreground nudge selection (reuse active pending if still eligible, else score candidates)
     let activeNudge = null;
     if (!sessionLock && !quietNow && !raceMute) {
       const keep = model.pending.find(p => { const r = rules.find(x => x.id === p.id); return r && allowed(r); });
@@ -197,7 +293,6 @@ export default function init(ctx) {
       }
     }
 
-    // 5. Self-canceling 24h background local queue
     const remBudget = raceMute ? 0 : Math.max(0, model.maxPerDay - model.sentCount);
     const futureSlots = [];
     if (remBudget > 0) {
@@ -322,7 +417,11 @@ export default function init(ctx) {
         lastJitaiJson = cfgMap.jitai_model;
         jitaiModel = { ...initModel(), ...jParse(cfgMap.jitai_model, {}) };
       }
-      const sPrefs = { mask: 0, rem: false, wake: '07:00', wind: '22:30', ...jParse(cfgMap.sleep_prefs, {}) };
+      const rawSPrefs = jParse(cfgMap.sleep_prefs, {});
+      const sPrefs = {
+        mask: 0, rem: false, wake: '07:00', wind: '22:30', windDownMin: 45, ...rawSPrefs,
+        alarm: { ...DEF_ALARM, ...(rawSPrefs.alarm || {}) }
+      };
       const stCfg = { target: 8000, showStreak: true, ...jParse(cfgMap.step_cfg, {}) };
       const dayList = Array.from({ length: 60 }, (_, i) => dayOff(59 - i));
 
@@ -358,7 +457,7 @@ export default function init(ctx) {
       const bedMins = slp14.filter(r => r.meta.bedMin != null).map(r => r.meta.bedMin);
       const wakeMins = slp14.filter(r => r.meta.wakeMin != null).map(r => r.meta.wakeMin);
       const avgBedMin = normMin(bedMins.length ? circStats(bedMins).mid : toMin(sPrefs.wind) + 60);
-      const avgWakeMin = normMin(wakeMins.length ? circStats(wakeMins).mid : toMin(sPrefs.wake));
+      const avgWakeMin = normMin(wakeMins.length ? circStats(wakeMins).mid : (sPrefs.alarm.enabled ? sPrefs.alarm.deadlineMin : toMin(sPrefs.wake)));
       state.sleepWindow = [avgBedMin, avgWakeMin];
       const slp7 = mainSlp.filter(r => r.day >= dayOff(6));
       const avgH = slp7.length ? +(mean(slp7.map(r => r.val)) / 60).toFixed(1) : 0;
@@ -366,7 +465,6 @@ export default function init(ctx) {
       const factors = bio.filter(b => b.kind === 'factor');
       const scsObj = { scs, socialJetlagMin: jetlag, avgH, avgLat };
       state.sleepScs = scsObj;
-      sleepSnap.val = { list: [...slpRows].reverse().slice(0, 21), scs, jetlag, avgH, avgLat, factors, prefs: sPrefs };
 
       // Cross-tag late workouts within 3h before bedtime
       const lateStmts = [];
@@ -436,6 +534,33 @@ export default function init(ctx) {
       const rdObj = { score, text, ctx: ctxFlags, subj: todayRd?.val ?? null, lutealAdj };
       readySnap.val = rdObj; state.dailyReadiness = rdObj;
 
+      // --- Smart Alarms & Wake-Window Policy Evaluation & Companion Sync ---
+      const al = sPrefs.alarm;
+      const strictLock = ctxFlags.includes('race') || ctxFlags.includes('travel');
+      const effAlarm = {
+        ...al,
+        windowMin: strictLock || al.sensorMode === 'strict' ? 0 : Math.max(0, Math.min(45, +al.windowMin || 0)),
+        snooze: strictLock ? 'off' : al.snooze,
+        sensorMode: strictLock ? 'strict' : al.sensorMode
+      };
+      const sDiff = wakeMins.length >= 2 ? signedCircDiff(al.deadlineMin, avgWakeMin) : 0;
+      const driftMin = Math.round(Math.abs(sDiff));
+      const bridgeMin = driftMin > (al.maxJetlagShiftMin || 45)
+        ? normMin(avgWakeMin + Math.sign(sDiff) * Math.min(Math.round(driftMin / 2), al.maxJetlagShiftMin || 45))
+        : null;
+      const recoveryOffer = Boolean(al.enabled && (ctxFlags.includes('illness') || (avgH > 0 && avgH < 6)));
+      const autoWind = fmtMin(al.deadlineMin - 480 - (sPrefs.windDownMin || 45));
+      const alarmCtx = { effective: effAlarm, strictLock, bridgeMin, driftMin, recoveryOffer, autoWind };
+      sleepSnap.val = { list: [...slpRows].reverse().slice(0, 21), scs, jetlag, avgH, avgLat, factors, prefs: sPrefs, alarmCtx };
+      state.alarmPolicy = effAlarm;
+
+      const alarmSig = JSON.stringify({ ...effAlarm, phone: Boolean(state.phoneId) });
+      if (alarmSig !== lastAlarmSig) {
+        lastAlarmSig = alarmSig;
+        mesh?.rpc?.('notify', 'alarmSync', [effAlarm]).catch?.(() => {});
+        notify?.alarmSync?.(effAlarm);
+      }
+
       // --- AR(1) Prewhitened + BH-FDR Insights (n >= 28) ---
       const pairs = [['HRV (lnRMSSD)', hrvMap], ['Resting HR', rhrMap], ['Sleep Duration', slpMap], ['Subjective Feel', new Map([...rdMap].map(([k, v]) => [k, v.val]))]];
       const rawDiag = []; let nMax = 0;
@@ -490,8 +615,8 @@ export default function init(ctx) {
 
       // --- Adaptive JITAI Decision, Attribution & Self-Canceling 24h Queue ---
       await evaluateJitai({
-        today, bio, sess, sched, sPrefs, bedMin: avgBedMin, wakeMin: avgWakeMin,
-        score, ctxFlags, jetlag, avgLat, hrvObj, todaySteps, stepTarget: stCfg.target
+        today, bio, sess, sched, sPrefs: { ...sPrefs, wind: al.enabled ? autoWind : sPrefs.wind },
+        bedMin: avgBedMin, wakeMin: avgWakeMin, score, ctxFlags, jetlag, avgLat, hrvObj, todaySteps, stepTarget: stCfg.target
       });
     } finally { computing = false; }
   };
@@ -636,7 +761,7 @@ export default function init(ctx) {
 
   const renderSleep = () => {
     const defBed = state.wearableSleep?.bedMin != null ? fmtMin(state.wearableSleep.bedMin) : '23:00';
-    const defWake = state.wearableSleep?.wakeMin != null ? fmtMin(state.wearableSleep.wakeMin) : '07:00';
+    const wakeIn = h.input({ name: 'wake', type: 'time', value: () => alarmWakeDraft.val ? fmtMin(alarmWakeDraft.val.wakeMin) : (state.wearableSleep?.wakeMin != null ? fmtMin(state.wearableSleep.wakeMin) : '07:00') });
     const f = h.form({
       class: 'pk-card', style: 'display:grid;gap:8px',
       onsubmit: async e => {
@@ -644,18 +769,21 @@ export default function init(ctx) {
         const fd = Object.fromEntries(new FormData(f)), bedMin = toMin(fd.bed), wakeMin = toMin(fd.wake);
         const latMin = +fd.lat || 0, awakeMin = +fd.awake || 0;
         const net = Math.max(0, ((wakeMin - bedMin + 1440) % 1440) - latMin - awakeMin), nap = net < 240;
-        const key = nap ? `nap:${Date.now()}` : 'manual';
+        const key = nap ? `nap:${Date.now()}` : 'manual', day = fd.day || isoDay();
+        const draft = alarmWakeDraft.val && alarmWakeDraft.val.day === day ? { alarmFiredMin: alarmWakeDraft.val.alarmFiredMin, trigger: alarmWakeDraft.val.trigger, snoozes: alarmWakeDraft.val.snoozes } : {};
         await db.exec(`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'sleep',?,?,?,1)`,
-          [fd.day || isoDay(), key, net, JSON.stringify({ bedMin, wakeMin, latMin, awakeMin, nap, src: 'manual' })], ['daily_bio']);
-        events.emit('biometrics:daily', { day: fd.day, kind: 'sleep', net, nap });
+          [day, key, net, JSON.stringify({ bedMin, wakeMin, latMin, awakeMin, nap, src: 'manual', ...draft })], ['daily_bio']);
+        if (draft.trigger) alarmWakeDraft.val = null;
+        events.emit('biometrics:daily', { day, kind: 'sleep', net, nap });
         ui.toast(nap ? `Nap logged (${net}m)` : `Sleep saved (${(net / 60).toFixed(1)}h)`);
       }
     },
       h.b('Sleep Logger'),
+      () => alarmWakeDraft.val ? h.small({ style: 'color:var(--ac)' }, `Alarm wake pre-filled (${fmtMin(alarmWakeDraft.val.wakeMin)} · ${alarmWakeDraft.val.trigger} · snoozes ${alarmWakeDraft.val.snoozes})`) : null,
       h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
         h.input({ name: 'day', type: 'date', value: isoDay() }),
         h.label('Bed ', h.input({ name: 'bed', type: 'time', value: defBed })),
-        h.label('Wake ', h.input({ name: 'wake', type: 'time', value: defWake })),
+        h.label('Wake ', wakeIn),
         h.input({ name: 'lat', type: 'number', value: 15, style: 'width:62px', placeholder: 'Lat m' }),
         h.input({ name: 'awake', type: 'number', value: 10, style: 'width:68px', placeholder: 'Awake m' }),
         h.button({ type: 'submit', 'data-on': 'true' }, 'Save')
@@ -663,11 +791,16 @@ export default function init(ctx) {
     );
     return h.div({ style: 'display:grid;gap:12px' },
       () => {
-        const s = sleepSnap.val, p = s.prefs;
+        const s = sleepSnap.val, p = s.prefs, al = p.alarm, ac = s.alarmCtx, ns = nightstand.val;
         const savePrefs = async next => {
           const merged = { ...p, ...next };
-          lastQueueSig = '';
+          lastQueueSig = ''; lastAlarmSig = '';
           await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('sleep_prefs',?)`, [JSON.stringify(merged)], ['kv_cfg']);
+        };
+        const saveAlarm = patch => {
+          const nextAl = { ...al, ...patch };
+          const nextWind = fmtMin(nextAl.deadlineMin - 480 - (p.windDownMin || 45));
+          return savePrefs({ alarm: nextAl, wake: fmtMin(nextAl.deadlineMin), wind: nextWind });
         };
         return h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
           h.div({ style: 'display:flex;justify-content:space-between;flex-wrap:wrap' },
@@ -679,6 +812,48 @@ export default function init(ctx) {
             s.avgLat > 30 ? 'High onset latency (>30m): leave bed if awake >20m, return only when sleepy. ' : '',
             s.jetlag > 45 ? 'Social Jetlag (>45m): anchor weekend wake time within 30m of weekdays.' : ''
           ) : null,
+          h.div({ class: 'pk-card', style: 'display:grid;gap:6px;padding:8px' },
+            h.div({ style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px' },
+              h.label(h.input({ type: 'checkbox', checked: al.enabled, onchange: e => saveAlarm({ enabled: e.target.checked }) }), h.b(' Smart Alarm & Wake-Window')),
+              h.small(ac.strictLock ? 'Locked: Strict Deadline (race/travel)' : al.enabled ? `Window ${fmtMin(al.deadlineMin - ac.effective.windowMin)}–${fmtMin(al.deadlineMin)} · Wind-down ${ac.autoWind}` : 'Off')
+            ),
+            h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px' },
+              h.label('Deadline ', h.input({ type: 'time', value: fmtMin(al.deadlineMin), onchange: e => saveAlarm({ deadlineMin: toMin(e.target.value), skipDay: '' }) })),
+              h.label('Win(m) ', h.input({ type: 'number', min: 0, max: 45, step: 5, value: al.windowMin, style: 'width:54px', onchange: e => saveAlarm({ windowMin: Math.max(0, Math.min(45, +e.target.value || 0)) }) })),
+              h.select({ onchange: e => saveAlarm({ sensorMode: e.target.value }) }, ...[['auto', 'Auto sensor'], ['staged_os', 'Staged OS'], ['strict', 'Strict']].map(([v, l]) => h.option({ value: v, selected: al.sensorMode === v }, l))),
+              h.select({ onchange: e => saveAlarm({ snooze: e.target.value }) }, ...[['off', 'No snooze'], ['single5', '1×5m cap'], ['ramp', 'Gentle ramp']].map(([v, l]) => h.option({ value: v, selected: al.snooze === v }, l))),
+              h.label('Ramp(s) ', h.input({ type: 'number', min: 10, max: 120, value: al.rampS, style: 'width:56px', onchange: e => saveAlarm({ rampS: Math.max(10, Math.min(120, +e.target.value || 45)) }) }))
+            ),
+            h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;align-items:center' },
+              ...DAYS_LBL.map((d, i) => h.button({ 'data-on': () => Boolean((al.daysMask >> i) & 1), style: 'padding:2px 6px;font-size:11px', onclick: () => saveAlarm({ daysMask: al.daysMask ^ (1 << i) }) }, d)),
+              h.label({ style: 'margin-left:6px;font-size:12px' }, h.input({ type: 'checkbox', checked: al.promptHrvOnWake, onchange: e => saveAlarm({ promptHrvOnWake: e.target.checked }) }), ' Morning HRV handoff'),
+              h.label({ style: 'font-size:12px' }, ' Max drift(m) ', h.input({ type: 'number', min: 15, max: 90, value: al.maxJetlagShiftMin, style: 'width:50px', onchange: e => saveAlarm({ maxJetlagShiftMin: Math.max(15, Math.min(90, +e.target.value || 45)) }) }))
+            ),
+            ac.bridgeMin != null ? h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#f59e0b' },
+              h.span(`Wake shifts ${ac.driftMin}m from 14d anchor (> ${al.maxJetlagShiftMin}m SCS cap).`),
+              h.button({ style: 'padding:2px 8px', onclick: () => { saveAlarm({ deadlineMin: ac.bridgeMin }); ui.toast(`Bridged wake to ${fmtMin(ac.bridgeMin)}`); } }, `Bridge Wake (${fmtMin(ac.bridgeMin)})`)
+            ) : null,
+            ac.recoveryOffer ? h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ac)' },
+              h.span(readySnap.val.ctx.includes('illness') ? 'Illness active — suspend next non-essential alarm?' : `Low 7d sleep (${s.avgH}h) — widen wake window?`),
+              h.button({
+                style: 'padding:2px 8px',
+                onclick: () => readySnap.val.ctx.includes('illness')
+                  ? (saveAlarm({ skipDay: isoDay(nextAlarmTs(al.deadlineMin, al.daysMask, '')) }), ui.toast('Next morning alarm suspended'))
+                  : (saveAlarm({ windowMin: 45, deadlineMin: normMin(al.deadlineMin + 30) }), ui.toast('Recovery Shift applied (+30m / 45m window)'))
+              }, 'Recovery Shift')
+            ) : null,
+            !state.phoneId && al.enabled ? h.div({ style: 'display:grid;gap:6px;padding-top:4px;border-top:1px dashed #8884;font-size:12px' },
+              h.small('Web fallback (no companion paired): keep plugged in & tab open for Nightstand arousal wake.'),
+              ns.ringing ? h.div({ style: 'display:flex;gap:8px;align-items:center' },
+                h.b(`Wake (${ns.trigger})`),
+                h.button({ 'data-on': 'true', onclick: dismissWebAlarm }, 'Dismiss'),
+                ac.effective.snooze !== 'off' && (ac.effective.snooze !== 'single5' || ns.snoozes < 1) ? h.button({ onclick: snoozeWebAlarm }, 'Snooze 5m') : null
+              ) : h.div({ style: 'display:flex;gap:8px;align-items:center' },
+                h.button({ 'data-on': () => ns.on, onclick: () => ns.on ? stopNightstand() : startNightstand() }, ns.on ? `Nightstand Armed (${fmtMin(al.deadlineMin)})` : 'Arm Web Nightstand'),
+                ns.on && ns.troughHr ? h.small(`HR trough ${ns.troughHr} bpm`) : null
+              )
+            ) : null
+          ),
           h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
             h.label(h.input({ type: 'checkbox', checked: p.rem, onchange: e => savePrefs({ rem: e.target.checked }) }), ' Adaptive Circadian Nudges'),
             h.input({ type: 'time', value: p.wind, onchange: e => savePrefs({ wind: e.target.value }) }),
@@ -705,7 +880,7 @@ export default function init(ctx) {
       h.div({ class: 'pk-card', style: 'display:grid;gap:4px' },
         h.b('Sleep History'),
         () => h.div({ style: 'display:grid;gap:4px' }, ...sleepSnap.val.list.map(r => h.div({ style: 'display:flex;justify-content:space-between;font-size:13px' },
-          h.span(`${r.day} ${r.meta.nap ? '[Nap]' : ''} [${r.meta.src || r.key}]`),
+          h.span(`${r.day} ${r.meta.nap ? '[Nap]' : ''} [${r.meta.src || r.key}]${r.meta.trigger ? ` · ${r.meta.trigger}` : ''}`),
           h.b(`${(r.val / 60).toFixed(1)}h`)
         )))
       )
@@ -903,8 +1078,21 @@ export default function init(ctx) {
     );
   };
 
-  const onNotifAction = a => {
-    const raw = String(a?.action || ''), m = raw.match(/^jitai:(act|snooze|dismiss):(.+)$/i);
+  const onNotifAction = async a => {
+    const type = String(a?.type || a?.action || '');
+    if (type === 'alarm:dismiss') {
+      const ts = a?.ts || Date.now(), d = new Date(ts), day = isoDay(ts);
+      const wakeMin = d.getHours() * 60 + d.getMinutes();
+      const patch = { alarmFiredMin: wakeMin, trigger: a?.trigger || a?.data?.trigger || 'deadline', snoozes: Number(a?.snoozes ?? a?.data?.snoozes ?? 0) };
+      alarmWakeDraft.val = { day, wakeMin, ...patch };
+      const ex = (await db.query(`SELECT key,val,meta,prio FROM daily_bio WHERE day=? AND kind='sleep' ORDER BY prio ASC LIMIT 1`, [day]).catch(() => []))[0];
+      if (ex) {
+        const meta = { ...jParse(ex.meta, {}), ...patch };
+        await db.exec(`UPDATE daily_bio SET meta=? WHERE day=? AND kind='sleep' AND key=?`, [JSON.stringify(meta), day, ex.key], ['daily_bio']).catch(() => {});
+      }
+      return;
+    }
+    const m = type.match(/^jitai:(act|snooze|dismiss):(.+)$/i);
     if (m) return handleJitaiOutcome(m[2], m[1].toLowerCase() === 'act' ? 'acted' : m[1].toLowerCase() === 'snooze' ? 'snoozed' : 'dismissed');
     const id = String(a?.id || '');
     if (id.startsWith('jitai_')) {
@@ -913,6 +1101,23 @@ export default function init(ctx) {
     }
     if (/^(sleep|jetlag):/.test(id) && a?.actionId === 'OPEN') state.activeView = 'sleep-suite';
   };
+
+  events.on('ble:hr', f => {
+    const ns = nightstand.val, eff = sleepSnap.val.alarmCtx.effective;
+    if (!ns.on || ns.ringing || !f?.bpm || eff.windowMin <= 0 || eff.sensorMode === 'strict') return;
+    const now = Date.now();
+    nightHrBuf.push({ ts: now, bpm: f.bpm });
+    nightHrBuf = nightHrBuf.filter(x => now - x.ts <= 6e4);
+    if (nightHrBuf.length < 5) return;
+    const avg60 = mean(nightHrBuf.map(x => x.bpm));
+    const winStart = ns.deadlineTs - eff.windowMin * 6e4;
+    if (now < winStart) {
+      const nextTrough = ns.troughHr == null ? Math.round(avg60) : Math.min(ns.troughHr, Math.round(avg60));
+      if (nextTrough !== ns.troughHr) nightstand.val = { ...ns, troughHr: nextTrough };
+    } else if (now < ns.deadlineTs && ns.troughHr != null && avg60 >= ns.troughHr + 5) {
+      fireWebAlarm('arousal_hr');
+    }
+  });
 
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('daily_bio') || tags.includes('sessions') || tags.includes('schedule') || tags.includes('kv_cfg')) recompute();
@@ -926,7 +1131,7 @@ export default function init(ctx) {
   events.on('notify:action', onNotifAction);
   events.on('native:action', onNotifAction);
 
-  const dispose = () => { coolClockOff?.(); coolClockOff = null; };
+  const dispose = () => { coolClockOff?.(); coolClockOff = null; stopNightstand(); };
   defer(dispose);
   recompute();
 
