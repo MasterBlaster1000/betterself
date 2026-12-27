@@ -1,13 +1,14 @@
 /**
-* @fileoverview Vault configuration drawer, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
-* - Surfaces Trystero room pairing, manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `localStorage.home_widgets`.
-* - Embeds collapsible `"Smart Reminders (JITAI)"` (`ctx.jitai`, `kv_cfg('jitai_cfg'/'jitai_state')`), `"Notifications"` (`kv_cfg('notif_cfg')` -> `state.notifCfg`), and `"Quiet Hours & Scheduling"` (`kv_cfg('quiet_hours')` -> `state.quietHours`) panels configuring JITAI Global Daily Cap (`0–4`), Quiet Hours override, Pause All toggle, active learned time shifts/cooldowns readout, 1-tap reset (`ctx.jitai.reset()`), 5-channel delivery toggles, 1-tap DND override, `"Send Test Alert"` via `ctx.notify`, Start/End Quiet Hours pickers, `"Auto-Sync with Sleep Window"`, gap buffer (`0/15/30m`), automatic conflict shifting, critical bypasses (`wake_alarm`, `race`), and missed-workout rippling via `ctx.sched`.
-* - Secures progress photos (`vault_items` `kind='photo'`) behind a SHA-256 PIN (`kv_cfg('pin_hash')`) or native companion biometric Keychain unlock, providing an explicit destructive PIN-reset purge, client-side `createImageBitmap`/`OffscreenCanvas` WebP transcoding (stripping EXIF/GPS metadata), a CSS `clip-path` split-screen comparison slider, and an opt-in backup manifest toggle.
-* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with tableless bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently (`INSERT OR IGNORE`, `db:changed` + `backup:restored`), and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
-* - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside `dispose()`.
+* @fileoverview Vault & Identity configuration drawer, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+* - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
+* - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `localStorage.home_widgets`.
+* - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
+* - Secures progress photos (`vault_items` `kind='photo'`) behind Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle.
+* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+* - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF secrets, revokes photo object URLs, and locks the gallery inside `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, db, assets, mesh, notify, sched, jitai, events, ui, url, defer } = ctx;
+  const { van, state, capabilities, config, db, assets, mesh, notify, sched, jitai, events, ui, url, defer } = ctx;
   const { tags: h, state: vState } = van;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social'];
@@ -21,19 +22,268 @@ export default function init(ctx) {
     'Power User': [PACKS, ['readiness', 'cardio-load', 'cardio-recent', 'strength-plan', 'steps', 'sleep-scs']]
   };
 
+  const authCfg = () => {
+    const a = config?.auth || {};
+    return {
+      rpId: !a.rpId || a.rpId === 'auto' ? location.hostname : a.rpId,
+      redirectUri: !a.redirectUri || a.redirectUri === 'auto' ? location.origin + location.pathname : a.redirectUri,
+      googleClientId: a.googleClientId || '',
+      appleClientId: a.appleClientId || '',
+      brokerUrl: a.brokerUrl || ''
+    };
+  };
+
   const quota = vState({ sqliteBytes: 0, mediaBytes: 0, usage: 0, quota: 1 });
   const jitaiCfg = vState({ ...DEF_JITAI }), jitaiMem = vState({});
+  const authCreds = vState([]), authCaps = vState({}), authSess = vState(null), hasPrfRoom = vState(false);
   const pinHash = vState(''), photoBak = vState(false), unlocked = vState(false);
   const photos = vState([]), cmpA = vState(''), cmpB = vState(''), split = vState(50), summaryDays = vState(30);
   const photoUrls = new Map();
-  let secretBuf = '';
+  let secretBuf = '', vaultKey = null, prfRoomSecret = '', encTokensRaw = '', condAbort = null;
 
-  const sha256 = async txt => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(txt)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const rand = n => crypto.getRandomValues(new Uint8Array(n));
+  const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf instanceof ArrayBuffer ? buf : buf.buffer ? buf.subarray?.(0) || buf : buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const ub64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), c => c.charCodeAt(0));
+  const sha256Buf = buf => crypto.subtle.digest('SHA-256', typeof buf === 'string' ? enc.encode(buf) : buf);
+  const sha256 = async txt => [...new Uint8Array(await sha256Buf(txt))].map(b => b.toString(16).padStart(2, '0')).join('');
   const fmtMB = b => `${(b / 1048576).toFixed(1)} MB`;
   const fmtMin = m => `${String(Math.floor((m ?? 0) / 60) % 24).padStart(2, '0')}:${String((m ?? 0) % 60).padStart(2, '0')}`;
   const parseMin = hhmm => { const [hr, mn] = String(hhmm || '00:00').split(':').map(Number); return ((hr || 0) * 60 + (mn || 0)) % 1440; };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dlBlob = (blob, name) => { const a = h.a({ href: url(blob), download: name }); a.click(); };
+
+  const derToRawP256 = der => {
+    const u = new Uint8Array(der), rLen = u[3], rStart = 4, sOff = rStart + rLen + 2, sLen = u[sOff - 1];
+    const pad = (src, out, off) => { const s = src.length > 32 ? src.subarray(src.length - 32) : src; out.set(s, off + (32 - s.length)); };
+    const raw = new Uint8Array(64);
+    pad(u.subarray(rStart, rStart + rLen), raw, 0);
+    pad(u.subarray(sOff, sOff + sLen), raw, 32);
+    return raw;
+  };
+
+  const aesEnc = async obj => {
+    if (!vaultKey) return null;
+    const iv = rand(12), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vaultKey, enc.encode(JSON.stringify(obj)));
+    return JSON.stringify({ iv: b64u(iv), ct: b64u(ct) });
+  };
+
+  const aesDec = async raw => {
+    if (!vaultKey || !raw) return null;
+    const { iv, ct } = JSON.parse(raw);
+    return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64u(iv) }, vaultKey, ub64u(ct))));
+  };
+
+  const derivePrf = async prfBytes => {
+    if (!prfBytes) return;
+    const raw = prfBytes instanceof Uint8Array || prfBytes instanceof ArrayBuffer ? prfBytes : ub64u(prfBytes);
+    const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey', 'deriveBits']);
+    const salt = enc.encode(`pocket-vault-v1:${authCfg().rpId}`);
+    vaultKey = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('aes-gcm-vault') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const roomBits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('trystero-room') }, base, 256);
+    prfRoomSecret = b64u(roomBits);
+    hasPrfRoom.val = true;
+  };
+
+  const syncAuthState = async (tokens = null) => {
+    const s = authSess.val;
+    let t = tokens;
+    if (!t && vaultKey && encTokensRaw) t = await aesDec(encTokensRaw).catch(() => null);
+    state.auth = {
+      status: s ? 'signed-in' : 'guest',
+      provider: s?.provider || (unlocked.val && vaultKey ? 'passkey' : null),
+      user: s ? { sub: s.sub, name: s.name, email: s.email } : null,
+      unlocked: !!(unlocked.val || vaultKey),
+      accessToken: t?.accessToken || state.auth?.accessToken || null
+    };
+    events.emit('auth:changed', { status: state.auth.status, provider: state.auth.provider, unlocked: state.auth.unlocked });
+  };
+
+  const parseCreateOpts = j => PublicKeyCredential.parseCreationOptionsFromJSON ? PublicKeyCredential.parseCreationOptionsFromJSON(j) : {
+    ...j, challenge: ub64u(j.challenge), user: { ...j.user, id: ub64u(j.user.id) },
+    excludeCredentials: (j.excludeCredentials || []).map(c => ({ ...c, id: ub64u(c.id) })),
+    extensions: j.extensions?.prf ? { prf: { eval: { first: ub64u(j.extensions.prf.eval.first) } } } : undefined
+  };
+
+  const parseGetOpts = j => PublicKeyCredential.parseRequestOptionsFromJSON ? PublicKeyCredential.parseRequestOptionsFromJSON(j) : {
+    ...j, challenge: ub64u(j.challenge),
+    allowCredentials: (j.allowCredentials || []).map(c => ({ ...c, id: ub64u(c.id) })),
+    extensions: j.extensions?.prf ? { prf: { eval: { first: ub64u(j.extensions.prf.eval.first) } } } : undefined
+  };
+
+  const registerPasskey = async () => {
+    try {
+      const { rpId } = authCfg(), salt = b64u(rand(32)), u = authSess.val;
+      const jsonOpts = {
+        rp: { id: rpId, name: config?.name || 'Zero-Cloud Pocket Hub' },
+        user: { id: b64u(rand(16)), name: u?.email || 'athlete@local', displayName: u?.name || 'Pocket Athlete' },
+        challenge: b64u(rand(32)),
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        excludeCredentials: authCreds.val.map(c => ({ type: 'public-key', id: c.id })),
+        extensions: { prf: { eval: { first: salt } } }
+      };
+      const native = state.phoneId ? await mesh.rpc('auth', 'passkey', ['create', jsonOpts]).catch(() => null) : null;
+      let id, spki = '', prfOut;
+      if (native?.id) {
+        id = native.id;
+        spki = native.response?.publicKey || '';
+        prfOut = native.clientExtensionResults?.prf?.results?.first;
+      } else {
+        const cred = await navigator.credentials.create({ publicKey: parseCreateOpts(jsonOpts) });
+        id = cred.id || b64u(cred.rawId);
+        const pk = cred.response.getPublicKey?.();
+        if (pk) spki = b64u(pk);
+        prfOut = cred.getClientExtensionResults?.()?.prf?.results?.first;
+      }
+      const next = [...authCreds.val, { id, spki, salt, label: `Passkey ${authCreds.val.length + 1}`, createdAt: Date.now() }];
+      authCreds.val = next;
+      await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('auth_creds',?)`, [JSON.stringify(next)], ['kv_cfg']);
+      if (prfOut) { await derivePrf(prfOut); unlocked.val = true; await loadPhotos(); }
+      await syncAuthState();
+      ui.toast(prfOut ? 'Passkey created & vault unlocked (PRF)' : 'Passkey created');
+    } catch (e) { ui.toast(`Passkey setup failed: ${e?.message || 'cancelled'}`); }
+  };
+
+  const unlockPasskey = async (mediation = 'optional') => {
+    const creds = authCreds.val;
+    if (!creds.length && mediation !== 'conditional') return ui.toast('No passkeys registered yet');
+    try {
+      const { rpId } = authCfg(), chal = b64u(rand(32)), primarySalt = creds[0]?.salt || b64u(rand(32));
+      const jsonOpts = {
+        rpId, challenge: chal, userVerification: 'required',
+        ...(mediation === 'conditional' ? {} : { allowCredentials: creds.map(c => ({ type: 'public-key', id: c.id })) }),
+        extensions: { prf: { eval: { first: primarySalt } } }
+      };
+      const native = mediation !== 'conditional' && state.phoneId ? await mesh.rpc('auth', 'passkey', ['get', jsonOpts]).catch(() => null) : null;
+      let id, authData, clientData, sig, prfOut;
+      if (native?.id) {
+        id = native.id;
+        authData = ub64u(native.response.authenticatorData);
+        clientData = ub64u(native.response.clientDataJSON);
+        sig = ub64u(native.response.signature);
+        prfOut = native.clientExtensionResults?.prf?.results?.first;
+      } else {
+        condAbort?.abort();
+        condAbort = new AbortController();
+        const cred = await navigator.credentials.get({ publicKey: parseGetOpts(jsonOpts), mediation, signal: condAbort.signal });
+        if (!cred) return;
+        id = cred.id || b64u(cred.rawId);
+        authData = new Uint8Array(cred.response.authenticatorData);
+        clientData = new Uint8Array(cred.response.clientDataJSON);
+        sig = new Uint8Array(cred.response.signature);
+        prfOut = cred.getClientExtensionResults?.()?.prf?.results?.first;
+      }
+      const rec = creds.find(c => c.id === id);
+      if (rec?.spki) {
+        const cdHash = new Uint8Array(await sha256Buf(clientData));
+        const signed = new Uint8Array(authData.length + cdHash.length);
+        signed.set(authData, 0); signed.set(cdHash, authData.length);
+        const pub = await crypto.subtle.importKey('spki', ub64u(rec.spki), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+        const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, derToRawP256(sig), signed);
+        if (!ok) throw new Error('Offline signature verification failed');
+      }
+      if (prfOut) await derivePrf(prfOut);
+      unlocked.val = true;
+      await Promise.all([loadPhotos(), syncAuthState()]);
+      if (mediation !== 'conditional') ui.toast(prfOut ? 'Vault unlocked via Passkey PRF' : 'Unlocked via Passkey');
+    } catch (e) {
+      if (mediation !== 'conditional' && e?.name !== 'AbortError') ui.toast(`Passkey unlock failed: ${e?.message || 'cancelled'}`);
+    }
+  };
+
+  const revokePasskey = async id => {
+    const { rpId } = authCfg();
+    const next = authCreds.val.filter(c => c.id !== id);
+    authCreds.val = next;
+    await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('auth_creds',?)`, [JSON.stringify(next)], ['kv_cfg']);
+    await PublicKeyCredential?.signalUnknownCredential?.({ rpId, credentialId: id }).catch(() => {});
+    if (authSess.val?.sub) {
+      await PublicKeyCredential?.signalAllAcceptedCredentials?.({ rpId, userId: b64u(enc.encode(authSess.val.sub)), allAcceptedCredentialIds: next.map(c => c.id) }).catch(() => {});
+    }
+    ui.toast('Passkey removed');
+  };
+
+  const applySsoSession = async ({ provider, idToken, accessToken, refreshToken, user, expectedNonce }) => {
+    let u = user || {};
+    if (idToken) {
+      const p = JSON.parse(dec.decode(ub64u(idToken.split('.')[1] || '')));
+      if (expectedNonce && p.nonce && p.nonce !== expectedNonce) throw new Error('OAuth nonce mismatch');
+      u = { sub: p.sub || u.sub, email: p.email || u.email || '', name: p.name || u.name || p.email?.split('@')[0] || provider, exp: p.exp || 0 };
+    }
+    const sess = { provider, sub: u.sub || crypto.randomUUID(), name: u.name || provider, email: u.email || '', exp: u.exp || 0 };
+    authSess.val = sess;
+    const stmts = [[`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('auth_session',?)`, [JSON.stringify(sess)]]];
+    if (accessToken || refreshToken) {
+      const wrapped = await aesEnc({ accessToken, refreshToken });
+      if (wrapped) { encTokensRaw = wrapped; stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('auth_tokens_enc',?)`, [wrapped]]); }
+    }
+    await db.batch(stmts, ['kv_cfg']);
+    await syncAuthState({ accessToken, refreshToken });
+    ui.toast(`Signed in with ${provider === 'apple' ? 'Apple' : 'Google'}`);
+  };
+
+  const startSso = async provider => {
+    const cfg = authCfg();
+    if (state.phoneId) {
+      try {
+        const res = await mesh.rpc('auth', 'sso', [provider, provider === 'google' ? ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/fitness.activity.read'] : ['email', 'name']]);
+        if (res?.idToken || res?.user) return applySsoSession({ ...res, provider });
+      } catch {}
+    }
+    const clientId = provider === 'google' ? cfg.googleClientId : cfg.appleClientId;
+    if (!clientId) return ui.toast(`Configure ${provider}ClientId in #app auth`);
+    const st = b64u(rand(16)), nonce = b64u(rand(16)), verifier = b64u(rand(48));
+    const challenge = b64u(await sha256Buf(verifier));
+    sessionStorage.pk_oauth = JSON.stringify({ provider, st, nonce, verifier, ts: Date.now() });
+    const q = new URLSearchParams({ client_id: clientId, redirect_uri: cfg.brokerUrl || cfg.redirectUri, state: st, nonce });
+    if (provider === 'google') {
+      q.set('response_type', 'code'); q.set('code_challenge', challenge); q.set('code_challenge_method', 'S256');
+      q.set('scope', 'openid email profile');
+      location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
+    } else {
+      q.set('response_type', 'code id_token');
+      q.set('response_mode', cfg.brokerUrl ? 'form_post' : 'fragment');
+      q.set('scope', cfg.brokerUrl ? 'name email' : 'openid');
+      location.assign(`https://appleid.apple.com/auth/authorize?${q}`);
+    }
+  };
+
+  const consumeAuthCallback = async () => {
+    const cb = state.authCallback;
+    if (!cb) return;
+    state.authCallback = null;
+    if (cb.error) return ui.toast(`SSO error: ${cb.error}`);
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.pk_oauth || 'null'); } catch {}
+    sessionStorage.removeItem('pk_oauth');
+    if (!saved || saved.st !== cb.state || Date.now() - saved.ts > 600000) return ui.toast('OAuth state expired or invalid');
+    try {
+      let idToken = cb.id_token, accessToken = cb.access_token, refreshToken = '';
+      if (cb.code && !idToken) {
+        const cfg = authCfg(), ep = cfg.brokerUrl || (saved.provider === 'google' ? 'https://oauth2.googleapis.com/token' : '');
+        if (!ep) throw new Error('Broker URL required for code exchange');
+        const body = new URLSearchParams({
+          grant_type: 'authorization_code', code: cb.code, code_verifier: saved.verifier,
+          client_id: saved.provider === 'google' ? cfg.googleClientId : cfg.appleClientId,
+          redirect_uri: cfg.brokerUrl || cfg.redirectUri
+        });
+        const r = await fetch(ep, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
+        if (!r.ok) throw new Error(`Token exchange ${r.status}`);
+        const tok = await r.json();
+        idToken = tok.id_token || idToken; accessToken = tok.access_token || accessToken; refreshToken = tok.refresh_token || '';
+      }
+      await applySsoSession({ provider: saved.provider, idToken, accessToken, refreshToken, expectedNonce: saved.nonce });
+    } catch (e) { ui.toast(`SSO sign-in failed: ${e?.message || 'error'}`); }
+  };
+
+  const signOut = async () => {
+    authSess.val = null; encTokensRaw = '';
+    await db.batch([[`DELETE FROM kv_cfg WHERE k IN ('auth_session','auth_tokens_enc')`, []]], ['kv_cfg']);
+    lockVault();
+    state.auth = { status: 'guest', provider: null, user: null, unlocked: false, accessToken: null };
+    events.emit('auth:changed', { status: 'guest', provider: null, unlocked: false });
+    ui.toast('Signed out');
+  };
 
   const crc32 = u8 => {
     let c = 0xffffffff;
@@ -81,7 +331,12 @@ export default function init(ctx) {
 
   const refreshQuota = async () => { quota.val = await assets.quota().catch(() => quota.val); };
   const clearPhotoUrls = () => { photoUrls.forEach(u => URL.revokeObjectURL(u)); photoUrls.clear(); };
-  const lockVault = () => { secretBuf = ''; unlocked.val = false; clearPhotoUrls(); photos.val = []; };
+  const lockVault = () => {
+    condAbort?.abort(); condAbort = null;
+    secretBuf = ''; vaultKey = null; prfRoomSecret = ''; hasPrfRoom.val = false;
+    unlocked.val = false; clearPhotoUrls(); photos.val = [];
+    if (state.auth) state.auth = { ...state.auth, unlocked: false, accessToken: null };
+  };
 
   const getNotifCfg = () => ({ ...DEF_NOTIF, ...(state.notifCfg || {}), ch: { ...DEF_NOTIF.ch, ...(state.notifCfg?.ch || {}) } });
   const getQuietCfg = () => ({ ...DEF_QUIET, ...(state.quietHours || {}), allow: [...(state.quietHours?.allow || DEF_QUIET.allow)] });
@@ -132,10 +387,13 @@ export default function init(ctx) {
   };
 
   const loadCfg = async () => {
-    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state')`).catch(() => []);
+    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state','auth_creds','auth_session','auth_tokens_enc')`).catch(() => []);
     const map = Object.fromEntries(rows.map(r => [r.k, r.v]));
     pinHash.val = map.pin_hash || '';
     photoBak.val = map.photo_backup === '1';
+    encTokensRaw = map.auth_tokens_enc || '';
+    try { authCreds.val = map.auth_creds ? JSON.parse(map.auth_creds) : []; } catch { authCreds.val = []; }
+    try { authSess.val = map.auth_session ? JSON.parse(map.auth_session) : null; } catch { authSess.val = null; }
     if (map.notif_cfg) {
       try { state.notifCfg = { ...DEF_NOTIF, ...JSON.parse(map.notif_cfg) }; } catch {}
     } else if (!state.notifCfg) state.notifCfg = { ...DEF_NOTIF };
@@ -147,6 +405,7 @@ export default function init(ctx) {
     }
     try { jitaiCfg.val = { ...DEF_JITAI, ...(jitai?.cfg || {}), ...(map.jitai_cfg ? JSON.parse(map.jitai_cfg) : {}) }; } catch {}
     try { jitaiMem.val = { ...(jitai?.state || {}), ...(map.jitai_state ? JSON.parse(map.jitai_state) : {}) }; } catch {}
+    await syncAuthState();
   };
 
   const loadPhotos = async () => {
@@ -198,7 +457,10 @@ export default function init(ctx) {
 
   const exportBackup = async () => {
     const tables = await discoverTables(), dump = { v: 1, ts: Date.now(), tables: {}, manifest: { photosIncluded: photoBak.val } };
-    for (const { name } of tables) dump.tables[name] = await db.query(`SELECT * FROM ${name}`);
+    for (const { name } of tables) {
+      const rows = await db.query(`SELECT * FROM ${name}`);
+      dump.tables[name] = name === 'kv_cfg' ? rows.filter(r => r.k !== 'auth_tokens_enc') : rows;
+    }
     const entries = [{ name: 'db.json', data: enc.encode(JSON.stringify(dump)) }];
     const items = (dump.tables.vault_items || []).filter(r => r.hash && (r.kind !== 'photo' || photoBak.val));
     for (const r of items) {
@@ -234,6 +496,7 @@ export default function init(ctx) {
       if (!/^[a-zA-Z_]\w*$/.test(t) || !rows?.length) continue;
       touched.push(t);
       for (const r of rows) {
+        if (t === 'kv_cfg' && r.k === 'auth_tokens_enc') continue;
         const row = { ...r };
         if (idTables.has(t) && !row.id) row.id = crypto.randomUUID();
         const cols = Object.keys(row).filter(c => /^[a-zA-Z_]\w*$/.test(c));
@@ -294,6 +557,29 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     localStorage.home_widgets = JSON.stringify({ order: widgets, hidden: [] });
     ui.toast(`Applied ${name} preset`);
   };
+
+  const renderAuthSection = () => h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+    h.b('Identity, Passkeys & SSO'),
+    () => {
+      const s = authSess.val, creds = authCreds.val, caps = authCaps.val;
+      return h.div({ style: 'display:grid;gap:6px' },
+        h.small(s ? `Signed in (${s.provider}): ${s.name}${s.email ? ` · ${s.email}` : ''}` : `Local guest · ${creds.length} passkey${creds.length === 1 ? '' : 's'}${caps['extension:prf'] ? ' · PRF ready' : ''}`),
+        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+          h.button({ type: 'button', onclick: registerPasskey }, '+ Add Passkey'),
+          creds.length ? h.button({ type: 'button', onclick: () => unlockPasskey('optional') }, unlocked.val ? 'Re-Verify Passkey' : 'Unlock Passkey') : null,
+          h.button({ type: 'button', onclick: () => startSso('google') }, 'Google SSO'),
+          h.button({ type: 'button', onclick: () => startSso('apple') }, 'Apple SSO'),
+          s || unlocked.val ? h.button({ type: 'button', onclick: signOut }, 'Sign Out') : null
+        ),
+        creds.length ? h.div({ style: 'display:grid;gap:4px' }, ...creds.map(c =>
+          h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+            h.small(`${c.label} (${new Date(c.createdAt).toISOString().slice(0, 10)})`),
+            h.button({ type: 'button', onclick: () => revokePasskey(c.id) }, 'Revoke')
+          )
+        )) : null
+      );
+    }
+  );
 
   const renderJitaiSection = () => h.details({ class: 'pk-card' },
     h.summary(h.b('Smart Reminders (JITAI)')),
@@ -383,12 +669,14 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     const pIn = h.input({ type: 'password', placeholder: 'Room password', value: state.roomPass || '' });
     const fIn = h.input({ type: 'file', accept: '.zip,.json', style: 'display:none', onchange: e => restoreBackup(e.target.files[0]) });
     return h.div({ style: 'display:grid;gap:12px' },
-      h.h3({ style: 'margin:0' }, 'Vault & Display'),
+      h.h3({ style: 'margin:0' }, 'Vault & Identity'),
+      renderAuthSection(),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
         h.b('Peer Mesh & Outbox'),
         h.div({ style: 'display:flex;gap:6px' }, rIn, pIn),
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
           h.button({ onclick: () => { state.roomId = localStorage.pk_room = rIn.value.trim(); state.roomPass = localStorage.pk_pass = pIn.value; events.emit('mesh:reconnect'); ui.toast('Reconnecting mesh'); } }, 'Pair / Reconnect'),
+          () => hasPrfRoom.val ? h.button({ onclick: () => { pIn.value = prfRoomSecret; state.roomPass = localStorage.pk_pass = prfRoomSecret; events.emit('mesh:reconnect'); ui.toast('Room key derived from Passkey PRF'); } }, 'Derive Key from PRF') : null,
           h.button({ onclick: () => mesh.flush(true) }, () => `Flush Outbox${state.deadLetters ? ` (${state.deadLetters} dead)` : ''}`)
         )
       ),
@@ -437,27 +725,28 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
 
   const renderPhotos = () => h.div({ style: 'display:grid;gap:12px' }, () => {
     if (!unlocked.val) {
-      const pIn = h.input({ type: 'password', inputmode: 'numeric', placeholder: pinHash.val ? 'Enter PIN' : 'Create Vault PIN' });
+      const pIn = h.input({ type: 'password', inputmode: 'numeric', autocomplete: 'username webauthn', placeholder: pinHash.val ? 'Enter PIN' : 'Create Vault PIN' });
       const submit = async () => {
         secretBuf = pIn.value.trim(); pIn.value = '';
         if (secretBuf.length < 4) return ui.toast('PIN must be 4+ digits');
         const hsh = await sha256(secretBuf); secretBuf = '';
         if (!pinHash.val) {
           await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('pin_hash',?)`, [hsh], ['kv_cfg']);
-          pinHash.val = hsh; unlocked.val = true; await loadPhotos();
+          pinHash.val = hsh; unlocked.val = true; await Promise.all([loadPhotos(), syncAuthState()]);
         } else if (hsh === pinHash.val) {
-          unlocked.val = true; await loadPhotos();
+          unlocked.val = true; await Promise.all([loadPhotos(), syncAuthState()]);
         } else ui.toast('Incorrect PIN');
       };
       const bioUnlock = async () => {
         try {
-          if (await mesh.rpc('auth', 'unlock', ['photo_pin'])) { unlocked.val = true; await loadPhotos(); }
+          if (await mesh.rpc('auth', 'unlock', ['photo_pin'])) { unlocked.val = true; await Promise.all([loadPhotos(), syncAuthState()]); }
         } catch { ui.toast('Biometric unlock unavailable'); }
       };
       return h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.b('Progress Photos Vault (Locked)'), pIn,
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
           h.button({ onclick: submit }, pinHash.val ? 'Unlock' : 'Set PIN'),
+          authCreds.val.length ? h.button({ onclick: () => unlockPasskey('optional') }, 'Unlock with Passkey') : null,
           pinHash.val ? h.button({ onclick: bioUnlock }, 'Biometric Unlock') : null,
           pinHash.val ? h.button({ onclick: destructivePinReset }, 'Reset PIN (Purge)') : null
         )
@@ -500,7 +789,14 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
   });
   events.on('vault:backup', exportBackup);
   defer(lockVault);
-  loadCfg(); refreshQuota();
+
+  (async () => {
+    authCaps.val = await globalThis.PublicKeyCredential?.getClientCapabilities?.().catch(() => ({})) || {};
+    await loadCfg();
+    await consumeAuthCallback();
+    refreshQuota();
+    if (authCaps.val.conditionalGet && authCreds.val.length && !unlocked.val) unlockPasskey('conditional');
+  })();
 
   return {
     facets: [
