@@ -1,34 +1,38 @@
 /**
- * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
- * UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
- * (Quiet Hours Enforcement & Conflict Resolution), 5-channel Smart Notification
- * Delivery router, and Adaptive JITAI Reminder Engine (`ctx.jitai`).
- *
- * - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title`
- *   and `localStorage.ui_theme` (`colorScheme`), ingests `?view=`, `?act=`, and `#share=` URL payloads,
- *   and initializes the canonical 6-table SQLite spine (`sessions`, `daily_bio`, `catalog`, `schedule`
- *   with `start_m`/`dur_m`/`prio`, `kv_cfg`, `vault_items`).
- * - Exposes a frozen `ctx` ABI across all sibling cartridges featuring an auto-vivifying VanJS `state`
- *   Proxy, reactive `capabilities` pack registry, microtask-coalesced `db:changed` EventTarget bus,
- *   per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `audio.ramp`, `defer`),
- *   lazy trigger-stub mounting via `window.pocketPlug`, `ctx.sched` (`plan`, `planBatch`, `rippleMissed`,
- *   `notify`, `quietBounds`), unified `ctx.notify` (`send`, `schedule`, prefix-aware `cancel`, `flushQueue`),
- *   and `ctx.jitai` (`propose`, `record`, `setCfg`, `reset`, `cfg`, `state`) enforcing Behavioral Telemetry,
- *   Snooze Shifting, Fatigue Throttling, Contextual Gates, and a Global Anti-Fatigue Cap.
- * - Renders the 5-pillar navigation dock (`Home`, `Train` + built-in Agenda view, `Sleep`, `Recovery`,
- *   `Body/More`), enforces the max-6 Home widget budget persisted in `localStorage.home_widgets`, and
- *   provides focus-restoring `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and
- *   `DOMParser`/`TreeWalker` SVG sanitization.
- * - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media
- *   `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
- *   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`, `ramp`),
- *   Flexible Scheduler (virtual `prio: 0` Quiet Hours spans, 3-tier gap/displacement/readiness-elastic
- *   conflict solver + 1-tap clash sheet), Smart Notification Policy Gate + Action Relay, and deterministic
- *   JITAI Policy Arbiter (`daily_bio` `kind='jitai'` telemetry + `kv_cfg` `jitai_cfg`/`jitai_state`).
- * - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache`
- *   and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links
- *   on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains
- *   offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (`state.deadLetters`).
+* @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
+* UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
+* (Quiet Hours Enforcement & Conflict Resolution), 5-channel Smart Notification
+* Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`), and OAuth/Passkey
+* auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`, `auth:changed`).
+* - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title`
+*   and `localStorage.ui_theme` (`colorScheme`), resolves `ctx.config.auth` (`rpId`/`redirectUri`),
+*   intercepts & scrubs OAuth callback tokens (`code`, `id_token`, `access_token`, `state`, `error`)
+*   into `state.authCallback`, ingests `?view=`, `?act=`, and `#share=` URL payloads, and initializes
+*   the canonical 6-table SQLite spine (`sessions`, `daily_bio`, `catalog`, `schedule` with
+*   `start_m`/`dur_m`/`prio`, `kv_cfg`, `vault_items`).
+* - Exposes a frozen `ctx` ABI across all sibling cartridges featuring `ctx.config`, an auto-vivifying
+*   VanJS `state` Proxy (initialized with guest `state.auth`), reactive `capabilities` pack registry,
+*   microtask-coalesced `db:changed` EventTarget bus (supporting `auth:changed`), per-cartridge
+*   `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `audio.ramp`, `defer`), lazy
+*   trigger-stub mounting via `window.pocketPlug`, `ctx.sched` (`plan`, `planBatch`, `rippleMissed`,
+*   `notify`, `quietBounds`), unified `ctx.notify` (`send`, `schedule`, prefix-aware `cancel`,
+*   `flushQueue`), and `ctx.jitai` (`propose`, `record`, `setCfg`, `reset`, `cfg`, `state`) enforcing
+*   Behavioral Telemetry, Snooze Shifting, Fatigue Throttling, Contextual Gates, and a Global
+*   Anti-Fatigue Cap.
+* - Renders the 5-pillar navigation dock (`Home`, `Train` + built-in Agenda view, `Sleep`, `Recovery`,
+*   `Body/More`), enforces the max-6 Home widget budget persisted in `localStorage.home_widgets`, and
+*   provides focus-restoring `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and
+*   `DOMParser`/`TreeWalker` SVG sanitization.
+* - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media
+*   `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
+*   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`, `ramp`),
+*   Flexible Scheduler (virtual `prio: 0` Quiet Hours spans, 3-tier gap/displacement/readiness-elastic
+*   conflict solver + 1-tap clash sheet), Smart Notification Policy Gate + Action Relay, and deterministic
+*   JITAI Policy Arbiter (`daily_bio` `kind='jitai'` telemetry + `kv_cfg` `jitai_cfg`/`jitai_state`).
+* - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache`
+*   and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links
+*   on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains
+*   offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (`state.deadLetters`).
  */
 import van from 'van';
 import { joinRoom } from 'trystero';
@@ -43,6 +47,13 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS kv_cfg(k TEXT PRIMARY KEY,v TEXT)`,
   `CREATE TABLE IF NOT EXISTS vault_items(id TEXT PRIMARY KEY,kind TEXT,ts INT,hash TEXT,meta TEXT)`
 ];
+
+let appConfig = Object.freeze({
+  auth: Object.freeze({
+    rpId: location.hostname,
+    redirectUri: `${location.origin}${location.pathname}`
+  })
+});
 
 const atoms = new Map(), ensure = (k, d) => (atoms.has(k) || atoms.set(k, vState(d)), atoms.get(k));
 const state = new Proxy({}, {
@@ -1072,7 +1083,7 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   stubs.get(path)?.forEach(off => off()); stubs.delete(path);
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
   const scopedCtx = Object.freeze({
-    van, state, capabilities, signal, defer, db, assets, mesh, share, ui, notify,
+    van, config: appConfig, state, capabilities, signal, defer, db, assets, mesh, share, ui, notify,
     jitai: {
       propose: jitai.propose, record: jitai.record, setCfg: jitai.setCfg, reset: jitai.reset,
       get cfg() { return jitai.cfg; }, get state() { return jitai.state; }
@@ -1219,6 +1230,17 @@ const renderShell = title => {
 (async () => {
   const appEl = document.getElementById('app'), raw = appEl?.textContent?.trim();
   const manifest = raw?.startsWith('{') ? JSON.parse(raw) : {};
+  const rawAuth = manifest.auth || {};
+  appConfig = Object.freeze({
+    ...manifest,
+    auth: Object.freeze({
+      ...rawAuth,
+      rpId: !rawAuth.rpId || rawAuth.rpId === 'auto' ? location.hostname : rawAuth.rpId,
+      redirectUri: !rawAuth.redirectUri || rawAuth.redirectUri === 'auto' ? `${location.origin}${location.pathname}` : rawAuth.redirectUri
+    })
+  });
+  state.auth = { status: 'guest', provider: null, user: null, unlocked: false };
+
   document.title = manifest.title || manifest.name || 'Pocket';
   state.uiTheme = localStorage.ui_theme || '';
   derive(() => {
@@ -1228,13 +1250,29 @@ const renderShell = title => {
   state.roomId = manifest.room || localStorage.pk_room || '';
   state.roomPass = manifest.password || manifest.secret || localStorage.pk_pass || '';
   state.cohortId = localStorage.pk_cohort || '';
+
   const qs = new URLSearchParams(location.search);
+  const isShareHash = location.hash.startsWith('#share=');
+  const hp = isShareHash ? new URLSearchParams() : new URLSearchParams(location.hash.slice(1));
+  const authCb = ['code', 'id_token', 'access_token', 'state', 'error', 'error_description'].reduce((o, k) => {
+    const v = qs.get(k) || hp.get(k);
+    return v ? (o[k] = v, o) : o;
+  }, {});
+  if (authCb.code || authCb.id_token || authCb.access_token || authCb.error) {
+    state.authCallback = authCb;
+    ['code', 'id_token', 'access_token', 'state', 'error', 'error_description', 'scope', 'authuser', 'prompt', 'session_state'].forEach(k => {
+      qs.delete(k); hp.delete(k);
+    });
+    const cleanQs = qs.toString(), cleanHash = isShareHash ? location.hash : (hp.toString() ? `#${hp}` : '');
+    history.replaceState(null, '', `${location.pathname}${cleanQs ? `?${cleanQs}` : ''}${cleanHash}`);
+  }
+
   state.activeView = qs.get('view') || 'home';
   state.activePillar = 'Home';
   const urlAct = qs.get('act');
 
   let sharedPayload = null;
-  if (location.hash.startsWith('#share=')) {
+  if (isShareHash) {
     try {
       sharedPayload = await share.unpackLink(location.hash);
       if (sharedPayload.roomId) { state.roomId = localStorage.pk_room = sharedPayload.roomId; state.roomPass = localStorage.pk_pass = sharedPayload.roomPass || ''; }
