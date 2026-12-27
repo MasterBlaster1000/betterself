@@ -1,11 +1,29 @@
 /**
- * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell, UI layer, P2P mesh transport, and offline SQLite outbox sync.
+ * @fileoverview web/kernel.js — Microkernel substrate, multi-facet cartridge loader, dock shell,
+ * UI layer, P2P mesh transport, offline SQLite outbox sync, and 5-channel Smart Notification Delivery router.
  *
- * - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title` and `localStorage.ui_theme` (`colorScheme`), ingests `?view=` and `#share=` URL payloads, and initializes the canonical 6-table SQLite spine (`sessions`, `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
- * - Exposes a frozen `ctx` ABI across all sibling cartridges featuring an auto-vivifying VanJS `state` Proxy, reactive `capabilities` pack registry, microtask-coalesced `db:changed` EventTarget bus, and per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `defer`) plus lazy trigger-stub mounting via `window.pocketPlug`.
- * - Renders the 5-pillar navigation dock (`Home`, `Train`, `Sleep`, `Recovery`, `Body/More`), enforces the max-6 Home widget budget persisted in `localStorage.home_widgets`, and provides focus-restoring `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and `DOMParser`/`TreeWalker` SVG sanitization.
- * - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker 250ms `clock`, Screen Wake Lock, and a shared Web Audio master `GainNode` (`duck`, `beep`, `say`) and 5-channel Smart Notification Delivery router (`ctx.notify` + `notify:action`).
- * - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache` and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (`state.deadLetters`).
+ * - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title`
+ *   and `localStorage.ui_theme` (`colorScheme`), ingests `?view=`, `?act=`, and `#share=` URL payloads,
+ *   and initializes the canonical 6-table SQLite spine (`sessions`, `daily_bio`, `catalog`, `schedule`,
+ *   `kv_cfg`, `vault_items`).
+ * - Exposes a frozen `ctx` ABI across all sibling cartridges featuring an auto-vivifying VanJS `state`
+ *   Proxy, reactive `capabilities` pack registry, microtask-coalesced `db:changed` EventTarget bus,
+ *   per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `defer`), lazy
+ *   trigger-stub mounting via `window.pocketPlug`, and unified `ctx.notify` (`send`, `schedule`,
+ *   `cancel`, `flushQueue`).
+ * - Renders the 5-pillar navigation dock (`Home`, `Train`, `Sleep`, `Recovery`, `Body/More`), enforces
+ *   the max-6 Home widget budget persisted in `localStorage.home_widgets`, and provides focus-restoring
+ *   `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and `DOMParser`/`TreeWalker` SVG
+ *   sanitization.
+ * - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media
+ *   `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
+ *   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`), and
+ *   Smart Notification Policy Gate (dedup, daily nudge cap, readiness life-context suppression,
+ *   circadian quiet-hour morning digest deferral, 5-channel waterfall, App Badge, and `notify:action`).
+ * - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache`
+ *   and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links
+ *   on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains
+ *   offline SQL batches with exponential backoff and 5-failure dead-letter quarantining (`state.deadLetters`).
  */
 import van from 'van';
 import { joinRoom } from 'trystero';
@@ -390,6 +408,125 @@ const db = {
   }
 };
 
+const DEF_NOTIF = {
+  ch: { inapp: 1, web: 1, native: 1, mesh: 1 },
+  dailyCap: 3, quiet: [1350, 420], autoSleep: 1, dnd: 0, webhook: ''
+};
+
+const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
+  const dayOf = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const cfg = () => ({ ...DEF_NOTIF, ...(state.notifCfg || {}) });
+  const quietWin = c => (c.autoSleep && state.sleepWindow) || c.quiet;
+  const inQuiet = ([s, e]) => { const m = nowMin(); return s > e ? (m >= s || m < e) : (m >= s && m < e); };
+  const timers = new Map();
+  let log = [], queue = [], lastCheckMin = -1;
+
+  const saveKv = (k, v, tag = 'notif_internal') =>
+    db.exec('INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', [k, JSON.stringify(v)], [tag]).catch(() => {});
+
+  const hydrate = async () => {
+    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('notif_cfg','notif_log','notif_queue')`).catch(() => []);
+    for (const { k, v } of rows) {
+      try {
+        const p = JSON.parse(v || 'null');
+        if (k === 'notif_cfg' && p) state.notifCfg = { ...DEF_NOTIF, ...p };
+        if (k === 'notif_log' && Array.isArray(p)) log = p.slice(-64);
+        if (k === 'notif_queue' && Array.isArray(p)) queue = p;
+      } catch {}
+    }
+    if (!state.notifCfg) state.notifCfg = { ...DEF_NOTIF };
+  };
+
+  const dispatch = async n => {
+    const c = cfg(), vis = document.visibilityState === 'visible';
+    if (vis && c.ch.inapp && !n.forceNative) {
+      ui.toast(`${n.title}${n.body ? ' — ' + n.body : ''}`, n.undo, n.ttlMs || 4500);
+      if (n.prio === 'urgent') {
+        audio.duck(600); audio.beep(880, 140);
+        if (state.phoneId) mesh.rpc('haptics', 'impact', ['HEAVY']).catch(() => {});
+      }
+      return true;
+    }
+    if (c.ch.native && state.phoneId) {
+      mesh.rpc('notify', 'deliver', [n]).catch(() => {});
+    } else if (c.ch.web && globalThis.Notification?.permission === 'granted') {
+      const reg = await navigator.serviceWorker?.ready.catch(() => null);
+      const opts = {
+        body: n.body, tag: n.group || n.dedupKey || n.id, data: n,
+        actions: (n.actions || []).slice(0, 2).map(a => ({ action: a, title: a }))
+      };
+      reg?.showNotification ? reg.showNotification(n.title, opts) : new Notification(n.title, opts);
+      navigator.setAppBadge?.(Math.max(1, queue.length)).catch(() => {});
+    }
+    if (c.ch.mesh && n.prio === 'urgent') mesh.publish('notify:relay', n);
+    if (c.webhook && n.prio !== 'low') {
+      fetch(c.webhook, { method: 'POST', headers: { Title: n.title, Priority: n.prio || 'default' }, body: n.body || n.title }).catch(() => {});
+    }
+    return true;
+  };
+
+  const send = async n => {
+    if (!n?.title) return false;
+    const c = cfg(), day = dayOf(), urgent = n.prio === 'urgent';
+    if (c.dnd && !urgent) return false;
+    if (n.dedupKey && log.some(e => e.k === n.dedupKey)) return false;
+    if (!urgent && n.cat === 'nudge') {
+      if ((state.dailyReadiness?.ctx || []).some(k => /^(illness|injury|travel|race)$/.test(k))) return false;
+      if (log.filter(e => e.d === day && e.c === 'nudge').length >= c.dailyCap) return false;
+    }
+    log = [...log.slice(-63), { k: n.dedupKey || n.id, d: day, c: n.cat || 'nudge' }];
+    saveKv('notif_log', log);
+    if (!urgent && inQuiet(quietWin(c))) {
+      queue = [...queue.filter(q => q.id !== n.id), n];
+      saveKv('notif_queue', queue);
+      return 'queued';
+    }
+    return dispatch(n);
+  };
+
+  const flushQueue = async () => {
+    if (!queue.length) return;
+    const curMin = nowMin();
+    if (curMin === lastCheckMin) return;
+    lastCheckMin = curMin;
+    if (inQuiet(quietWin(cfg()))) return;
+    const batch = queue.splice(0);
+    saveKv('notif_queue', []);
+    await dispatch(batch.length === 1 ? batch[0] : {
+      id: 'digest:' + dayOf(), cat: 'nudge', prio: 'normal',
+      title: `${batch.length} Morning Updates`, body: batch.map(x => x.title).join(' · ')
+    });
+  };
+
+  const schedule = async n => {
+    if (!n?.id) return;
+    cancel(n.id);
+    if (state.phoneId && cfg().ch.native) return mesh.rpc('notify', 'schedule', [n]).catch(() => {});
+    const wait = Math.max(0, (n.at || Date.now()) - Date.now());
+    timers.set(n.id, setTimeout(() => { timers.delete(n.id); send(n); }, Math.min(wait, 2147483647)));
+  };
+
+  const cancel = ids => {
+    const list = [].concat(ids || []).filter(Boolean);
+    for (const id of list) { clearTimeout(timers.get(id)); timers.delete(id); }
+    if (state.phoneId && list.length) mesh.rpc('notify', 'cancel', [list]).catch(() => {});
+  };
+
+  clock.on(() => flushQueue());
+  events.on('native:action', d => events.emit('notify:action', d));
+  events.on('mesh:native:action', d => events.emit('notify:action', d));
+  events.on('mesh:notify:relay', d => { if (d && !document.hidden) dispatch({ ...d, forceNative: false }); });
+  events.on('backup:restored', hydrate);
+  events.on('db:changed', tags => { if (tags.includes('*')) hydrate(); });
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'notify:action') events.emit('notify:action', e.data.payload); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.clearAppBadge?.().catch(() => {}); });
+
+  return { send, schedule, cancel, flushQueue, hydrate };
+};
+
+const notify = createNotify({ db, state, ui, audio, mesh, events, clock: bindClock() });
+
 const facetsList = vState([]), loaded = new Map(), stubs = new Map(), manifestMods = new Map();
 const armTriggers = entry => {
   if (!entry?.triggers?.length || loaded.has(entry.path) || stubs.has(entry.path)) return;
@@ -406,7 +543,7 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   stubs.get(path)?.forEach(off => off()); stubs.delete(path);
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
   const scopedCtx = Object.freeze({
-    van, state, capabilities, signal, defer, db, assets, mesh, share, audio, ui,
+    van, state, capabilities, signal, defer, db, assets, mesh, share, audio, ui, notify,
     clock: bindClock(signal),
     events: { emit: events.emit, on: (t, fn, o) => events.on(t, fn, { ...o, signal }) },
     timer: (fn, ms) => { const id = setInterval(fn, ms), stop = () => clearInterval(id); defer(stop); return stop; },
@@ -435,8 +572,8 @@ const togglePack = async (tier, enable = !capabilities.has(tier)) => {
   enable ? capabilities.add(tier) : capabilities.delete(tier);
   for (const [path, m] of manifestMods) {
     if (m.tier !== tier) continue;
-    if (enable && m.defaultBundle !== false) await load(path, m);
-    else if (!enable && loaded.has(path)) unload(path);
+    if (enable) await load(path, m);
+    else if (loaded.has(path)) unload(path);
   }
 };
 window.pocketPlug = { load, unload, togglePack };
@@ -459,110 +596,6 @@ dialog.pk-sheet{margin:auto auto 0;border-radius:16px 16px 0 0;max-width:680px}
 .pk-toasts{position:fixed;inset:auto 12px 72px;display:grid;gap:8px;z-index:20;justify-items:center}
 .pk-toast{background:#111d;color:#fff;padding:8px 12px;border-radius:10px;display:flex;gap:10px;align-items:center}
 `));
-
-const DEF_NOTIF = {
-  ch: { inapp: 1, web: 1, native: 1, mesh: 1 },
-  dailyCap: 3, quiet: [1350, 420], autoSleep: 1, dnd: 0, webhook: ''
-};
-
-const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
-  const dayOf = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
-  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-  const cfg = () => ({ ...DEF_NOTIF, ...(state.notifCfg.val || {}) });
-  const quietWin = (c) => (c.autoSleep && state.sleepWindow.val) || c.quiet;
-  const inQuiet = ([s, e]) => { const m = nowMin(); return s > e ? (m >= s || m < e) : (m >= s && m < e); };
-  const timers = new Map();
-  let log = [], queue = [];
-
-  const saveKv = (k, v) => db.exec('INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', [k, JSON.stringify(v)], ['kv_cfg']).catch(() => {});
-  const hydrate = async () => {
-    const rows = await db.query("SELECT k,v FROM kv_cfg WHERE k IN ('notif_cfg','notif_log','notif_queue')").catch(() => []);
-    for (const { k, v } of rows) {
-      const p = JSON.parse(v || 'null');
-      if (k === 'notif_cfg' && p) state.notifCfg.val = { ...DEF_NOTIF, ...p };
-      if (k === 'notif_log' && Array.isArray(p)) log = p.slice(-64);
-      if (k === 'notif_queue' && Array.isArray(p)) queue = p;
-    }
-    if (!state.notifCfg.val) state.notifCfg.val = { ...DEF_NOTIF };
-  };
-
-  const dispatch = async (n) => {
-    const c = cfg(), vis = document.visibilityState === 'visible';
-    if (vis && c.ch.inapp && !n.forceNative) {
-      ui.toast(`${n.title}${n.body ? ' — ' + n.body : ''}`, n.undo, n.ttlMs || 4500);
-      if (n.prio === 'urgent') {
-        audio.duck(600); audio.beep(880, 140);
-        if (state.phoneId.val) mesh.rpc('haptics', 'impact', ['HEAVY']).catch(() => {});
-      }
-      return true;
-    }
-    if (c.ch.native && state.phoneId.val) {
-      mesh.rpc('notify', 'deliver', [n]).catch(() => {});
-    } else if (c.ch.web && globalThis.Notification?.permission === 'granted') {
-      const reg = await navigator.serviceWorker?.ready.catch(() => null);
-      const opts = { body: n.body, tag: n.group || n.dedupKey || n.id, data: n, actions: (n.actions || []).slice(0, 2).map(a => ({ action: a, title: a })) };
-      reg?.showNotification ? reg.showNotification(n.title, opts) : new Notification(n.title, opts);
-      navigator.setAppBadge?.(Math.max(1, queue.length)).catch(() => {});
-    }
-    if (c.ch.mesh && n.prio === 'urgent') mesh.publish('notify:relay', n);
-    if (c.webhook && n.prio !== 'low') {
-      fetch(c.webhook, { method: 'POST', headers: { Title: n.title, Priority: n.prio || 'default' }, body: n.body || n.title }).catch(() => {});
-    }
-    return true;
-  };
-
-  const send = async (n) => {
-    const c = cfg(), day = dayOf(), urgent = n.prio === 'urgent';
-    if (c.dnd && !urgent) return false;
-    if (n.dedupKey && log.some(e => e.k === n.dedupKey)) return false;
-    if (!urgent && n.cat === 'nudge') {
-      if ((state.dailyReadiness.val?.ctx || []).some(k => /^(illness|injury|travel|race)$/.test(k))) return false;
-      if (log.filter(e => e.d === day && e.c === 'nudge').length >= c.dailyCap) return false;
-    }
-    log = [...log.slice(-63), { k: n.dedupKey || n.id, d: day, c: n.cat || 'nudge' }];
-    saveKv('notif_log', log);
-    if (!urgent && inQuiet(quietWin(c))) {
-      queue = [...queue.filter(q => q.id !== n.id), n];
-      saveKv('notif_queue', queue);
-      return 'queued';
-    }
-    return dispatch(n);
-  };
-
-  const flushQueue = async () => {
-    if (!queue.length || inQuiet(quietWin(cfg()))) return;
-    const batch = queue.splice(0);
-    saveKv('notif_queue', []);
-    await dispatch(batch.length === 1 ? batch[0] : {
-      id: 'digest:' + dayOf(), cat: 'nudge', prio: 'normal',
-      title: `${batch.length} Morning Updates`, body: batch.map(x => x.title).join(' · ')
-    });
-  };
-
-  const schedule = async (n) => {
-    cancel(n.id);
-    if (state.phoneId.val && cfg().ch.native) return mesh.rpc('notify', 'schedule', [n]).catch(() => {});
-    const wait = Math.max(0, (n.at || Date.now()) - Date.now());
-    timers.set(n.id, setTimeout(() => { timers.delete(n.id); send(n); }, Math.min(wait, 2147483647)));
-  };
-
-  const cancel = (ids) => {
-    const list = [].concat(ids || []);
-    for (const id of list) { clearTimeout(timers.get(id)); timers.delete(id); }
-    if (state.phoneId.val) mesh.rpc('notify', 'cancel', [list]).catch(() => {});
-  };
-
-  clock.onTick?.(() => flushQueue());
-  events.on('native:action', (e) => events.emit('notify:action', e.detail));
-  events.on('mesh:notify:relay', (e) => { if (!document.hidden) dispatch({ ...e.detail, forceNative: false }); });
-  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'notify:action') events.emit('notify:action', e.data.payload); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.clearAppBadge?.().catch(() => {}); });
-  const urlAct = new URLSearchParams(location.search).get('act');
-  if (urlAct) queueMicrotask(() => events.emit('notify:action', { actionId: urlAct, fromUrl: true }));
-
-  hydrate();
-  return { send, schedule, cancel, flushQueue };
-};
 
 const renderShell = title => {
   const homeCfg = vState(JSON.parse(localStorage.home_widgets || 'null'));
@@ -643,17 +676,19 @@ const renderShell = title => {
 (async () => {
   const appEl = document.getElementById('app'), raw = appEl?.textContent?.trim();
   const manifest = raw?.startsWith('{') ? JSON.parse(raw) : {};
-  document.title = manifest.title || 'Pocket';
+  document.title = manifest.title || manifest.name || 'Pocket';
   state.uiTheme = localStorage.ui_theme || '';
   derive(() => {
     if (state.uiTheme) { localStorage.ui_theme = state.uiTheme; document.documentElement.style.colorScheme = state.uiTheme; }
   });
+  state.appId = manifest.appId || localStorage.pk_app || 'pocket-v1';
   state.roomId = manifest.room || localStorage.pk_room || '';
-  state.roomPass = manifest.password || localStorage.pk_pass || '';
+  state.roomPass = manifest.password || manifest.secret || localStorage.pk_pass || '';
   state.cohortId = localStorage.pk_cohort || '';
-  const qsView = new URLSearchParams(location.search).get('view') || 'home';
-  state.activeView = qsView;
+  const qs = new URLSearchParams(location.search);
+  state.activeView = qs.get('view') || 'home';
   state.activePillar = 'Home';
+  const urlAct = qs.get('act');
 
   let sharedPayload = null;
   if (location.hash.startsWith('#share=')) {
@@ -669,6 +704,7 @@ const renderShell = title => {
   add(root, renderShell(document.title));
   connectMesh();
   await db.batch(SCHEMA.map(sql => [sql, []]), ['schema']);
+  await notify.hydrate();
 
   for (const m of manifest.modules || []) {
     manifestMods.set(m.path, m);
@@ -688,4 +724,5 @@ const renderShell = title => {
   });
 
   if (sharedPayload) { state.pendingShare = sharedPayload; events.emit('share:join', sharedPayload); }
+  if (urlAct) events.emit('notify:action', { actionId: urlAct, fromUrl: true });
 })();
