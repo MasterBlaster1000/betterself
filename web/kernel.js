@@ -1,31 +1,31 @@
 /**
- * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
- * UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
- * Freemium Entitlement Engine (`ctx.entitle`, `state.entitlement`, `entitle:changed`),
- * Cryptographic RBAC & SQLite Boundary Guard (`ctx.rbac`, `ctx.can`, `state.activeRole`,
- * `rbac:changed`), Contextual Paywall & 3-Tier Pricing Localization Engine (`paywall:open`),
- * Flexible Scheduling Engine (Quiet Hours Enforcement & Conflict Resolution), 5-channel
- * Smart Notification Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`),
- * OAuth/Passkey auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
- * `auth:changed`), and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`,
- * `state.guestMode`, `guest:changed`).
+* @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
+* UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
+* Freemium Entitlement Engine (`ctx.entitle`, `state.entitlement`, `entitle:changed`),
+* Cryptographic RBAC & SQLite Boundary Guard (`ctx.rbac`, `ctx.can`, `state.activeRole`,
+* `rbac:changed`), Contextual Paywall & 3-Tier Pricing Localization Engine (`paywall:open`),
+* Flexible Scheduling Engine (Quiet Hours Enforcement & Conflict Resolution), 5-channel
+* Smart Notification Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`),
+* OAuth/Passkey auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
+* `auth:changed`), and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`,
+* `state.guestMode`, `guest:changed`).
  *
- * - Boots from the declarative JSON manifest inside `#app`, applies `document.title` and
- *   `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` and `ctx.config.billing`,
- *   intercepts & scrubs OAuth callback params plus `#grant=` / `#role=` capability tokens from
- *   the URL, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` payloads, sweeps stale
- *   `guest_*` OPFS directories, and bootstraps the canonical 6-table SQLite spine (`sessions`,
- *   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
- * - Verifies offline `Ed25519` (`pck1.`) and paired-companion `HMAC-SHA256` (`pckh.`) grants
- *   stored in `vault_items(kind='grant')` with offline grace windows and CRDT set union across
- *   StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
- *   on subscription lapse.
- * - Enforces bitmask RBAC (`owner`, `coach`, `clinician_ro`, plus cohort `admin`/`member`/`guest`)
- *   via self-sovereign `Ed25519` (`pckr.`) capability tokens and revocation tombstones in
- *   `vault_items(kind='role')`, guarding `ctx.db` reads/writes and `ctx.assets` mutations.
- * - Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
- *   24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
- *   (Native StoreKit/Play RPC -> cached 7d Web MoR PPP/VAT quote -> offline 12-currency `Intl` PPP).
+* - Boots from the declarative JSON manifest inside `#app`, applies `document.title` and
+*   `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` and `ctx.config.billing`,
+*   intercepts & scrubs OAuth callback params plus `#grant=` / `#role=` capability tokens from
+*   the URL, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` payloads, sweeps stale
+*   `guest_*` OPFS directories, and bootstraps the canonical 6-table SQLite spine (`sessions`,
+*   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
+* - Verifies offline `Ed25519` (`pck1.`) and paired-companion `HMAC-SHA256` (`pckh.`) grants
+*   stored in `vault_items(kind='grant')` with offline grace windows and CRDT set union across
+*   StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
+*   on subscription lapse.
+* - Enforces bitmask RBAC (`owner`, `coach`, `clinician_ro`, plus cohort `admin`/`member`/`guest`)
+*   via self-sovereign `Ed25519` (`pckr.`) capability tokens and revocation tombstones in
+*   `vault_items(kind='role')`, guarding `ctx.db` reads/writes and `ctx.assets` mutations.
+* - Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+*   24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+*   (Native StoreKit/Play RPC -> cached 7d Web MoR PPP/VAT quote -> offline 12-currency `Intl` PPP).
  */
 import van from 'van';
 import { joinRoom } from 'trystero';
@@ -2114,7 +2114,12 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   });
   const mod = await import(new URL(path, document.baseURI).href), inst = await (mod.default || mod)(scopedCtx);
   if (typeof inst?.seedGuest === 'function') guest.registerSeeder(inst.seedGuest);
-  const fcs = (Array.isArray(inst) ? inst : inst?.facets || []).map(f => ({ ...f, _owner: path, tier: f.tier ?? meta.tier }));
+  const fcs = (Array.isArray(inst) ? inst : inst?.facets || []).map(f => {
+    if (f.hiddenWhenEmpty != null && typeof f.hiddenWhenEmpty !== 'function') {
+      console.warn('[dock] non-function hiddenWhenEmpty:', f.id, f.hiddenWhenEmpty);
+    }
+    return { ...f, _owner: path, tier: f.tier ?? meta.tier };
+  });
   if (fcs.length) facetsList.val = [...facetsList.val, ...fcs];
   loaded.set(path, {
     inst,
@@ -2144,6 +2149,23 @@ window.pocketPlug = { load, unload, togglePack, guest, entitle, rbac };
 
 const PILLARS = ['Home', 'Train', 'Sleep', 'Recovery', 'Body/More'];
 const normPillar = p => PILLARS.includes(p) ? p : (!p || p === 'Body' || p === 'More') ? 'Body/More' : 'Train';
+const isHiddenEmpty = f => {
+  const hw = f?.hiddenWhenEmpty;
+  if (typeof hw === 'function') {
+    try { return Boolean(hw()); } catch { return false; }
+  }
+  if (hw && typeof hw === 'object' && 'val' in hw) return Boolean(hw.val);
+  if (hw === true && typeof f.isEmpty === 'function') {
+    try { return Boolean(f.isEmpty()); } catch { return false; }
+  }
+  return false;
+};
+const readBadge = b => {
+  if (typeof b === 'function') {
+    try { return b(); } catch { return 0; }
+  }
+  return b && typeof b === 'object' && 'val' in b ? b.val : b;
+};
 const safeRender = f => { try { return f.render(); } catch (e) { return h.div({ class: 'pk-card' }, `${f.title || f.id}: ${e.message}`); } };
 
 const injectStyles = () => add(document.head, h.style(`
@@ -2168,7 +2190,7 @@ const renderShell = title => {
   const vis = derive(() => facetsList.val.filter(f =>
     (!f.tier || capabilities.has(f.tier)) &&
     (!f.perm || can(f.perm)) &&
-    !f.hiddenWhenEmpty?.()
+    !isHiddenEmpty(f)
   ));
 
   return h.div({ class: 'pk-shell' },
@@ -2209,7 +2231,7 @@ const renderShell = title => {
         return h.header({ class: 'pk-top' },
           h.b(title),
           ...topItems.map(f => h.button({ onclick: () => invokeTop(f) }, f.title || f.id, () => {
-            const b = f.badge?.() || (!state.guestMode && /vault/i.test(f.id) ? state.deadLetters : 0);
+            const b = readBadge(f.badge) || (!state.guestMode && /vault/i.test(f.id) ? state.deadLetters : 0);
             return b ? ` (${b})` : '';
           }))
         );
@@ -2222,7 +2244,7 @@ const renderShell = title => {
       return tabs.length ? h.nav({ class: 'pk-sub' }, ...tabs.map(t => h.button({
         'data-on': () => state.activeView === t.id,
         onclick: () => t.entitle ? entitle.gate(t.entitle, { src: `tab:${t.id}`, title: t.title }, () => { state.activeView = t.id; }) : (state.activeView = t.id)
-      }, t.title || t.id, () => { const b = t.badge?.(); return b ? ` (${b})` : ''; }))) : h.span();
+      }, t.title || t.id, () => { const b = readBadge(t.badge); return b ? ` (${b})` : ''; }))) : h.span();
     },
     () => {
       const view = state.activeView || 'home';
