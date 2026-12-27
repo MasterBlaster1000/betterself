@@ -1,9 +1,10 @@
 /**
- * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, Master Profile (`state.profile`, `ctx.profile`), Staged JIT capture (`ensure`), Adaptive Refresh checks (`propose`), Flexible Scheduling (`ctx.sched`), Adaptive JITAI Reminder Engine (`ctx.jitai`), 1RM analytics, Smart Notification Delivery, Unified Cross-Platform Entitlements (`ctx.entitle`), Cryptographic RBAC (`ctx.can`), Workout-Active Immunity Paywall Placement, and Localized Pricing cues (`state.priceQuote`).
+ * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, Master Profile (`state.profile`, `ctx.profile`), Staged JIT capture (`ensure`), Adaptive Refresh checks (`propose`), Flexible Scheduling (`ctx.sched`), Adaptive JITAI Reminder Engine (`ctx.jitai`), Calendar Deep-Launch (`state.pendingLaunch` / `nav:change`), 1RM analytics, Smart Notification Delivery, Unified Cross-Platform Entitlements (`ctx.entitle`), Cryptographic RBAC (`ctx.can`), Workout-Active Immunity Paywall Placement, and Localized Pricing cues (`state.priceQuote`).
  *
  * - Synthesizes 1,020+ resistance exercises from a biomechanical grammar (`12 Implements x 7 Angles x 16 Roots`) alongside 19 core Kine movements and custom user lifts (`catalog` `kind='custom'` with canonical 12-muscle keys and RBAC-guarded opt-in mesh publishing), reading all settings exclusively from `state.profile` (`kv_cfg('profile')`, never `kine_cfg`) with live `state.athleteConstraints` equipment/injury swap flags and staged JIT calibration onboarding.
  * - Runs active strength sessions (`state.strWid`, `state.strUnit`, `state.trainingActive`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, entitlement-gated `cv:open` Form Review triggers (`opt-in:studio` with compact mid-workout sheet immunity), and `ctx.clock` Worker rest countdowns synchronized with `liveActivity` and urgent multi-channel `ctx.notify.send` alerts (`NEXT`/`+30s`) + `notify:action` tap-backs.
  * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates (hydrating 7d median `daily_bio` weight before prompting `bio.kg`), flexible `prio: 3` scheduling via `ctx.sched.plan`, interval playback (`state.kineActive`) with live skip/swap & `kine:cv-rep` sync, visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
+ * - Handles Unified Calendar deep-launches via `nav:change` / `state.pendingLaunch` (`{ kind:'strength'|'kine', tpl_id, sched_id, spec }`), hydrating scheduled templates/plans with optional `spec.loadMul` scaling and stamping the matching `schedule` row `status:'done'` (`sessionId`) on workout save.
  * - Enforces bitmask RBAC (`PERM.BIO=1`, `SESS=2`, `PLAN=4`, `MESH=8`, `OWN=16`, `SEC=32`): permits delegated `'coach'` (`ctx.can(4)`) to author templates (`catalog` `kind='tpl'`) and schedule/ripple mesocycles (`schedule`), locks `'clinician_ro'` (`ctx.can(3)`) to read-only analytics, gates active set/session deletion, workout completion, and profile/injury edits on `'owner'` (`ctx.can(16)`), and gates Camera Studio (`opt-in:studio`) and team cohort program publishing (`role:mint`) with localized pricing metadata.
  * - Proposes adaptive profile refreshes via `ctx.profile.propose` for 21d active injury staleness (prio 1), 1RM / 8+ week overload tier progression (prio 2), and >40% 14d exercise swap rate or 90d equipment staleness (prio 3).
  * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg` (`profile` via `ctx.profile`, `kine_plan`, `str_favs`), and `vault_items` (`kind='proof'`), invokes `ctx.profile`, `ctx.sched`, `ctx.jitai`, `ctx.notify`, and `ctx.entitle`, emits `training:load`, `cv:open`, `paywall:open`, and `challenge:proof`, attaches document visibility/blur listeners, and releases timers, `rAF` loops, wake locks, audio nodes, and cast streams in `dispose()`.
@@ -395,6 +396,7 @@ export default function init(ctx) {
   const activeSets = vState([]), strStarted = vState(0), restRem = vState(0), restDur = vState(90), cvReps = vState(0);
   const overloadTips = vState([]), rmStats = vState({ bw: null, bwFromBio: false, sexMissing: true, lifts: [], hist: [] });
   let restEndTs = 0, restClockOff = null, dragExId = null, prevPrMap = {}, prHydrated = false, lastNotifAct = '', lastJitaiSig = '';
+  let activeStrSchedId = null, activeKineSchedId = null, lastLaunchSig = '';
 
   const nextPendingSet = () => activeSets.val.find(s => !s.done);
 
@@ -460,13 +462,13 @@ export default function init(ctx) {
     if (!can(PERM.OWN)) return ui.toast('Owner permission required to delete active sets');
     const next = activeSets.val.filter(s => s.uid !== uid);
     activeSets.val = next;
-    if (!next.length) { stopRest(); state.strWid = null; strStarted.val = 0; syncActiveFlag(); }
+    if (!next.length) { stopRest(); state.strWid = null; strStarted.val = 0; activeStrSchedId = null; syncActiveFlag(); }
   };
 
   const clearSession = () => {
     if (!can(PERM.OWN)) return ui.toast('Owner permission required to discard active session');
     stopRest(); activeSets.val = []; state.strWid = null; strStarted.val = 0; cvReps.val = 0;
-    sessionSwaps = 0; sessionTotal = 0; syncActiveFlag();
+    activeStrSchedId = null; sessionSwaps = 0; sessionTotal = 0; syncActiveFlag();
     ui.toast('Active session cleared');
   };
 
@@ -478,22 +480,34 @@ export default function init(ctx) {
     startRest(restDur.val);
   };
 
-  const loadTemplate = tpl => {
+  const loadTemplate = (tpl, loadMul = 1, schedId = null) => {
     if (!tpl || (!can(PERM.OWN) && !can(PERM.PLAN))) return;
+    const mul = Number.isFinite(+loadMul) && +loadMul > 0 ? +loadMul : 1;
+    if (schedId) activeStrSchedId = schedId;
     for (const [exId, sc, rp] of jParse(tpl.spec, {}).sets || []) {
-      const ex = findEx(exId); if (ex) for (let i = 0; i < sc; i++) addExSet(ex, { reps: rp });
+      const ex = findEx(exId);
+      if (!ex) continue;
+      const cnt = Math.max(1, Math.round(sc * mul));
+      for (let i = 0; i < cnt; i++) addExSet(ex, { reps: rp, ...(mul !== 1 ? { note: `scaled ${Math.round(mul * 100)}%` } : {}) });
     }
     state.activeView = 'str-log';
   };
 
-  const reconcileSchedule = async (kind, day) => {
+  const reconcileSchedule = async (kind, day, schedId = null, sessionId = null) => {
     if (!can(PERM.OWN) && !can(PERM.PLAN)) return;
-    const rows = await db.query(`SELECT id,spec FROM schedule WHERE kind=? AND day=? ORDER BY start_m ASC`, [kind, day])
-      .catch(() => db.query(`SELECT id,spec FROM schedule WHERE kind=? AND day=? ORDER BY id ASC`, [kind, day]))
-      .catch(() => []);
-    const row = rows.find(r => jParse(r.spec, {}).status !== 'done');
+    let row = null;
+    if (schedId) {
+      const exact = await db.query(`SELECT id,spec FROM schedule WHERE id=? LIMIT 1`, [schedId]).catch(() => []);
+      row = exact[0] || null;
+    }
+    if (!row) {
+      const rows = await db.query(`SELECT id,spec FROM schedule WHERE kind=? AND day=? ORDER BY start_m ASC`, [kind, day])
+        .catch(() => db.query(`SELECT id,spec FROM schedule WHERE kind=? AND day=? ORDER BY id ASC`, [kind, day]))
+        .catch(() => []);
+      row = rows.find(r => jParse(r.spec, {}).status !== 'done') || null;
+    }
     if (!row) return;
-    const spec = { ...jParse(row.spec, {}), status: 'done', doneAt: Date.now() };
+    const spec = { ...jParse(row.spec, {}), status: 'done', doneAt: Date.now(), ...(sessionId ? { sessionId } : {}) };
     await db.exec(`UPDATE schedule SET spec=? WHERE id=?`, [JSON.stringify(spec), row.id], ['schedule']).catch(() => {});
   };
 
@@ -619,7 +633,8 @@ export default function init(ctx) {
       [id, day, ts, dur, srpe, JSON.stringify({ volLoad: Math.round(vol), hardSets, rpe: avgRpe, restDays }), JSON.stringify({ sets: done, muscles: Object.keys(hardSets), swaps: sessionSwaps, totalEx: Math.max(sessionTotal, distinctExCount) })],
       ['sessions']
     );
-    await reconcileSchedule('strength', day);
+    await reconcileSchedule('strength', day, activeStrSchedId, id);
+    activeStrSchedId = null;
     jitai?.record?.('workout', 'acted', { auto: true, kind: 'strength' });
     stopRest(); activeSets.val = []; state.strWid = null; strStarted.val = 0; cvReps.val = 0;
     sessionSwaps = 0; sessionTotal = 0; syncActiveFlag();
@@ -633,25 +648,76 @@ export default function init(ctx) {
   let kineClockOff = null, kineWake = null, kineT0 = 0, kineLastBeep = 0, kineRaf = 0, kineCanvas = null;
   let ambAudioEl = null, ambSrcNode = null, castVideo = null, castConn = null;
 
-  const buildKinePlan = async (archKey = prof().train.format) => {
+  const buildKinePlan = async (archKey = prof().train.format, loadMul = 1) => {
     const p = prof(), a = ARCHETYPES[archKey] || ARCHETYPES.bodyweight, rd = state.dailyReadiness?.score ?? 75;
-    const volMul = rd < 55 ? 0.75 : rd > 80 ? 1.15 : 1;
-    const work = Math.round(a.work * volMul), rest = rd < 55 ? a.rest + 10 : a.rest;
+    const mul = Number.isFinite(+loadMul) && +loadMul > 0 ? +loadMul : 1;
+    const volMul = mul !== 1 ? mul : (rd < 55 ? 0.75 : rd > 80 ? 1.15 : 1);
+    const work = Math.max(15, Math.round(a.work * volMul)), rest = (rd < 55 || mul < 1) ? a.rest + 10 : a.rest;
     const moves = a.ids.map(id => {
       const ex = KINE_EX.find(x => x.id === id) || KINE_EX[0], c = checkConstraint(ex);
       return c ? c.swap : ex;
     });
-    const durMin = p.train.durMin || 20;
+    const durMin = (p.train.durMin || 20) * mul;
     const rounds = Math.max(1, Math.round((durMin * 60) / (moves.length * (work + rest))));
     const mins = +(rounds * moves.length * (work + rest) / 60).toFixed(1);
     const bwKg = cachedBioBw ?? (p.bio.kg > 0 ? +p.bio.kg : null);
     const kcal = bwKg != null ? Math.round(a.met * 3.5 * bwKg / 200 * mins) : null;
-    const plan = { arch: archKey in ARCHETYPES ? archKey : 'bodyweight', work, rest, rounds, mins, kcal, moves: moves.map(m => m.id), readinessMod: rd < 55 ? 'Recovery-scaled' : 'Standard' };
+    const readinessMod = mul !== 1 ? `Scaled ${Math.round(mul * 100)}%` : rd < 55 ? 'Recovery-scaled' : 'Standard';
+    const plan = { arch: archKey in ARCHETYPES ? archKey : 'bodyweight', work, rest, rounds, mins, kcal, moves: moves.map(m => m.id), readinessMod };
     kinePlan.val = plan;
     if (can(PERM.OWN)) {
       await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('kine_plan',?)`, [JSON.stringify(plan)], ['kv_cfg']).catch(() => {});
     }
     return plan;
+  };
+
+  const applyLaunch = async raw => {
+    const launch = raw?.detail?.launch || raw?.launch || raw;
+    if (!launch || (launch.kind !== 'strength' && launch.kind !== 'kine')) return;
+    const sig = `${launch.kind}:${launch.tpl_id || ''}:${launch.sched_id || ''}:${Math.floor(Date.now() / 400)}`;
+    if (sig === lastLaunchSig) return;
+    lastLaunchSig = sig;
+    if (state.pendingLaunch && (state.pendingLaunch.kind === 'strength' || state.pendingLaunch.kind === 'kine')) {
+      state.pendingLaunch = null;
+    }
+    const sp = jParse(launch.spec, {});
+    const mul = Number.isFinite(+sp?.loadMul) && +sp.loadMul > 0 ? +sp.loadMul : 1;
+    if (launch.kind === 'strength') {
+      let tpl = launch.tpl_id ? templates.val.find(t => t.id === launch.tpl_id) : null;
+      if (!tpl && launch.tpl_id) {
+        const rows = await db.query(`SELECT id,kind,name,muscles,equip,spec FROM catalog WHERE id=? LIMIT 1`, [launch.tpl_id]).catch(() => []);
+        if (rows[0]) tpl = rows[0];
+      }
+      if (tpl && !activeSets.val.length) {
+        loadTemplate(tpl, mul, launch.sched_id || null);
+        if (mul !== 1) ui.toast(`Loaded ${tpl.name} (${Math.round(mul * 100)}% sets)`);
+      } else {
+        if (launch.sched_id) activeStrSchedId = launch.sched_id;
+        state.activeView = 'str-log';
+        if (!tpl && mul !== 1) ui.toast(`Strength session scaled to ${Math.round(mul * 100)}%`);
+      }
+    } else {
+      let archKey = launch.tpl_id && ARCHETYPES[launch.tpl_id] ? launch.tpl_id : null;
+      let customMoves = null;
+      if (!archKey && launch.tpl_id) {
+        const rows = await db.query(`SELECT id,spec FROM catalog WHERE id=? LIMIT 1`, [launch.tpl_id]).catch(() => []);
+        const cSpec = rows[0] ? jParse(rows[0].spec, {}) : null;
+        if (cSpec?.arch && ARCHETYPES[cSpec.arch]) archKey = cSpec.arch;
+        else if (Array.isArray(cSpec?.moves) && cSpec.moves.length) customMoves = cSpec.moves;
+      }
+      activeKineSchedId = launch.sched_id || null;
+      const built = await buildKinePlan(archKey || prof().train.format, mul);
+      if (customMoves) {
+        const valid = customMoves.filter(id => KINE_EX.some(x => x.id === id));
+        if (valid.length) {
+          const next = { ...built, moves: valid };
+          kinePlan.val = next;
+          if (can(PERM.OWN)) await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('kine_plan',?)`, [JSON.stringify(next)], ['kv_cfg']).catch(() => {});
+        }
+      }
+      state.activeView = 'kine-play';
+      if (mul !== 1) ui.toast(`Kine plan scaled to ${Math.round(mul * 100)}%`);
+    }
   };
 
   const scheduleKinePlan = async () => {
@@ -738,6 +804,7 @@ export default function init(ctx) {
     await kineWake?.release?.().catch(() => {}); kineWake = null;
     state.kineActive = null; kinePaused.val = false; syncActiveFlag();
     if (promptSave && can(PERM.OWN)) kineRpePrompt.val = true;
+    else activeKineSchedId = null;
   };
 
   const startKine = async () => {
@@ -1031,7 +1098,8 @@ export default function init(ctx) {
               `INSERT OR REPLACE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'kine',?,?,NULL,?,?,NULL,'live')`,
               [id, day, Date.now(), dur, p.arch || 'bodyweight', srpe, JSON.stringify({ kcal: p.kcal, rpe: i }), JSON.stringify({ muscles, swaps: sessionSwaps, totalEx: Math.max(sessionTotal, p.moves?.length || 0) })], ['sessions']
             );
-            await reconcileSchedule('kine', day);
+            await reconcileSchedule('kine', day, activeKineSchedId, id);
+            activeKineSchedId = null;
             jitai?.record?.('workout', 'acted', { auto: true, kind: 'kine' });
             sessionSwaps = 0; sessionTotal = 0; kineRpePrompt.val = false;
             events.emit('training:load', { id, kind: 'kine', sport: p.arch, srpe, muscles });
@@ -1249,6 +1317,12 @@ export default function init(ctx) {
   document.addEventListener('visibilitychange', onVis, { signal });
   window.addEventListener('blur', onVis, { signal });
 
+  events.on('nav:change', raw => {
+    const d = raw?.detail || raw || {};
+    const launch = d.launch || state.pendingLaunch;
+    if (launch) applyLaunch(launch);
+  });
+
   events.on('kine:cv-rep', raw => {
     const r = raw?.detail?.reps ?? raw?.reps;
     cvReps.val = r != null ? +r : cvReps.val + 1;
@@ -1268,12 +1342,12 @@ export default function init(ctx) {
     } else if (sid.startsWith('str-plan:') || sid === 'jitai:workout' || (kind === 'jitai' && sid === 'workout')) {
       if (/^open|done|acted$/i.test(act)) {
         jitai?.record?.('workout', 'acted');
-        if (data?.swapMobility) { buildKinePlan('mobility'); state.activeView = 'kine-play'; }
-        else if (data?.kind === 'kine') state.activeView = 'kine-play';
+        if (data?.swapMobility) { activeKineSchedId = data?.planId || null; buildKinePlan('mobility'); state.activeView = 'kine-play'; }
+        else if (data?.kind === 'kine') { activeKineSchedId = data?.planId || null; state.activeView = 'kine-play'; }
         else {
           const tpl = templates.val.find(t => t.id === data?.tplId);
-          if (tpl && !activeSets.val.length) loadTemplate(tpl);
-          else state.activeView = 'str-log';
+          if (tpl && !activeSets.val.length) loadTemplate(tpl, 1, data?.planId || null);
+          else { if (data?.planId) activeStrSchedId = data.planId; state.activeView = 'str-log'; }
         }
       } else if (/^snooze|snoozed$/i.test(act)) {
         if (jitai?.record) jitai.record('workout', 'snoozed', { snoozeMin: d.snoozeMin || 15 });
@@ -1330,6 +1404,7 @@ export default function init(ctx) {
     stopRest(); stopKine(false);
     try { ambAudioEl?.pause(); ambSrcNode?.disconnect(); } catch {}
     try { castConn?.terminate?.(); castVideo?.srcObject?.getTracks?.().forEach(t => t.stop()); } catch {}
+    activeStrSchedId = null; activeKineSchedId = null;
     state.kineActive = null; state.trainingActive = false;
     if (!profile) state.athleteConstraints = null;
   };
@@ -1340,6 +1415,7 @@ export default function init(ctx) {
     await loadAnalytics();
     if (!kinePlan.val) await buildKinePlan();
     await Promise.all([refreshCatalog(), refreshSchedules()]);
+    if (state.pendingLaunch) await applyLaunch(state.pendingLaunch);
   })();
 
   return {
