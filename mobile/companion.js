@@ -1,18 +1,20 @@
 /**
  * @fileoverview Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQLite and native device plugins over Trystero WebRTC.
  *
- * - Operates as the physical mobile runtime boundary (`pocket-companion`), opening an encrypted local SQLite database (`pocket.db`) via `FastSQL`, bootstrapping the 6-table spine, and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (`db`, `haptics`, `geo`, `health`, `notify`, `auth`, `scan`/`barcode`/`qr`).
+ * - Operates as the physical mobile runtime boundary (`pocket-companion`), opening an encrypted local SQLite database (`pocket.db`) via `FastSQL`, bootstrapping/migrating the 6-table spine (including Flexible Scheduling columns `start_m`, `dur_m`, `prio` on `schedule`), and hosting a password-protected Trystero peer room with a strict allowlist RPC dispatcher (`db`, `haptics`, `geo`, `health`, `notify`, `auth`, `scan`/`barcode`/`qr`).
  * - Executes parameterized SQL queries, `BEGIN IMMEDIATE` transactional batches, FK-safe table restores, and 64 KB chunked raw `snap.sqlite` binary exports for web OPFS mirroring and vault backups.
  * - Bridges native hardware capabilities: haptics, foreground/background geolocation watchers (`BackgroundGeolocation` with standard `Geolocation` fallback) streaming `geo` frames, single-pass 30–60d HealthKit/Health Connect/WearOS/Pedometer backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, biometric Keychain/Keystore secret unlock, and unified barcode/QR scanning.
- * - Implements native Multi-Channel Smart Notification Delivery (`notify.deliver`, `notify.schedule`, `notify.cancel`, `notify.liveActivity`, `notify.alarmSync`) across 5 semantic OS channels (`workout-live`, `coach-urgent`, `alarm-soft`, `daily-nudge`, `cohort-chat`) with iOS interruption levels, native DND checks, wildcard prefix cancellation (`jitai_*`, `pocket_alarm_*`), exact OS-level wake-window & hard-deadline alarm scheduling (`AlarmManager` exact / iOS time-sensitive `UNCalendarNotificationTrigger` with staged pre-window alerts), interactive action types (`REST`, `JITAI`, `ALARM`, `ALARM_STRICT`, `DEFAULT`), and normalized `native:action` tap-backs (including `jitai:<action>:<ruleId>` and `alarm:dismiss`/`alarm:snooze`).
+ * - Implements native Multi-Channel Smart Notification Delivery (`notify.deliver`, `notify.schedule`, `notify.cancel`, `notify.liveActivity`, `notify.alarmSync`) across semantic OS channels (`workout-live`, `coach-urgent`, `alarm-soft`, `daily-nudge`, `silent-nudge`, `cohort-chat`) honoring Flexible Scheduling options (`{ at, silent, channel, bypassQuiet }`), iOS interruption levels (`UNNotificationRequest`), native DND checks, wildcard prefix cancellation (`jitai_*`, `pocket_alarm_*`), exact OS-level wake-window & hard-deadline alarm scheduling (`AlarmManager` exact / iOS time-sensitive `UNCalendarNotificationTrigger` with staged pre-window alerts), interactive action types (`REST`, `JITAI`, `ALARM`, `ALARM_STRICT`, `DEFAULT`), and normalized `native:action` tap-backs (including `jitai:<action>:<ruleId>` and `alarm:dismiss`/`alarm:snooze`).
  * - Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside `dispose()`.
  */
 export default async function init(cfg = {}) {
   const P = Capacitor.Plugins, N = P.LocalNotifications, B = P.BackgroundGeolocation;
   const c = { ...JSON.parse(localStorage.pk_pair || '{}'), ...cfg };
   const d = await FastSQL.open({ name: 'pocket.db', encrypted: true, key: c.dbKey || c.password || '' });
-  for (const s of 'sessions(id @,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src)|daily_bio(day,kind,key,val,meta,prio DEFAULT 9,@(day,kind,key))|catalog(id @,kind,name,muscles,equip,swap_id,spec)|schedule(id @,day,kind,tpl_id,spec)|kv_cfg(k @,v)|vault_items(id @,kind,ts,hash,meta)'.split('|'))
+  for (const s of 'sessions(id @,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src)|daily_bio(day,kind,key,val,meta,prio DEFAULT 9,@(day,kind,key))|catalog(id @,kind,name,muscles,equip,swap_id,spec)|schedule(id @,day,start_m INT,dur_m INT,prio INT DEFAULT 2,kind,tpl_id,spec)|kv_cfg(k @,v)|vault_items(id @,kind,ts,hash,meta)'.split('|'))
     await d.exec('CREATE TABLE IF NOT EXISTS ' + s.replace(/@/g, 'PRIMARY KEY'));
+  for (const col of ['start_m INT', 'dur_m INT', 'prio INT DEFAULT 2'])
+    await d.exec('ALTER TABLE schedule ADD COLUMN ' + col).catch(() => {});
 
   const r = joinRoom({ appId: 'pocket-v1', password: c.password || '' }, c.roomId || 'pocket');
   const [tx, rx] = r.makeAction('rpc'), [pub] = r.makeAction('pub'), gw = new Set(), jn = new Map();
@@ -23,26 +25,36 @@ export default async function init(cfg = {}) {
     { id: 'coach-urgent', name: 'Urgent Coaching & Alarms', importance: 5, sound: 'default', vibration: true, lv: 'time-sensitive' },
     { id: 'alarm-soft', name: 'Gentle Wake Window', importance: 3, sound: null, vibration: true, lv: 'time-sensitive' },
     { id: 'daily-nudge', name: 'Daily Readiness & Sleep', importance: 3, sound: 'default', vibration: true, lv: 'active' },
+    { id: 'silent-nudge', name: 'Silent Scheduled Reminders', importance: 2, sound: null, vibration: false, lv: 'passive' },
     { id: 'cohort-chat', name: 'Cohort Messages & Goals', importance: 3, sound: 'default', vibration: true, lv: 'active' }
   ];
-  const CAT = { live: 'workout-live', urgent: 'coach-urgent', alarm: 'coach-urgent', alarmSoft: 'alarm-soft', nudge: 'daily-nudge', jitai: 'daily-nudge', social: 'cohort-chat' };
+  const CAT = { live: 'workout-live', urgent: 'coach-urgent', alarm: 'coach-urgent', alarmSoft: 'alarm-soft', nudge: 'daily-nudge', silent: 'silent-nudge', jitai: 'daily-nudge', social: 'cohort-chat' };
   const LV = Object.fromEntries(CH.map(x => [x.id, x.lv]));
   const hid = s => Number.isInteger(s) && s > 0 ? s : (Math.abs([...String(s || '0')].reduce((h, ch) => ((h << 5) - h + ch.charCodeAt(0)) | 0, 0)) % 2147483640 || 1);
   const isDnd = async () => Boolean((await P.DeviceSettings?.getInterruptionFilter?.().catch(() => null))?.dnd);
   const mkN = (n = {}, useAt = false) => {
     const rid = String(n.id ?? ''), id = hid(n.id), isJ = n.actionTypeId === 'JITAI' || rid.startsWith('jitai_') || n.cat === 'jitai';
     if (rid) jn.set(rid, id);
-    const channelId = CAT[n.cat] || (n.prio === 'urgent' ? 'coach-urgent' : 'daily-nudge');
+    const silent = Boolean(n.silent), bypass = Boolean(n.bypassQuiet), chReq = n.channel || n.channelId;
+    const channelId = (chReq && (LV[chReq] ? chReq : CAT[chReq])) || (silent ? 'silent-nudge' : (CAT[n.cat] || (n.prio === 'urgent' || bypass ? 'coach-urgent' : 'daily-nudge')));
     const actionTypeId = isJ ? 'JITAI' : (n.actionTypeId || (n.actions?.includes('NEXT') ? 'REST' : (n.actions?.length ? 'DEFAULT' : undefined)));
-    const at = useAt && n.at ? new Date(n.at) : null;
-    const exact = n.prio === 'urgent' || n.cat === 'alarm' || n.cat === 'alarmSoft';
+    const at = useAt && n.at != null ? new Date(n.at) : null;
+    const exact = bypass || n.prio === 'urgent' || n.cat === 'alarm' || n.cat === 'alarmSoft';
+    const interruptionLevel = silent ? 'passive' : (bypass ? 'time-sensitive' : LV[channelId]);
     return {
-      id, title: n.title || 'Pocket', body: n.body || '', channelId, actionTypeId,
-      interruptionLevel: LV[channelId],
+      id, title: n.title || 'Pocket', body: n.body || '', channelId, actionTypeId, interruptionLevel,
+      ...(silent ? { sound: null } : {}),
       group: n.group || (channelId === 'cohort-chat' ? 'cohort-chat' : undefined),
       ongoing: channelId === 'workout-live', autoCancel: channelId !== 'workout-live',
-      extra: { id: n.id, cat: n.cat, ...(n.ruleId ? { ruleId: n.ruleId } : {}), ...(n.data || n.extra || {}) },
-      ...(at ? { schedule: { at, allowWhileIdle: exact } } : {})
+      extra: {
+        id: n.id, cat: n.cat,
+        ...(n.tag ? { tag: n.tag } : {}),
+        ...(silent ? { silent: true } : {}),
+        ...(bypass ? { bypassQuiet: true } : {}),
+        ...(n.ruleId ? { ruleId: n.ruleId } : {}),
+        ...(n.data || n.extra || {})
+      },
+      ...(at && !Number.isNaN(at.getTime()) ? { schedule: { at, allowWhileIdle: exact } } : {})
     };
   };
   const nextTs = (day, m) => {
@@ -65,7 +77,7 @@ export default async function init(cfg = {}) {
       const at = baseTs - off * 6e4;
       return at > now - 1e3 ? mkN({
         id: `pocket_alarm_d${dayIdx}_s${stage}`, cat, prio: stage === 3 ? 'urgent' : 'normal',
-        title, body, actionTypeId: act, at,
+        bypassQuiet: true, title, body, actionTypeId: act, at,
         data: { dayIdx, stage, trigger, snooze: snz, snoozes: 0, deadlineTs: baseTs, rampS: Number(p.rampS ?? 45) }
       }, true) : null;
     }).filter(Boolean);
@@ -114,7 +126,7 @@ export default async function init(cfg = {}) {
       }
     },
     notify: {
-      deliver: async n => (n?.prio !== 'urgent' && await isDnd()) ? { skipped: 'dnd' } : nf(mkN(n, false)),
+      deliver: async n => (!(n?.prio === 'urgent' || n?.bypassQuiet) && await isDnd()) ? { skipped: 'dnd' } : nf(mkN(n, false)),
       schedule: n => nf([].concat(n).map(x => mkN(x, true))),
       alarmSync: async (p = null) => {
         ap = p?.enabled ? { ...p } : null;
@@ -164,7 +176,7 @@ export default async function init(cfg = {}) {
       if (canSnz) {
         snoozes++;
         await nf(mkN({
-          id: 'pocket_alarm_snooze', cat: 'alarm', prio: 'urgent', title: 'Wake Up (Snooze)', body: 'Wake deadline reached',
+          id: 'pocket_alarm_snooze', cat: 'alarm', prio: 'urgent', bypassQuiet: true, title: 'Wake Up (Snooze)', body: 'Wake deadline reached',
           actionTypeId: ex.snooze === 'single5' ? 'ALARM_STRICT' : 'ALARM', at: ts + 3e5,
           data: { ...ex, trigger, snoozes }
         }, true))?.catch?.(() => {});
