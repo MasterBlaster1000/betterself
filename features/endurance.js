@@ -1,16 +1,16 @@
 /**
- * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, and smart notification delivery.
+ * @fileoverview Unified cardio training cartridge covering HR zones, live/interval recording, flexible Quiet-Hours-aware scheduling, quick logging, paginated CRUD, OSM map editing, running/multi-sport PBs, FIT/GPX/TCX I/O, and Adaptive JITAI reminder integration.
  *
- * - Manages HR zone calibration inside the Cardio settings drawer (`kv_cfg('cardio_prof')` -> `state.cardioProf`) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges delivered via `ctx.notify`.
- * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, scheduled via `ctx.sched.plan` into `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`) with automatic schedule reconciliation (`done` marking or `ctx.sched.rippleMissed`).
- * - Routes scheduled interval reminders and snoozes through `ctx.sched.notify` (enforcing Quiet Hours clamping with `ctx.notify` fallback), dispatches calibration/checkpoint nudges via `ctx.notify`, and handles `notify:action` tap-backs (`OPEN`/`SNOOZE`) to launch intervals, open the zone drawer, or resume checkpoints.
+ * - Manages HR zone calibration inside the Cardio settings drawer (`kv_cfg('cardio_prof')` -> `state.cardioProf`) with Tanaka bootstrap, 14d median RHR auto-hydration for Karvonen HRR alongside LTHR, Talk-Test cues, collapsed manual overrides, and passive HRmax/LTHR auto-calibration nudges routed through `ctx.jitai.propose` (with `ctx.notify` fallback).
+ * - Drives live cardio recording and compact-notation interval plans (`catalog` `kind='interval'`, scheduled via `ctx.sched.plan` into `schedule` `kind='cardio'`) via `ctx.clock`, 5-zone `Uint32Array` accumulation, Edwards TRIMP, manual laps, audio ducking/cues, haptics, lock-screen `liveActivity`, singleton `ckpt_active` crash recovery, and 1-tap CR-10 RPE saving (`sessions` `kind='cardio'`) with automatic schedule reconciliation (`done` marking or `ctx.sched.rippleMissed`). Active-session execution timers and cues bypass JITAI while publishing `state.cardioLive` for contextual suppression.
+ * - Routes scheduled daily cardio workout reminders through `ctx.jitai.propose({ id: 'workout', ... })` with readiness-modulated copy (swapping high-intensity prompts to mobility/Z1 recovery when `state.dailyReadiness?.tier === 'low'`), auto-fulfills pending workout reminders via `ctx.jitai.record('workout', 'acted')` on workout completion, and relays `notify:action` / `native:action` outcomes (`OPEN`/`DONE`/`SNOOZE`/`DISMISS`) back into JITAI behavioral telemetry.
  * - Pairs a 2-tap quick workout logger (with collapsible granular telemetry) with a SQL-paginated (`LIMIT 25 OFFSET ?`) filterable activity log, Home recent-activity widget, in-place sheet editing, and 8-second deferred Undo deletion flushed deterministically on `dispose()`.
  * - Renders paired SVG route and elevation plots with `share.packLink` / `share:join` community sync and an on-demand zero-library Web Mercator OSM slippy-tile map editor (CSS offline-grid fallback, pan/zoom/fit, start/end trimming, `>12 m/s` spike removal).
  * - Computes GPS-verified running PBs (`1K`–`FM`, rejecting `acc > 25m` or speed `>12 m/s` via O(N) sliding-window Haversine) alongside cycling/rowing/swim PBs with `kv_cfg('pb_excl')` runner-up promotion and opt-in `challenge:proof` emission; provides zero-dependency binary `.FIT` (`DataView` Msg 18/20) and `.GPX`/`.TCX` import (60s/5% dedup) plus `opt-in:pro-lab` batch `.GPX 1.1` / `.TCX` export archived to `ctx.assets`.
- * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and OPFS `assets`, invokes `ctx.sched` (`plan`, `rippleMissed`, `notify`), emits `training:load`, `cardio:track`, and `challenge:proof`, dispatches `ctx.notify` alerts, and flushes pending deletions, checkpoints, timers, and wake locks in `dispose()`.
+ * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and OPFS `assets`, invokes `ctx.sched` (`plan`, `rippleMissed`, `notify`) and `ctx.jitai` (`propose`, `record`), emits `training:load`, `cardio:track`, and `challenge:proof`, dispatches urgent `ctx.notify` checkpoint alerts, and flushes pending deletions, checkpoints, timers, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, sched, events, url, wake, defer } = ctx;
+  const { van, state, db, assets, mesh, share, audio, ui, clock, notify, sched, jitai, events, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const SPORTS = ['run', 'cycle', 'swim', 'row', 'walk'];
@@ -35,6 +35,43 @@ export default function init(ctx) {
   };
 
   const schedNotify = req => (sched?.notify ? sched.notify(req) : notify?.schedule(req));
+  const lowReadiness = () => state.dailyReadiness?.tier === 'low';
+  let lastProposedSch = '', lastCalKey = '';
+
+  const proposeWorkout = (placed, name, steps) => {
+    const m0 = placed.start_m ?? 450, low = lowReadiness();
+    const title = low ? 'Recovery Swap: Easy Mobility / Z1 Walk' : `Interval Workout: ${name}`;
+    const body = low
+      ? `Readiness is low — consider swapping "${name}" for light aerobic recovery.`
+      : (steps || 'Scheduled cardio session ready.');
+    const data = { intervalId: placed.id, name, steps, lowReadiness: low };
+    if (jitai?.propose) {
+      return jitai.propose({
+        id: 'workout', prio: 2, baseMin: m0, scheduleOnly: true, title, body, data,
+        ctxGate: s => !s.cardioLive && !s.cardioActive
+      });
+    }
+    const at = new Date(`${placed.day}T00:00:00`).getTime() + m0 * 6e4;
+    if (at > Date.now()) {
+      return schedNotify({
+        id: `intv:${placed.id}`, tag: 'cardio_interval', cat: 'nudge', prio: 'normal', at,
+        title, body, actions: ['OPEN', 'SNOOZE'], data
+      });
+    }
+  };
+
+  const syncTodaySchedule = async () => {
+    const day = isoDay();
+    const rows = await db.query(`SELECT id,day,start_m,tpl_id,spec FROM schedule WHERE day=? AND kind='cardio' ORDER BY start_m ASC`, [day]).catch(() => []);
+    const open = rows.find(r => jParse(r.spec, {}).status !== 'done');
+    if (!open) return;
+    const key = `${day}:${open.id}:${lowReadiness()}`;
+    if (key === lastProposedSch) return;
+    lastProposedSch = key;
+    const sp = jParse(open.spec, {});
+    await proposeWorkout(open, sp.title || open.tpl_id || 'Cardio', sp.steps || '');
+  };
+
   const reconcileSchedule = async (day, sport) => {
     const rows = await db.query(`SELECT id,spec FROM schedule WHERE day=? AND kind='cardio' ORDER BY start_m ASC`, [day]).catch(() => []);
     const open = rows.find(r => jParse(r.spec, {}).status !== 'done');
@@ -45,6 +82,7 @@ export default function init(ctx) {
     } else {
       await sched?.rippleMissed?.(day);
     }
+    if (day === isoDay()) jitai?.record?.('workout', 'acted', { sport, auto: true });
   };
 
   // --- 1. ZONES & PROFILE ---
@@ -90,13 +128,18 @@ export default function init(ctx) {
     else if (peak?.l > p.lthr + 2) calNudge.val = { field: 'lthr', val: Math.round(peak.l), msg: `20m+ HR avg ${Math.round(peak.l)} exceeds LTHR (${p.lthr})` };
     else calNudge.val = null;
     if (calNudge.val) {
-      const { field, val } = calNudge.val, day = isoDay();
-      notify?.send({
-        id: `cal:${field}:${day}`, dedupKey: `cal:${field}:${day}`, cat: 'nudge', prio: 'normal',
-        title: `New ${field === 'hrMax' ? 'HRmax' : 'LTHR'} Detected (${val} bpm)`,
-        body: `Observed above your ${p[field]} bpm baseline. Tap to review HR Zones.`,
-        actions: ['OPEN'], data: { kind: 'zone-cal' }
-      });
+      const { field, val } = calNudge.val, day = isoDay(), ck = `${day}:${field}:${val}`;
+      if (ck !== lastCalKey) {
+        lastCalKey = ck;
+        const title = `New ${field === 'hrMax' ? 'HRmax' : 'LTHR'} Detected (${val} bpm)`;
+        const body = `Observed above your ${p[field]} bpm baseline. Tap to review HR Zones.`;
+        const data = { kind: 'zone-cal', field, val };
+        if (jitai?.propose) {
+          jitai.propose({ id: 'cardio_cal', prio: 3, title, body, data });
+        } else {
+          notify?.send({ id: `cal:${field}:${day}`, dedupKey: `cal:${field}:${day}`, cat: 'nudge', prio: 'normal', title, body, actions: ['OPEN'], data });
+        }
+      }
     }
   };
 
@@ -154,7 +197,8 @@ export default function init(ctx) {
       liveSplits.val = []; liveTrack = [];
     }
     pausedAt = 0; lastTickMs = Date.now(); ivIdx.val = -1; ivStepLabel.val = '';
-    livePaused.val = state.cardioPaused = false; liveOn.val = state.cardioActive = true;
+    livePaused.val = state.cardioPaused = false;
+    liveOn.val = state.cardioActive = state.cardioLive = true;
     wakeHandle = await wake();
     await state.gpsApi?.start?.({ reset: !restore, title: `Live ${liveSport.val}` });
 
@@ -205,7 +249,8 @@ export default function init(ctx) {
     clockOff?.(); clockOff = null;
     await state.gpsApi?.stop?.();
     await wakeHandle?.release?.().catch(() => {}); wakeHandle = null;
-    liveOn.val = state.cardioActive = false; livePaused.val = state.cardioPaused = false;
+    liveOn.val = state.cardioActive = state.cardioLive = false;
+    livePaused.val = state.cardioPaused = false;
     rpePrompt.val = {
       id: `live_${liveT0}`, day: isoDay(liveT0), ts: liveT0, dur_s: Math.max(1, liveSec.val), sport: liveSport.val,
       trimp: trimpFromZones(liveZones),
@@ -714,14 +759,7 @@ export default function init(ctx) {
                       const placed = res?.item || item;
                       if (res?.status !== 'prompted') {
                         const m0 = placed.start_m ?? start_m;
-                        const at = new Date(`${placed.day}T00:00:00`).getTime() + m0 * 6e4;
-                        if (at > Date.now()) {
-                          await schedNotify({
-                            id: `intv:${placed.id}`, tag: 'cardio_interval', cat: 'nudge', prio: 'normal', at,
-                            title: `Interval Workout: ${ivName.val}`, body: ivSpec.val || 'Scheduled cardio session ready.',
-                            actions: ['OPEN', 'SNOOZE'], data: { intervalId: placed.id, name: ivName.val, steps: ivSpec.val }
-                          });
-                        }
+                        await proposeWorkout(placed, ivName.val, ivSpec.val);
                         ui.toast(res?.status === 'shifted'
                           ? `Shifted to ${placed.day} ${fmtM(m0)} (conflict/quiet resolved)`
                           : `Scheduled ${placed.day} ${fmtM(m0)}`);
@@ -801,7 +839,15 @@ export default function init(ctx) {
       h.h3({ style: 'margin:0' }, 'Heart-Rate Zones'),
       () => calNudge.val ? h.div({ class: 'pk-card', style: 'border-color:#10b981' },
         calNudge.val.msg, ' ',
-        h.button({ 'data-on': 'true', onclick: () => { saveProf({ [calNudge.val.field]: calNudge.val.val }); calNudge.val = null; } }, 'Apply')
+        h.button({
+          'data-on': 'true',
+          onclick: () => {
+            const { field, val } = calNudge.val;
+            saveProf({ [field]: val });
+            calNudge.val = null;
+            jitai?.record?.('cardio_cal', 'acted', { field, val });
+          }
+        }, 'Apply')
       ) : h.span(),
       h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
         h.label('Age ', h.input({ type: 'number', value: p.age, style: 'width:60px', onchange: e => saveProf({ age: +e.target.value }) })),
@@ -842,30 +888,43 @@ export default function init(ctx) {
   );
 
   // --- EVENTS & BOOTSTRAP ---
-  events.on('ble:hr', f => { if (f?.bpm) liveHr.val = f.bpm; });
-  events.on('gps:delta', d => { if (liveOn.val && !livePaused.val && d?.pt) { liveDist.val = d.distM; liveEle.val = d.eleGainM; liveTrack.push(d.pt); } });
-  events.on('cardio:track', d => { if (d && !d.live && (d.inspect || d.id)) openMapSheet(d.id, d.track); });
-  events.on('notify:action', a => {
-    const { id, actionId, data } = a?.detail || a || {};
-    if (String(id).startsWith('intv:')) {
-      if (actionId === 'SNOOZE') {
-        schedNotify({
+  const handleNotifAction = a => {
+    const d = a?.detail || a || {};
+    const id = String(d.id || ''), act = String(d.actionId || d.act || '').toUpperCase(), data = d.data || {};
+    if (id === 'workout' || id.startsWith('intv:')) {
+      if (act === 'SNOOZE' || act === 'SNOOZED') {
+        if (jitai?.record) jitai.record('workout', 'snoozed', { snoozeMin: d.snoozeMin || 15 });
+        else schedNotify({
           id, tag: 'cardio_interval', cat: 'nudge', prio: 'normal', at: Date.now() + 3600e3,
-          title: `Interval Workout: ${data?.name || 'Cardio'}`, body: data?.steps || 'Scheduled cardio session ready.',
+          title: `Interval Workout: ${data.name || 'Cardio'}`, body: data.steps || 'Scheduled cardio session ready.',
           actions: ['OPEN', 'SNOOZE'], data
         });
-      } else if (actionId === 'OPEN') {
-        if (data?.name) ivName.val = data.name;
-        if (data?.steps) ivSpec.val = data.steps;
+      } else if (act === 'DISMISS' || act === 'DISMISSED') {
+        jitai?.record?.('workout', 'dismissed');
+      } else if (act === 'OPEN' || act === 'DONE' || act === 'ACTED') {
+        jitai?.record?.('workout', 'acted');
+        if (data.name) ivName.val = data.name;
+        if (data.steps) ivSpec.val = data.steps;
         state.activeView = 'cardio-live';
-        if (!liveOn.val) startLive(true);
+        if (!liveOn.val && !data.lowReadiness) startLive(true);
       }
-    } else if (actionId === 'OPEN' && data?.kind === 'zone-cal') {
-      ui.sheet(renderZoneDrawer());
-    } else if (actionId === 'OPEN' && data?.kind === 'ckpt' && ckptAvail.val && !liveOn.val) {
+    } else if (id === 'cardio_cal' || data.kind === 'zone-cal') {
+      if (act === 'DISMISS' || act === 'DISMISSED') jitai?.record?.('cardio_cal', 'dismissed');
+      else if (act === 'SNOOZE' || act === 'SNOOZED') jitai?.record?.('cardio_cal', 'snoozed', { snoozeMin: d.snoozeMin || 15 });
+      else if (act === 'OPEN' || act === 'DONE' || act === 'ACTED') ui.sheet(renderZoneDrawer());
+    } else if (act === 'OPEN' && data.kind === 'ckpt' && ckptAvail.val && !liveOn.val) {
       state.activeView = 'cardio-live';
       startLive(false, ckptAvail.val);
     }
+  };
+
+  events.on('ble:hr', f => { if (f?.bpm) liveHr.val = f.bpm; });
+  events.on('gps:delta', d => { if (liveOn.val && !livePaused.val && d?.pt) { liveDist.val = d.distM; liveEle.val = d.eleGainM; liveTrack.push(d.pt); } });
+  events.on('cardio:track', d => { if (d && !d.live && (d.inspect || d.id)) openMapSheet(d.id, d.track); });
+  events.on('notify:action', handleNotifAction);
+  events.on('native:action', a => {
+    const d = a?.detail || a || {};
+    if (d.kind === 'jitai' || String(d.id || '').startsWith('intv:') || d.id === 'workout' || d.id === 'cardio_cal') handleNotifAction(d);
   });
   events.on('share:join', async p => {
     if (p?.type !== 'route' || !p.track?.length) return;
@@ -876,19 +935,21 @@ export default function init(ctx) {
   });
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('sessions')) { loadActivity(); loadRoutes(); computePbs(); }
-    if (tags.includes('*') || tags.includes('kv_cfg') || tags.includes('daily_bio')) loadProf();
+    if (tags.includes('*') || tags.includes('kv_cfg') || tags.includes('daily_bio')) { loadProf(); syncTodaySchedule(); }
+    if (tags.includes('*') || tags.includes('schedule')) syncTodaySchedule();
     if (tags.includes('*') || tags.includes('catalog')) db.query(`SELECT id,name,spec FROM catalog WHERE kind='interval'`).then(r => { ivPlans.val = r; }).catch(() => {});
   });
 
   const dispose = () => {
     clockOff?.(); wakeHandle?.release?.().catch(() => {});
     if (liveOn.val) saveCkpt();
+    state.cardioActive = state.cardioLive = state.cardioPaused = false;
     flushDeletions();
   };
   defer(dispose);
 
   (async () => {
-    await Promise.all([loadProf(), loadActivity(), loadRoutes(), computePbs()]);
+    await Promise.all([loadProf(), loadActivity(), loadRoutes(), computePbs(), syncTodaySchedule()]);
     ivPlans.val = await db.query(`SELECT id,name,spec FROM catalog WHERE kind='interval'`).catch(() => []);
     const [ck] = await db.query(`SELECT ts,dur_s,sport,metrics,details,track FROM sessions WHERE id='ckpt_active'`).catch(() => []);
     if (ck) {
