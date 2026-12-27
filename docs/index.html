@@ -92,24 +92,26 @@ Side effects: Writes to daily_bio, sessions, and kv_cfg, emits ble:hr, gps:delta
         
       </article>
 
-      <article class="card" data-search="features/physiology.js  systemic physiology, readiness, 3-tier load, ar(1) statistical insights, hrv, circadian sleep, body composition, steps, and 12-muscle recovery cartridge.
+      <article class="card" data-search="features/physiology.js  systemic physiology, readiness, 3-tier load, ar(1) statistical insights, hrv, circadian sleep, body composition, steps, 12-muscle recovery, and adaptive jitai reminder engine cartridge.
 
-computes strictly partitioned (metric:method) hrv baselines (state.hrvreadiness: 7d mean/cv, 60d swc, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (state.dailyreadiness with illness/injury/travel/taper/race overrides feeding the smart notification policy gate and +0.35 sd luteal phase adjustment), 3-tier cross-modality load (state.cardioload: weekly/who, 7d/28d ewma, opt-in:pro-lab 60d z-score svg &amp;amp; raw bio-ledger), and 28d-gated lag-1 ar(1)-prewhitened fisher-z + benjamini-hochberg fdr insights (state.loadinsights).
+computes strictly partitioned (metric:method) hrv baselines (state.hrvreadiness: 7d mean/cv, 60d swc, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (state.dailyreadiness with illness/injury/travel/taper/race overrides and +0.35 sd luteal phase adjustment), 3-tier cross-modality load (state.cardioload: weekly/who, 7d/28d ewma, opt-in:pro-lab 60d z-score svg &amp;amp; raw bio-ledger), and 28d-gated lag-1 ar(1)-prewhitened fisher-z + benjamini-hochberg fdr insights (state.loadinsights).
+embeds the zero-expansion adaptive jitai reminder engine (kv_cfg('jitai_model')), unifying 7 context-gated rules (hrv_am, caff_cut, train_win, step_gap, wind_down, recover_post, deload_guard) with beta-bernoulli ucb + circular hour-affinity learning, passive sqlite outcome attribution, exponential annoyance backoff, active-session/circadian/life-context suppression, an inline home readiness nudge slot + settings drawer, and self-canceling 24h local notification scheduling (jitai_*).
 provides manual and csv raw-r-r/summary hrv logging (state.hrvmeta) paired with a 60-day context-annotated baseline svg and hrv:inspect triggers on rejected captures.
-implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &amp;lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 sleep consistency score (state.sleepscs), quiet-hours state.sleepwindow publishing, deduplicated social jetlag (&amp;gt;45m) and circadian wind-down/wake delivery via ctx.notify, dynamic cbt-i guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
+implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &amp;lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 sleep consistency score (state.sleepscs), quiet-hours state.sleepwindow publishing, dynamic cbt-i guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
 tracks body weight, bf%, lbm, and girths via non-alarmist 7-day rolling median sparklines, renders the home css conic-gradient step ring and detail sheet (kv_cfg('step_cfg')), and renders a bilateral mirrored 12-muscle anatomy svg driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (state.musclereadiness) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
-side effects: reads/writes daily_bio, sessions, and kv_cfg, emits hrv:baseline-updated, hrv:inspect, and biometrics:daily, routes circadian/jetlag alerts via ctx.notify (notify:action), and cancels active cooldown timers in dispose().  ">
+side effects: reads/writes daily_bio, sessions, schedule (read), and kv_cfg, emits hrv:baseline-updated, hrv:inspect, and biometrics:daily, routes adaptive reminders via ctx.notify (notify:action / native:action), and cancels active cooldown timers in dispose().  ">
         <div class="card-header">
           <span class="file-path">features/physiology.js</span>
           
         </div>
-        <p class="desc">Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, body composition, steps, and 12-muscle recovery cartridge.
+        <p class="desc">Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, body composition, steps, 12-muscle recovery, and Adaptive JITAI Reminder Engine cartridge.
 
-Computes strictly partitioned (metric:method) HRV baselines (state.hrvReadiness: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (state.dailyReadiness with illness/injury/travel/taper/race overrides feeding the Smart Notification Policy Gate and +0.35 SD luteal phase adjustment), 3-tier cross-modality load (state.cardioLoad: weekly/WHO, 7d/28d EWMA, opt-in:pro-lab 60d z-score SVG &amp;amp; raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (state.loadInsights).
+Computes strictly partitioned (metric:method) HRV baselines (state.hrvReadiness: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (state.dailyReadiness with illness/injury/travel/taper/race overrides and +0.35 SD luteal phase adjustment), 3-tier cross-modality load (state.cardioLoad: weekly/WHO, 7d/28d EWMA, opt-in:pro-lab 60d z-score SVG &amp;amp; raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (state.loadInsights).
+Embeds the zero-expansion Adaptive JITAI Reminder Engine (kv_cfg('jitai_model')), unifying 7 context-gated rules (hrv_am, caff_cut, train_win, step_gap, wind_down, recover_post, deload_guard) with Beta-Bernoulli UCB + circular hour-affinity learning, passive SQLite outcome attribution, exponential annoyance backoff, active-session/circadian/life-context suppression, an inline Home Readiness nudge slot + settings drawer, and self-canceling 24h local notification scheduling (jitai_*).
 Provides manual and CSV raw-R-R/summary HRV logging (state.hrvMeta) paired with a 60-day context-annotated baseline SVG and hrv:inspect triggers on rejected captures.
-Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &amp;lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 Sleep Consistency Score (state.sleepScs), quiet-hours state.sleepWindow publishing, deduplicated Social Jetlag (&amp;gt;45m) and circadian wind-down/wake delivery via ctx.notify, dynamic CBT-I guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
+Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &amp;lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 Sleep Consistency Score (state.sleepScs), quiet-hours state.sleepWindow publishing, dynamic CBT-I guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
 Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS conic-gradient step ring and detail sheet (kv_cfg('step_cfg')), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (state.muscleReadiness) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
-Side effects: Reads/writes daily_bio, sessions, and kv_cfg, emits hrv:baseline-updated, hrv:inspect, and biometrics:daily, routes circadian/jetlag alerts via ctx.notify (notify:action), and cancels active cooldown timers in dispose().</p>
+Side effects: Reads/writes daily_bio, sessions, schedule (read), and kv_cfg, emits hrv:baseline-updated, hrv:inspect, and biometrics:daily, routes adaptive reminders via ctx.notify (notify:action / native:action), and cancels active cooldown timers in dispose().</p>
         
         
       </article>
@@ -180,24 +182,26 @@ Side effects: Registers OS notification channels and action types, holds native 
         
       </article>
 
-      <article class="card" data-search="opt/cohort.js  lazy-loaded (defaultbundle: false, opt-in:social) p2p social cartridge providing cursor-paginated cohort chat, zero-server qr invites, and a cooperative proof-verified leaderboard.
+      <article class="card" data-search="opt/cohort.js  lazy-loaded (defaultbundle: false, opt-in:social) p2p social cartridge providing cursor-paginated cohort chat, zero-server qr invites, cooperative proof-verified leaderboard, and 60s burst-coalesced cohort-chat smart notification delivery.
 
 remains hidden from the default solo-athlete dock unless an active cohort (state.cohortid) is joined or opt-in:social is enabled in vault capabilities.
 implements keyset-paginated cohort chat (vault_items kind='chat', 50 messages per page via &amp;quot;load older messages&amp;quot;), real-time trystero mesh.publish('chat') sync, and a localstorage-backed unread dock badge cleared automatically when viewing chat.
 exposes the &amp;quot;share cohort qr&amp;quot; modal packing { cohortid, key } via ctx.share.packlink, sanitizing the qr svg through domparser('image/svg+xml') and ctx.ui.slotsvg, showing a truncated url preview, and copying the full link to the clipboard.
 renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw pr rank sorting gated behind an explicit toggle; subscribes to opt-in challenge:proof drafts, signs digests via hmac-sha256 (crypto.subtle), publishes to mesh, and verifies/witnesses incoming peer proofs idempotently in vault_items (kind='proof').
-side effects: writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localstorage cursor/actor keys, and closes any open invite modal in dispose().  ">
+routes incoming peer chat messages (coalesced over a 60s burst window) and cooperative team-goal completions through ctx.notify.send into the grouped cohort-chat channel (cat: 'social'), and navigates to cohort-chat / cohort-board on notify:action.
+side effects: writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localstorage cursor/actor keys, schedules a 60s chat coalescing timer, and clears pending notification timers and any open invite modal in dispose().  ">
         <div class="card-header">
           <span class="file-path">opt/cohort.js</span>
           
         </div>
-        <p class="desc">Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, and a cooperative proof-verified leaderboard.
+        <p class="desc">Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, and 60s burst-coalesced cohort-chat smart notification delivery.
 
 Remains hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or opt-in:social is enabled in Vault capabilities.
 Implements keyset-paginated Cohort Chat (vault_items kind='chat', 50 messages per page via &amp;quot;Load older messages&amp;quot;), real-time Trystero mesh.publish('chat') sync, and a localStorage-backed unread dock badge cleared automatically when viewing chat.
 Exposes the &amp;quot;Share Cohort QR&amp;quot; modal packing { cohortId, key } via ctx.share.packLink, sanitizing the QR SVG through DOMParser('image/svg+xml') and ctx.ui.slotSvg, showing a truncated URL preview, and copying the full link to the clipboard.
 Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in challenge:proof drafts, signs digests via HMAC-SHA256 (crypto.subtle), publishes to mesh, and verifies/witnesses incoming peer proofs idempotently in vault_items (kind='proof').
-Side effects: Writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor keys, and closes any open invite modal in dispose().</p>
+Routes incoming peer chat messages (coalesced over a 60s burst window) and cooperative team-goal completions through ctx.notify.send into the grouped cohort-chat channel (cat: 'social'), and navigates to cohort-chat / cohort-board on notify:action.
+Side effects: Writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor keys, schedules a 60s chat coalescing timer, and clears pending notification timers and any open invite modal in dispose().</p>
         
         
       </article>
@@ -323,13 +327,14 @@ Executes single-pass wearable syncing (60d initial backfill, 7d incremental) acr
 Side effects: Writes to daily_bio, sessions, and kv_cfg, emits ble:hr, gps:delta, cardio:track, hrv:inspect, wearable:sync, biometrics:daily, and training:load, dispatches smart notifications via ctx.notify, and tears down GATT subscriptions, GPS watchers, timers, and wake locks in dispose().
 
 ### features/physiology.js
-Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, body composition, steps, and 12-muscle recovery cartridge.
+Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, body composition, steps, 12-muscle recovery, and Adaptive JITAI Reminder Engine cartridge.
 
-Computes strictly partitioned (metric:method) HRV baselines (state.hrvReadiness: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (state.dailyReadiness with illness/injury/travel/taper/race overrides feeding the Smart Notification Policy Gate and +0.35 SD luteal phase adjustment), 3-tier cross-modality load (state.cardioLoad: weekly/WHO, 7d/28d EWMA, opt-in:pro-lab 60d z-score SVG &amp;amp; raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (state.loadInsights).
+Computes strictly partitioned (metric:method) HRV baselines (state.hrvReadiness: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (state.dailyReadiness with illness/injury/travel/taper/race overrides and +0.35 SD luteal phase adjustment), 3-tier cross-modality load (state.cardioLoad: weekly/WHO, 7d/28d EWMA, opt-in:pro-lab 60d z-score SVG &amp;amp; raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (state.loadInsights).
+Embeds the zero-expansion Adaptive JITAI Reminder Engine (kv_cfg('jitai_model')), unifying 7 context-gated rules (hrv_am, caff_cut, train_win, step_gap, wind_down, recover_post, deload_guard) with Beta-Bernoulli UCB + circular hour-affinity learning, passive SQLite outcome attribution, exponential annoyance backoff, active-session/circadian/life-context suppression, an inline Home Readiness nudge slot + settings drawer, and self-canceling 24h local notification scheduling (jitai_*).
 Provides manual and CSV raw-R-R/summary HRV logging (state.hrvMeta) paired with a 60-day context-annotated baseline SVG and hrv:inspect triggers on rejected captures.
-Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &amp;lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 Sleep Consistency Score (state.sleepScs), quiet-hours state.sleepWindow publishing, deduplicated Social Jetlag (&amp;gt;45m) and circadian wind-down/wake delivery via ctx.notify, dynamic CBT-I guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
+Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps &amp;lt;240m), pre-sleep factors with automatic 3h late-workout cross-tagging, circular atan2 Sleep Consistency Score (state.sleepScs), quiet-hours state.sleepWindow publishing, dynamic CBT-I guidance, and a bitmask bedroom checklist (kv_cfg('sleep_prefs')).
 Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS conic-gradient step ring and detail sheet (kv_cfg('step_cfg')), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (state.muscleReadiness) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
-Side effects: Reads/writes daily_bio, sessions, and kv_cfg, emits hrv:baseline-updated, hrv:inspect, and biometrics:daily, routes circadian/jetlag alerts via ctx.notify (notify:action), and cancels active cooldown timers in dispose().
+Side effects: Reads/writes daily_bio, sessions, schedule (read), and kv_cfg, emits hrv:baseline-updated, hrv:inspect, and biometrics:daily, routes adaptive reminders via ctx.notify (notify:action / native:action), and cancels active cooldown timers in dispose().
 
 ### features/training.js
 Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, mesocycles, 1RM analytics, and Smart Notification Delivery.
@@ -359,13 +364,14 @@ Implements native Multi-Channel Smart Notification Delivery (notify.deliver, not
 Side effects: Registers OS notification channels and action types, holds native geolocation watchers, notification listeners, and encrypted SQLite/Trystero handles; detaches all watchers, plugin listeners, and room peers inside dispose().
 
 ### opt/cohort.js
-Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, and a cooperative proof-verified leaderboard.
+Lazy-loaded (defaultBundle: false, opt-in:social) P2P social cartridge providing cursor-paginated Cohort Chat, zero-server QR invites, cooperative proof-verified leaderboard, and 60s burst-coalesced cohort-chat smart notification delivery.
 
 Remains hidden from the default solo-athlete dock unless an active cohort (state.cohortId) is joined or opt-in:social is enabled in Vault capabilities.
 Implements keyset-paginated Cohort Chat (vault_items kind='chat', 50 messages per page via &amp;quot;Load older messages&amp;quot;), real-time Trystero mesh.publish('chat') sync, and a localStorage-backed unread dock badge cleared automatically when viewing chat.
 Exposes the &amp;quot;Share Cohort QR&amp;quot; modal packing { cohortId, key } via ctx.share.packLink, sanitizing the QR SVG through DOMParser('image/svg+xml') and ctx.ui.slotSvg, showing a truncated URL preview, and copying the full link to the clipboard.
 Renders a cooperative team-goal (shared distance and active minutes) and personal consistency-league leaderboard with raw PR rank sorting gated behind an explicit toggle; subscribes to opt-in challenge:proof drafts, signs digests via HMAC-SHA256 (crypto.subtle), publishes to mesh, and verifies/witnesses incoming peer proofs idempotently in vault_items (kind='proof').
-Side effects: Writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor keys, and closes any open invite modal in dispose().
+Routes incoming peer chat messages (coalesced over a 60s burst window) and cooperative team-goal completions through ctx.notify.send into the grouped cohort-chat channel (cat: 'social'), and navigates to cohort-chat / cohort-board on notify:action.
+Side effects: Writes chat and proof records to vault_items, broadcasts over ctx.mesh, reads/writes localStorage cursor/actor keys, schedules a 60s chat coalescing timer, and clears pending notification timers and any open invite modal in dispose().
 
 ### opt/cv-studio.js
 Lazy-loaded (defaultBundle: false, opt-in:studio) camera studio uniting an OffscreenCanvas pose Worker, joint-angle voice coach, and headroom-safe OPFS form-review recorder.
