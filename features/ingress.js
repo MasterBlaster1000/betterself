@@ -1,34 +1,38 @@
 /**
- * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming,
- * 5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts,
- * Smart Alarm wake-to-HRV handoff, OAuth 2.0 SSO token reuse, Freemium Entitlement hooks, and RBAC guards.
+* @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming,
+* 5-beat median HRV scoring, background GPS, single-pass wearable backfill, Master Profile auto-hydration,
+* smart BLE health alerts, Smart Alarm wake-to-HRV handoff, OAuth 2.0 SSO token reuse, Freemium Entitlement
+* hooks, and RBAC guards.
  *
- * - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`)
- *   across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating
- *   hardware lock contention by feeding both live workout `ble:hr` telemetry and the 60–120s Morning HRV Capture
- *   sheet (`state.hrvMeta`) from one stream while asserting `state.hrvCaptureActive` for paywall immunity.
- * - Routes urgent mid-workout HR strap disconnect alerts (`ble:drop`, `forceNative: true`, covering cardio,
- *   Kine, strength `state.strWid`, and active HRV capture) and daily deduplicated low-battery nudges
- *   (`<15%`, `dedupKey: 'ble-batt:'+day`) through `ctx.notify`.
- * - Runs an inline 5-beat sliding-median artifact filter (`>20%` deviation threshold) on live BLE captures and
- *   unscored raw R-R rows in `daily_bio` (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard
- *   gates, flagging 80–85% SQI as low confidence, and emitting `hrv:inspect` (free diagnostic preview) when SQI < 80%.
- * - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch`
- *   (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`)
- *   on web and resetting the anchor point across pauses to prevent distance spikes.
- * - Executes un-gated `free`-tier single-pass wearable syncing (60d Day-1 historical backfill to unlock
- *   `physiology.js` HRV baselines and AR(1) "Aha-moment" insight previews, 7d incremental thereafter) across
- *   `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, reusing decrypted
- *   Google OAuth 2.0 SSO grants from `state.auth` / `auth:changed` and Passkey PRF-encrypted `kv_cfg('auth_tokens_enc')`.
- * - Integrates Unified Entitlement & RBAC boundaries: gates Rear-Camera Optical PPG (`hrv:ppg`) behind
- *   `ctx.entitle.gate('opt-in:pro-lab', { src: 'hrv_ppg' })` at the lazy-load intent boundary, and enforces
- *   `WRITE_OWN` (`ctx.can(16)`) so delegated `clinician_ro` and `coach` sessions cannot pair hardware, decrypt
- *   SSO tokens, or mutate `daily_bio` / `sessions` / `kv_cfg`.
- * - Closes the Smart Alarm wake loop on `native:action` (`alarm:dismiss`) when `kv_cfg('sleep_prefs').alarm.promptHrvOnWake`
- *   is enabled and `WRITE_OWN` is permitted, opening the Morning HRV Capture sheet immediately upon waking.
+* - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`)
+*   across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating
+*   hardware lock contention by feeding both live workout `ble:hr` telemetry and the 60–120s Morning HRV Capture
+*   sheet (`state.hrvMeta`) from one stream while asserting `state.hrvCaptureActive` for paywall immunity.
+* - Routes urgent mid-workout HR strap disconnect alerts (`ble:drop`, `forceNative: true`, covering cardio,
+*   Kine, strength `state.strWid`, and active HRV capture) and daily deduplicated low-battery nudges
+*   (`<15%`, `dedupKey: 'ble-batt:'+day`) through `ctx.notify`.
+* - Runs an inline 5-beat sliding-median artifact filter (`>20%` deviation threshold) on live BLE captures and
+*   unscored raw R-R rows in `daily_bio` (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard
+*   gates, flagging 80–85% SQI as low confidence, and emitting `hrv:inspect` (free diagnostic preview) when SQI < 80%.
+* - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch`
+*   (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`)
+*   on web and resetting the anchor point across pauses to prevent distance spikes.
+* - Executes un-gated `free`-tier single-pass wearable syncing (60d Day-1 historical backfill to unlock
+*   `physiology.js` HRV baselines and AR(1) "Aha-moment" insight previews, 7d incremental thereafter) across
+*   `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, reusing decrypted
+*   Google OAuth 2.0 SSO grants from `state.auth` / `auth:changed` and Passkey PRF-encrypted `kv_cfg('auth_tokens_enc')`.
+* - Auto-hydrates ONLY currently `null` Master Profile fields (`bio.kg`, `bio.birthYear`, `bio.sex`, `hr.rhr`)
+*   via `ctx.profile.patch(..., 'wearable')` after wearable sync / backfill (never overwriting explicit values).
+* - Integrates Unified Entitlement & RBAC boundaries: gates Rear-Camera Optical PPG (`hrv:ppg`) behind
+*   `ctx.entitle.gate('opt-in:pro-lab', { src: 'hrv_ppg' })` at the lazy-load intent boundary, and enforces
+*   `WRITE_OWN` (`ctx.can(16)`) so delegated `clinician_ro` and `coach` sessions cannot pair hardware, decrypt
+*   SSO tokens, or mutate `daily_bio` / `sessions` / `kv_cfg`.
+* - Closes the Smart Alarm wake loop on `native:action` (`alarm:dismiss`) reading `state.profile` (no separate
+*   `sleep_prefs` row; fallback `kv_cfg('profile')`) when `promptHrvOnWake` is enabled and `WRITE_OWN` is permitted,
+*   opening the Morning HRV Capture sheet immediately upon waking.
  */
 export default function init(ctx) {
-  const { van, state, db, mesh, events, ui, notify, clock, wake, defer, entitle, capabilities } = ctx;
+  const { van, state, db, mesh, events, ui, notify, clock, wake, defer, entitle, capabilities, profile } = ctx;
   const { tags: h, state: vState, derive } = van;
 
   const WRITE_OWN = 16; // RBAC bitmask: READ_BIO=1, READ_SESS=2, WRITE_PLAN=4, MESH_POST=8, WRITE_OWN=16, VAULT_SEC=32
@@ -46,6 +50,70 @@ export default function init(ctx) {
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const toMs = t => (t < 1e12 ? t * 1e3 : t);
   const b64uBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const asObj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const getP = (o, path) => path.split('.').reduce((a, k) => a?.[k], o);
+  const getProf = fallback => {
+    const raw = state.profile;
+    const p = raw && typeof raw === 'object' && 'val' in raw ? raw.val : raw;
+    if (p && typeof p === 'object' && ('v' in p || 'bio' in p || 'hr' in p || 'goals' in p || 'train' in p || '_meta' in p)) return p;
+    if (!fallback) return {};
+    try { return typeof fallback === 'string' ? JSON.parse(fallback) : fallback; } catch { return {}; }
+  };
+  const median = arr => {
+    if (!arr.length) return null;
+    const s = [...arr].sort((a, b) => a - b), m = s.length >> 1;
+    return s.length & 1 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  const latestOf = (list, getVal) => {
+    let best = null, bestKey = '';
+    for (const x of list) {
+      const v = getVal(x);
+      if (!(v > 0)) continue;
+      const k = `${x.day || isoDay(toMs(x.ts || Date.now()))}:${String(toMs(x.ts || 0)).padStart(14, '0')}`;
+      if (k >= bestKey) { bestKey = k; best = v; }
+    }
+    return best;
+  };
+  const normSex = v => {
+    const s = String(v ?? '').trim().toLowerCase();
+    return /^f(emale)?$/.test(s) ? 'f' : /^m(ale)?$/.test(s) ? 'm' : /^(x|other|non.?binary)$/.test(s) ? 'x' : null;
+  };
+  const normBirthYear = p => {
+    if (!p) return null;
+    const maxYr = new Date().getUTCFullYear() - 10;
+    const yr = +(p.birthYear ?? p.birth_year);
+    if (Number.isInteger(yr) && yr >= 1920 && yr <= maxYr) return yr;
+    const dob = p.dob ?? p.birthDate ?? p.dateOfBirth;
+    if (dob) {
+      const m = String(dob).match(/^(\d{4})\b/);
+      if (m && +m[1] >= 1920 && +m[1] <= maxYr) return +m[1];
+    }
+    const age = +p.age;
+    if (Number.isFinite(age) && age >= 10 && age <= 105) {
+      const est = new Date().getUTCFullYear() - Math.round(age);
+      if (est >= 1920 && est <= maxYr) return est;
+    }
+    return null;
+  };
+
+  const hydrateProfileFromSync = async ({ body = [], rhr = [], profile: pMeta = {} }, cfgProfileRaw) => {
+    if (!canWriteOwn() || !profile?.patch) return;
+    const cur = getProf(cfgProfileRaw);
+    const fill = {};
+    const kgRaw = latestOf(body, b => +(b.kg ?? b.val)) ?? +(pMeta.kg ?? pMeta.weightKg ?? pMeta.weight);
+    if (getP(cur, 'bio.kg') == null && Number.isFinite(kgRaw) && kgRaw >= 20 && kgRaw <= 350) fill['bio.kg'] = +kgRaw.toFixed(1);
+    const birthYear = normBirthYear(pMeta);
+    if (getP(cur, 'bio.birthYear') == null && birthYear != null) fill['bio.birthYear'] = birthYear;
+    const sex = normSex(pMeta.sex ?? pMeta.biologicalSex ?? pMeta.gender);
+    if (getP(cur, 'bio.sex') == null && sex) fill['bio.sex'] = sex;
+    const rhrCut = isoDay(Date.now() - 14 * 864e5);
+    const rhrOk = v => Number.isFinite(v) && v >= 30 && v <= 120;
+    const rhr14 = rhr.filter(r => (r.day || isoDay(toMs(r.ts || Date.now()))) >= rhrCut).map(r => +(r.val ?? r.bpm)).filter(rhrOk);
+    const rhrMed = median(rhr14) ?? median(rhr.map(r => +(r.val ?? r.bpm)).filter(rhrOk));
+    const rhrVal = rhrMed != null ? Math.round(rhrMed) : (rhrOk(+pMeta.rhr) ? Math.round(+pMeta.rhr) : null);
+    if (getP(cur, 'hr.rhr') == null && rhrVal != null) fill['hr.rhr'] = rhrVal;
+    if (Object.keys(fill).length && canWriteOwn()) await profile.patch(fill, 'wearable');
+  };
 
   const pickAuthTokens = (a = state.auth) => {
     if (!canWriteOwn() || !a || a.status === 'guest') return {};
@@ -346,7 +414,7 @@ export default function init(ctx) {
     if (syncing) return;
     syncing = true;
     try {
-      const cfgRows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('wearable_last_sync','oauth_tokens','auth_tokens_enc')`).catch(() => []);
+      const cfgRows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('wearable_last_sync','oauth_tokens','auth_tokens_enc','profile')`).catch(() => []);
       const cfg = Object.fromEntries(cfgRows.map(r => [r.k, r.v]));
       const days = cfg.wearable_last_sync ? 7 : 60;
       const legacyTokens = JSON.parse(cfg.oauth_tokens || '{}');
@@ -361,6 +429,8 @@ export default function init(ctx) {
       ]);
       if (!canWriteOwn()) return;
       const pick = k => [...(hub?.[k] || []), ...(oa?.[k] || [])];
+      const rhrList = pick('rhr'), bodyList = pick('body');
+      const profMeta = { ...asObj(oa?.profile), ...asObj(hub?.bio), ...asObj(hub?.profile) };
       const stmts = [], cutTs = Date.now() - (days + 1) * 864e5;
       for (const s of pick('steps')) {
         const day = s.day || isoDay(toMs(s.ts || Date.now()));
@@ -375,11 +445,11 @@ export default function init(ctx) {
         const key = isHk ? 'sdnn:hk' : `rmssd:${src}`, day = x.day || isoDay(toMs(x.ts || Date.now()));
         stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv',?,?,?,2)`, [day, key, +Math.log(v).toFixed(4), JSON.stringify({ rawMs: v, metric: isHk ? 'sdnn' : 'rmssd', sqi: 100, src })]]);
       }
-      for (const r of pick('rhr')) {
+      for (const r of rhrList) {
         const v = r.val ?? r.bpm; if (!(v > 0)) continue;
         stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'rhr',?,?,?,2)`, [r.day || isoDay(toMs(r.ts || Date.now())), r.source || 'hub', v, JSON.stringify({ src: r.source || 'hub' })]]);
       }
-      for (const b of pick('body')) {
+      for (const b of bodyList) {
         const kg = b.kg ?? b.val; if (!(kg > 0)) continue;
         stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'body','weight',?,?,2)`, [b.day || isoDay(toMs(b.ts || Date.now())), kg, JSON.stringify({ bf: b.bf, src: b.source || 'hub' })]]);
       }
@@ -415,7 +485,8 @@ export default function init(ctx) {
       }
       stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('wearable_last_sync',?)`, [String(Date.now())]]);
       if (stmts.length) await db.batch(stmts, ['daily_bio', 'sessions', 'kv_cfg']);
-      events.emit('wearable:sync', { days, sleep: latestSleep, workouts: wList.length });
+      await hydrateProfileFromSync({ body: bodyList, rhr: rhrList, profile: profMeta }, cfg.profile);
+      events.emit('wearable:sync', { days, sleep: latestSleep, workouts: wList.length, source: 'ingress' });
       events.emit('biometrics:daily', { day: isoDay(), backfillDays: days });
       if (wList.length) events.emit('training:load', { source: 'wearable', count: wList.length });
       ui.toast?.(`Synced ${days}d wearable history`);
@@ -467,14 +538,25 @@ export default function init(ctx) {
 
   const onNativeAction = async act => {
     if (act?.type !== 'alarm:dismiss' || capOn.val || !canWriteOwn()) return;
-    let prefs = state.sleepPrefs;
-    try {
-      const row = (await db.query(`SELECT v FROM kv_cfg WHERE k='sleep_prefs'`).catch(() => []))[0];
-      if (row?.v) prefs = JSON.parse(row.v);
-    } catch {}
-    if (!prefs?.alarm?.promptHrvOnWake || !canWriteOwn()) return;
+    let prof = getProf(null);
+    if (!Object.keys(prof).length) {
+      try {
+        const row = (await db.query(`SELECT v FROM kv_cfg WHERE k='profile'`).catch(() => []))[0];
+        if (row?.v) prof = JSON.parse(row.v);
+      } catch {}
+    }
+    const promptOnWake = prof?.goals?.alarm?.promptHrvOnWake ?? prof?.goals?.promptHrvOnWake ?? prof?.alarm?.promptHrvOnWake;
+    if (!promptOnWake || !canWriteOwn()) return;
     if (ui.sheet || ui.modal) openHrvSheet();
     else ui.toast?.('Good morning — Capture resting HRV now', openHrvSheet, 12000);
+  };
+
+  const onExternalWearableSync = d => {
+    if (!d || d.source === 'ingress' || !canWriteOwn()) return;
+    const pMeta = { ...asObj(d.bio), ...asObj(d.profile) };
+    if (d.body?.length || d.rhr?.length || Object.keys(pMeta).length) {
+      hydrateProfileFromSync({ body: d.body || [], rhr: d.rhr || [], profile: pMeta });
+    }
   };
 
   const enforceRbacTeardown = () => {
@@ -496,6 +578,7 @@ export default function init(ctx) {
     if (tags.includes('*') || tags.includes('daily_bio')) scorePending();
   });
   events.on('wearable:sync-req', syncWearables);
+  events.on('wearable:sync', onExternalWearableSync);
   events.on('native:action', onNativeAction);
 
   const dispose = () => {
