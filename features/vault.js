@@ -1,16 +1,16 @@
 /**
-* @fileoverview Vault, Identity, Master Profile & Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder (including BF% provenance, intake/fluid logs, nutrition plan/pantry/adherence, `nutri_cfg` & `energy_cfg`), Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter (with Nutrition, Meal Plan Adherence & Energy Balance block).
-* - Manages the version-1 Master Profile (`kv_cfg('profile')`, `state.profile`, `ctx.profile`), launches a 2-step (<20s) Day-0 onboarding modal when `!state.profile.persona` (Persona, Units, optional 60d wearable backfill, skippable birth year + equipment preset with `'day0'` provenance and Tanaka `'default'` HRmax bootstrap), exposes a collapsible `"Master Profile"` editor with provenance badges (`wearable`/`passive`/`manual`/`jit`/`day0`/`default`), and monitors 30d+ session history on `db:changed` (`sessions`) to trigger `ctx.profile.propose('persona', ...)` when >35% of recent sessions fall outside the current persona focus.
-* - Verifies offline cryptographic `pck1.<claims>.<sig>` capability grants (`Ed25519` / `ECDSA P-256` against `#app` `entitlementPubKey`) and StoreKit 2 / Google Play Billing companion transactions in `vault_items(kind='grant')`, computes P2P CRDT grant unions with offline grace windows (`exp + grace`), ingests `#grant=` / `#role=` URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
-* - Enforces bitmask Role-Based Access Control (`owner`, `coach`, `clinician_ro`, `member`, `guest`) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed `clinician_ro` (free) and `coach` (`role:mint` gated) delegation links stored in `vault_items(kind='role')`.
-* - Hosts the non-hostile Contextual Paywall Sheet (`paywall:open`) with Workout-Active Immunity (`cardioActive` / `kineActive` / `strWid`), 24-hour soft-teaser snoozing (`kv_cfg('paywall_snooze')`), offline `pck1` license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (`billing.catalog`/`purchase`/`restore` with `allowExternalLink` compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (`kv_cfg('price_quote')`), and (3) offline deterministic 12-currency `Intl` timezone/locale PPP estimation.
-* - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
-* - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition (tagged `bfSrc:'CONSUMER_BIA'`), daily food/fluid intake & nutrition plan adherence logs, expiring pantry items, batch-cook/leftover/locked meal schedule slots, 12-muscle soreness data, canonical `kv_cfg('profile')`, `kv_cfg('nutri_cfg')`, and `kv_cfg('energy_cfg')`.
-* - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`, dynamically including `opt-in:nutrition` when declared as opt-in in `#app`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
-* - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
-* - Secures progress photos (`vault_items` `kind='photo'`) behind owner RBAC (`VAULT_SEC`), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle (`privacy.photoBackup`).
-* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (including canonical nutrition recipes, pantry stock, meal plans, and `nutri_cfg`; excluding `auth_tokens_enc`, `rbac_keypair`, and `active_role_sess`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries (including Nutrition, Meal Plan Adherence/Budget/Banking & Energy Balance reading `kv_cfg('energy_cfg')`, `kv_cfg('nutri_cfg')`, trailing `daily_bio(kind='intake'|'nutrition')`, and upcoming `race`/`taper` milestones from `schedule`) as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
-* - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
+ * @fileoverview Vault, Identity, Master Profile & Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder (including BF% provenance, intake/fluid logs, vision-confirmed canonical meal sample, nutrition plan/pantry/adherence, `nutri_cfg` & `energy_cfg`), Vision Meal Capture privacy/allergen config (`cvMode`, `zeroRetention`, `cvUrl`, `savePhoto`, `allergens`), Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter (with Nutrition, Logged Intake/Macro Split/Protein g/kg/Vision-Confirmed Meals, Meal Plan Adherence & Energy Balance block).
+ * - Manages the version-1 Master Profile (`kv_cfg('profile')`, `state.profile`, `ctx.profile`), launches a 2-step (<20s) Day-0 onboarding modal when `!state.profile.persona` (Persona, Units, optional 60d wearable backfill, skippable birth year + equipment preset with `'day0'` provenance and Tanaka `'default'` HRmax bootstrap), exposes a collapsible `"Master Profile"` editor with provenance badges (`wearable`/`passive`/`manual`/`jit`/`day0`/`default`), and monitors 30d+ session history on `db:changed` (`sessions`) to trigger `ctx.profile.propose('persona', ...)` when >35% of recent sessions fall outside the current persona focus.
+ * - Verifies offline cryptographic `pck1.<claims>.<sig>` capability grants (`Ed25519` / `ECDSA P-256` against `#app` `entitlementPubKey`) and StoreKit 2 / Google Play Billing companion transactions in `vault_items(kind='grant')`, computes P2P CRDT grant unions with offline grace windows (`exp + grace`), ingests `#grant=` / `#role=` URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
+ * - Enforces bitmask Role-Based Access Control (`owner`, `coach`, `clinician_ro`, `member`, `guest`) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed `clinician_ro` (free) and `coach` (`role:mint` gated) delegation links stored in `vault_items(kind='role')`.
+ * - Hosts the non-hostile Contextual Paywall Sheet (`paywall:open`) with Workout-Active Immunity (`cardioActive` / `kineActive` / `strWid`), 24-hour soft-teaser snoozing (`kv_cfg('paywall_snooze')`), offline `pck1` license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (`billing.catalog`/`purchase`/`restore` with `allowExternalLink` compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (`kv_cfg('price_quote')`), and (3) offline deterministic 12-currency `Intl` timezone/locale PPP estimation.
+ * - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
+ * - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials/vision endpoint URL and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition (tagged `bfSrc:'CONSUMER_BIA'`), daily food/fluid intake, a canonical USDA-backed `vision_confirmed` meal entry, nutrition plan adherence logs, expiring pantry items, batch-cook/leftover/locked meal schedule slots, 12-muscle soreness data, canonical `kv_cfg('profile')`, `kv_cfg('nutri_cfg')`, and `kv_cfg('energy_cfg')`.
+ * - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`, dynamically including `opt-in:nutrition` when declared as opt-in in `#app`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
+ * - Embeds collapsible `"Vision Meal Capture"` (On-Device vs Zero-Retention remote endpoint, `savePhoto` default Off zero-retention toggle with OPFS `meal_photo` purge, EU-14/FDA-9 allergen exclusion chips, and `"Snap Meal"` `cv:meal` trigger), `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
+ * - Secures progress photos (`vault_items` `kind='photo'`) behind owner RBAC (`VAULT_SEC`), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle (`privacy.photoBackup`, gating both `photo` and opt-in `meal_photo` blobs).
+ * - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (including canonical nutrition recipes, pantry stock, meal plans, and `nutri_cfg`; excluding `auth_tokens_enc`, `rbac_keypair`, `active_role_sess`, and non-owner `photo`/`meal_photo` rows) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries (including Nutrition, Mean Daily Intake, Protein g/kg, Macro Split, Vision-Confirmed Meal count, Meal Plan Adherence/Budget/Banking & Energy Balance reading `kv_cfg('energy_cfg')`, `kv_cfg('nutri_cfg')`, trailing `daily_bio(kind='intake'|'nutrition'|'meal')`, and upcoming `race`/`taper` milestones from `schedule`) as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+ * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
  */
 export default function init(ctx) {
   const { van, state, capabilities: caps, config, db, assets, mesh, share, entitle, can: ctxCan, prefs, guest, notify, sched, jitai, profile, events, ui, url, defer } = ctx;
@@ -19,7 +19,9 @@ export default function init(ctx) {
   const HAS_NUTRI = !!config?.modules?.some(m => m.tier === 'opt-in:nutrition');
   const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social', ...(HAS_NUTRI ? ['opt-in:nutrition'] : [])];
   const DIETS = ['Omnivore', 'Pescatarian', 'Vegetarian', 'Vegan', 'Halal', 'Kosher', 'Gluten-Free', 'Dairy-Free'];
+  const ALG_LIST = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanut', 'soy', 'dairy', 'tree_nuts', 'celery', 'mustard', 'sesame', 'sulfites', 'lupin', 'molluscs'];
   const VALID_BF = new Set(['DXA', 'BODPOD', 'MULTI_FREQ_BIA']);
+  const isPhotoK = k => k === 'photo' || k === 'meal_photo';
   const P = { RB: 1, RS: 2, WP: 4, MP: 8, WO: 16, VS: 32 };
   const RMASK = { owner: 255, coach: 7, clinician_ro: 3, member: 9, guest: 1 };
   const SEC_K = new Set(['auth_tokens_enc', 'rbac_keypair', 'active_role_sess']);
@@ -44,7 +46,7 @@ export default function init(ctx) {
   ];
   const PW_COPY = {
     'opt-in:pro-lab': ['Unlock Pro Lab Analytics & Research DSP', 'Full 28-day AR(1)/FDR personal load-recovery correlations, 60-day rolling Z-Score & raw Bio-Ledger, 5-minute Poincare/DFA a1/Spectral HRV Lab, rear-camera PPG, and batch .GPX/.TCX exports.'],
-    'opt-in:studio': ['Unlock Camera Coach & Form Studio', 'Zero-cloud on-device Pose Worker rep & tempo voice coaching plus 150 MB headroom-safe OPFS video form review.'],
+    'opt-in:studio': ['Unlock Camera Coach & Form Studio', 'Zero-cloud on-device Pose Worker rep & tempo voice coaching, opt-in zero-retention vision meal capture proposals, and 150 MB headroom-safe OPFS video form review.'],
     'role:mint': ['Unlock Coach Hosting & Delegation', 'Create private P2P cohorts, mint signed Coach write-plan access links, and host cooperative team leaderboards. (Joining an invited cohort is free.)'],
     'opt-in:social': ['Unlock Cohort Social Pack', 'Host P2P cohort rooms, shared team schedules, and cooperative consistency leagues.']
   };
@@ -63,6 +65,7 @@ export default function init(ctx) {
   const DEF_NOTIF = { ch: { inapp: 1, web: 1, native: 1, mesh: 1 }, dailyCap: 3, quiet: [1320, 420], autoSleep: 1, dnd: 0, webhook: '' };
   const DEF_QUIET = { startM: 1320, endM: 420, syncSleep: true, bufferM: 15, autoShift: true, allow: ['wake_alarm', 'race'] };
   const DEF_JITAI = { capDay: 2, minGapMin: 180, quietStart: 1320, quietEnd: 420, paused: false, fired: { day: '', n: 0, ts: 0 } };
+  const DEF_NUTRI_CV = { cvMode: 'on-device', zeroRetention: true, savePhoto: false, cvUrl: '', allergens: [] };
   const PERSONAS = {
     Runner: [[], ['readiness', 'cardio-recent', 'steps', 'cardio-load', 'sleep-scs']],
     'Strength Lifter': [[], ['readiness', 'strength-plan', 'muscle-readiness', 'steps', 'cardio-load']],
@@ -109,7 +112,8 @@ export default function init(ctx) {
 
   const st = {
     prof: vs(mergeProf(unv(state.profile))), quota: vs({ sqliteBytes: 0, mediaBytes: 0, usage: 0, quota: 1 }),
-    jCfg: vs({ ...DEF_JITAI }), jMem: vs({}), creds: vs([]), aCaps: vs({}), aSess: vs(null), prfRoom: vs(false),
+    jCfg: vs({ ...DEF_JITAI }), jMem: vs({}), nutri: vs({ ...DEF_NUTRI_CV }), mpCnt: vs(0),
+    creds: vs([]), aCaps: vs({}), aSess: vs(null), prfRoom: vs(false),
     pin: vs(''), pBak: vs(false), unl: vs(false), photos: vs([]), cmpA: vs(''), cmpB: vs(''), split: vs(50),
     sDays: vs(30), per: vs(defPer()), wDis: vs(false),
     d0S: vs(1), d0P: vs(defPer()), d0U: vs('metric'), d0B: vs(''), d0E: vs('Home DB/KB'), d0Sy: vs(false),
@@ -166,6 +170,29 @@ export default function init(ctx) {
     if (!s) return null;
     const col = { wearable: '#0284c7', passive: '#10b981', default: '#64748b' }[s] || '#8b5cf6';
     return h.small({ title: m.ts ? `${s} · ${iso(m.ts)}` : s, style: `font-size:10px;padding:1px 5px;border-radius:999px;background:${col}22;color:${col};border:1px solid ${col}44;white-space:nowrap` }, s);
+  };
+
+  const getNutri = () => ({ ...DEF_NUTRI_CV, ...st.nutri.val });
+  const saveNutri = async pt => {
+    if (!isG() && !can(P.WO)) return ui.toast('Read-only delegated view');
+    const raw = J((await Q(`SELECT v FROM kv_cfg WHERE k='nutri_cfg'`))[0]?.v, {});
+    const nx = { ...DEF_NUTRI_CV, ...raw, ...pt };
+    if (isG()) { nx.cvUrl = ''; nx.savePhoto = false; nx.zeroRetention = true; }
+    else {
+      nx.zeroRetention = !nx.savePhoto;
+      if (nx.cvUrl && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$))/i.test(nx.cvUrl)) {
+        return ui.toast('Zero-retention endpoint must use https://');
+      }
+    }
+    st.nutri.val = nx;
+    try { state.nutriCfg = nx; } catch {}
+    await kvW('nutri_cfg', nx);
+  };
+  const purgeMealPhotos = async () => {
+    if (isG() || !can(P.VS) || !confirm('Delete all saved meal photos from OPFS? (Your logged nutrition entries remain intact.)')) return;
+    for (const r of await Q(`SELECT hash FROM vault_items WHERE kind='meal_photo'`)) if (r.hash) await assets.del(r.hash).catch(() => {});
+    await db.exec(`DELETE FROM vault_items WHERE kind='meal_photo'`, [], ['vault_items']);
+    st.mpCnt.val = 0; await refQuota(); ui.toast('Saved meal photos purged');
   };
 
   const der2raw = d => {
@@ -542,6 +569,15 @@ export default function init(ctx) {
     }
 
     const td = dStr(0), tK = isR ? 2800 : 2580, rK = tK - 200;
+    addB(td, 'meal', `meal_${now - 144e5}`, 511.3, {
+      ts: now - 144e5, label: 'Lunch', origin: 'vision_confirmed', confirmedAt: now - 144e5, alg: [], src: 'seed',
+      items: [
+        { id: 'fdc:171477', g: 150, k: 247.5, p: 46.5, c: 0, f: 5.4, fib: 0, alg: [] },
+        { id: 'fdc:168878', g: 180, k: 234, p: 4.8, c: 50.7, f: 0.5, fib: 0.7, alg: [] },
+        { id: 'fdc:169967', g: 85, k: 29.8, p: 2, c: 6.1, f: 0.3, fib: 2.8, alg: [] }
+      ],
+      tot: { k: 511.3, p: 53.3, c: 56.8, f: 6.2, fib: 3.5 }
+    });
     for (const [m, sev, sets] of [['quads', 2, 4], ['chest', 1, 4], ['lats', 1, 3], ['glutes', 2, 3], ['hamstrings', 1, 2], ['shoulders', 0, 2]]) addB(td, 'soreness', m, sev, { sev, sets, src: 'seed' });
     addB(td, 'readiness', 'main', 84, '{"subj":4,"ctx":[],"src":"seed"}');
     addC('seed_iv_1', 'interval', '6x3m VO2 Cruise', 'quads,calves', 'none', '{"steps":"6x(180@4:Work,90@2:Rest)"}');
@@ -564,7 +600,7 @@ export default function init(ctx) {
         _meta: { persona: mkM('day0'), 'bio.birthYear': mkM('day0'), 'bio.kg': mkM('wearable'), 'hr.rhr': mkM('wearable'), 'hr.max': mkM('passive'), 'hr.lthr': mkM('passive'), 'train.equip': mkM('day0') }
       }],
       ['energy_cfg', { sex: 'm', age: 32, hCm: 178, actFactor: isR ? 1.725 : 1.55, goal: isL ? 'lean_gain' : 'recomp', goalPct: isL ? 0.08 : -0.03, modality: isR ? 'endurance' : 'strength', dietPref: 'balanced', carbCycle: true, targetW: 76, tdee: isR ? 2840 : 2620, tdeeMode: 'adaptive', phaseStart: dStr(-44), lastEval: dStr(-7), pendingCheckIn: null }],
-      ['nutri_cfg', { aMask: 0, dMask: 1, eqMask: 0b10011111, excludedIngs: [], slotMaxMin: { breakfast: 15, lunch: 25, dinner: 40, snack: 10 }, ifWindow: null, targets: { train: { kcal: tK, p: 152, c: Math.round((tK - 1310) / 4), f: 78, fib: 36 }, rest: { kcal: rK, p: 152, c: Math.round((rK - 1310) / 4), f: 78, fib: 34 } }, freq: 3, prePostSnack: true, budget: 110, currency: 'USD', themes: [0, 4, 0, 0, 0, 0, 0], variety: 0.35 }]
+      ['nutri_cfg', { aMask: 0, allergens: [], dMask: 1, eqMask: 0b10011111, excludedIngs: [], slotMaxMin: { breakfast: 15, lunch: 25, dinner: 40, snack: 10 }, ifWindow: null, targets: { train: { kcal: tK, p: 152, c: Math.round((tK - 1310) / 4), f: 78, fib: 36 }, rest: { kcal: rK, p: 152, c: Math.round((rK - 1310) / 4), f: 78, fib: 34 } }, freq: 3, prePostSnack: true, budget: 110, currency: 'USD', themes: [0, 4, 0, 0, 0, 0, 0], variety: 0.35, cvMode: 'on-device', zeroRetention: true, savePhoto: false, cvUrl: '' }]
     ]) q.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, [k, JSON.stringify(v)]]);
 
     await tDb.batch(q, ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg', 'profile']);
@@ -820,7 +856,8 @@ export default function init(ctx) {
   const lockVault = () => {
     condAb?.abort(); condAb = null;
     for (const k of Object.keys(dlg)) closeDlg(k);
-    secBuf = prfSec = encTok = rbacKey = ''; vKey = null; st.prfRoom.val = st.unl.val = false;
+    secBuf = prfSec = encTok = rbacKey = ''; vKey = null; st.prfRoom.val = st.unl.val = false; st.mpCnt.val = 0;
+    st.nutri.val = { ...DEF_NUTRI_CV, ...st.nutri.val, cvUrl: '' };
     pUrls.forEach(URL.revokeObjectURL); pUrls.clear(); st.photos.val = [];
     if (state.auth) state.auth = { ...state.auth, unlocked: false, accessToken: null };
   };
@@ -876,7 +913,7 @@ export default function init(ctx) {
   };
 
   const loadCfg = async (reset = false) => {
-    const m = Object.fromEntries((await Q(`SELECT k,v FROM kv_cfg WHERE k IN ('profile','pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state','auth_creds','auth_session','auth_tokens_enc')`)).map(r => [r.k, r.v]));
+    const m = Object.fromEntries((await Q(`SELECT k,v FROM kv_cfg WHERE k IN ('profile','pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state','nutri_cfg','auth_creds','auth_session','auth_tokens_enc')`)).map(r => [r.k, r.v]));
     const own = !isG() && st.role.val === 'owner', rawP = J(m.profile);
     const mp = rawP ? mergeProf(rawP) : mergeProf(reset ? null : unv(state.profile));
     if (rawP?.privacy?.photoBackup == null && m.photo_backup === '1') mp.privacy.photoBackup = true;
@@ -888,6 +925,11 @@ export default function init(ctx) {
     encTok = own ? (m.auth_tokens_enc || '') : '';
     st.creds.val = own ? J(m.auth_creds, []) : [];
     st.aSess.val = own ? J(m.auth_session) : null;
+    const rn = J(m.nutri_cfg, {});
+    const nn = { ...DEF_NUTRI_CV, ...rn, zeroRetention: !rn.savePhoto, ...(own ? {} : { cvUrl: '', savePhoto: false, zeroRetention: true }) };
+    st.nutri.val = nn;
+    try { state.nutriCfg = nn; } catch {}
+    st.mpCnt.val = own ? (+((await Q(`SELECT COUNT(*) AS n FROM vault_items WHERE kind='meal_photo'`))[0]?.n) || 0) : 0;
     state.notifCfg = m.notif_cfg ? { ...DEF_NOTIF, ...J(m.notif_cfg, {}) } : (state.notifCfg || { ...DEF_NOTIF });
     const nc = getNotif();
     state.quietHours = m.quiet_hours ? { ...DEF_QUIET, ...J(m.quiet_hours, {}) } : (state.quietHours || { ...DEF_QUIET, startM: nc.quiet[0], endM: nc.quiet[1], syncSleep: !!nc.autoSleep });
@@ -966,13 +1008,13 @@ export default function init(ctx) {
 
   const exportBackup = async () => {
     if (!can(P.WO) && !isG()) return ui.toast('Full archive export requires owner access');
-    const dump = { v: 1, ts: Date.now(), tables: {}, manifest: { photosIncluded: st.pBak.val } };
+    const dump = { v: 1, ts: Date.now(), tables: {}, manifest: { photosIncluded: st.pBak.val, visionMealMode: getNutri().cvMode } };
     for (const { name } of await discTables()) {
       const rs = await db.query(`SELECT * FROM ${name}`);
-      dump.tables[name] = name === 'kv_cfg' ? rs.filter(r => !SEC_K.has(r.k)) : name === 'vault_items' && !can(P.VS) ? rs.filter(r => r.kind !== 'photo') : rs;
+      dump.tables[name] = name === 'kv_cfg' ? rs.filter(r => !SEC_K.has(r.k)) : name === 'vault_items' && !can(P.VS) ? rs.filter(r => !isPhotoK(r.kind)) : rs;
     }
     const es = [{ name: 'db.json', data: enc.encode(JSON.stringify(dump)) }];
-    for (const r of (dump.tables.vault_items || []).filter(x => x.hash && (x.kind !== 'photo' || (st.pBak.val && can(P.VS))))) {
+    for (const r of (dump.tables.vault_items || []).filter(x => x.hash && (!isPhotoK(x.kind) || (st.pBak.val && can(P.VS))))) {
       const b = await assets.get(r.hash).catch(() => null);
       if (b) es.push({ name: `assets/${r.hash}`, data: new Uint8Array(await b.arrayBuffer()) });
     }
@@ -1036,12 +1078,20 @@ export default function init(ctx) {
     const cm = Object.fromEntries(cfgR.map(r => [r.k, J(r.v)])), eC = cm.energy_cfg, nC = cm.nutri_cfg, et = unv(state.energyTarget);
     const [c14, c7, c14x, c20] = [13, 6, 14, 20].map(k => iso(now - k * 864e5));
     const bR = bio.filter(b => b.kind === 'body' && b.key === 'weight' && b.val != null), lastB = bR.at(-1);
-    const f14 = bio.filter(b => b.kind === 'intake' && b.key === 'food' && b.val != null && b.day >= c14).map(r => ({ day: r.day, kcal: +r.val || 0, ok: J(r.meta, {}).is_complete_day === true }));
-    const ok14 = f14.filter(r => r.ok), fl14 = bio.filter(b => b.kind === 'intake' && b.key === 'fluid' && b.val != null && b.day >= c14).map(r => +r.val || 0);
+    const fAll = bio.filter(b => b.kind === 'intake' && b.key === 'food' && b.val != null).map(r => {
+      const mt = J(r.meta, {});
+      return { day: r.day, kcal: +r.val || 0, p: +mt.p || 0, c: +mt.c || 0, f: +mt.f || 0, fib: +(mt.fiber ?? mt.fib) || 0, ok: mt.is_complete_day === true };
+    });
+    const f14 = fAll.filter(r => r.day >= c14), ok14 = f14.filter(r => r.ok);
+    const mAll = bio.filter(b => b.kind === 'meal' && b.val != null).map(r => {
+      const mt = J(r.meta, {});
+      return { day: r.day, kcal: +r.val || 0, tot: mt.tot || {}, src: mt.origin || mt.src || '', alg: Array.isArray(mt.alg) ? mt.alg : [] };
+    });
+    const fl14 = bio.filter(b => b.kind === 'intake' && b.key === 'fluid' && b.val != null && b.day >= c14).map(r => +r.val || 0);
     const nu14 = bio.filter(b => b.kind === 'nutrition' && b.val != null && b.day >= c14).map(r => ({ day: r.day, key: r.key, kcal: +r.val || 0, ...J(r.meta, {}) }));
 
     let nutrH = '';
-    if (eC || et || f14.length || fl14.length || nC || nu14.length) {
+    if (eC || et || f14.length || fl14.length || nC || nu14.length || mAll.length) {
       const lbm = J(lastB?.meta, {}), bfOk = +lbm.bf > 0 && VALID_BF.has(lbm.bfSrc);
       const mLbl = (et?.bmrModel || (bfOk ? 'KM' : 'MSJ')) === 'KM' ? `Katch-McArdle (${esc(lbm.bfSrc || 'validated')})` : `Mifflin-St Jeor${lbm.bfSrc ? ` (${esc(lbm.bfSrc)} gated)` : ''}`;
       const pMs = /^\d{4}-\d{2}-\d{2}$/.test(eC?.phaseStart || '') ? dMs(eC.phaseStart) : null;
@@ -1073,6 +1123,25 @@ export default function init(ctx) {
         fiT = Math.round(Math.min(45, Math.max(22, kT * 0.014)));
         flT = Math.round(Math.min(32 * wR, 3500));
       }
+      const byDM = new Map();
+      for (const m of mAll) {
+        const a = byDM.get(m.day) || { kcal: 0, p: 0, c: 0, f: 0, fib: 0 };
+        a.kcal += m.kcal; a.p += +m.tot.p || 0; a.c += +m.tot.c || 0; a.f += +m.tot.f || 0; a.fib += +(m.tot.fib ?? m.tot.fiber) || 0;
+        byDM.set(m.day, a);
+      }
+      const byDI = new Map(fAll.map(r => [r.day, r]));
+      const lRows = [...new Set([...fAll.filter(r => r.ok).map(r => r.day), ...[...byDM.keys()].filter(d => !byDI.has(d))])].map(d => byDI.get(d) || byDM.get(d)).filter(Boolean);
+      const avgL = k => lRows.length ? lRows.reduce((a, r) => a + (+r[k] || 0), 0) / lRows.length : 0;
+      const lK = avgL('kcal'), lP = avgL('p'), lC = avgL('c'), lF = avgL('f'), mK = lP * 4 + lC * 4 + lF * 9;
+      const visN = mAll.filter(m => m.src === 'vision_confirmed').length, algN = mAll.filter(m => m.alg.length > 0).length;
+      const inParts = [
+        lRows.length ? `Avg ${Math.round(lK)} kcal/d (${lRows.length}d)` : '—',
+        lRows.length && lastB?.val > 0 && `${(lP / +lastB.val).toFixed(2)} g/kg P`,
+        lRows.length && mK > 0 && `Split ${Math.round(lP * 400 / mK)}P/${Math.round(lC * 400 / mK)}C/${Math.round(lF * 900 / mK)}F`,
+        visN && `${visN} vision-confirmed (USDA/EFSA)`,
+        algN && `${algN} w/ allergen flag${algN === 1 ? '' : 's'}`
+      ].filter(Boolean);
+      const cvRow = nC ? `<tr><th>Vision Meal Capture</th><td>${esc(`${nC.cvMode === 'zero-retention' ? 'Zero-retention remote' : 'On-device local'} · Photos: ${nC.savePhoto ? 'Saved (EXIF-stripped OPFS)' : 'Zero-retention (Off)'}`)}</td></tr>` : '';
       let pRow = '';
       if (nC || nu14.length) {
         const pS = nu14.filter(r => r.key === 'plan'), src = pS.length ? pS : nu14;
@@ -1082,12 +1151,14 @@ export default function init(ctx) {
           adhs = src.filter(r => byD.has(r.day) && r.kcal > 0).map(r => Math.max(0, Math.round(100 - Math.abs(byD.get(r.day) - r.kcal) / r.kcal * 100)));
         }
         const cur = src.at(-1)?.currency || nC?.currency || 'USD', wkSp = src.filter(r => r.day >= c7).reduce((a, r) => a + (+r.spend || 0), 0);
-        const bk = src.length ? +src.at(-1).bankedDelta : 0, ds = nC?.dMask ? DIETS.filter((_, i) => nC.dMask & (1 << i)) : [], ac = nC?.aMask ? pop(nC.aMask) : 0;
+        const bk = src.length ? +src.at(-1).bankedDelta : 0, ds = nC?.dMask ? DIETS.filter((_, i) => nC.dMask & (1 << i)) : [];
+        const alArr = Array.isArray(nC?.allergens) ? nC.allergens.filter(Boolean) : [], ac = nC?.aMask ? pop(nC.aMask) : 0;
+        const algLbl = alArr.length ? `${alArr.length} allergen${alArr.length === 1 ? '' : 's'} excluded (${alArr.join(', ')})` : ac ? `${ac} allergen${ac === 1 ? '' : 's'} excluded` : '';
         const pts = [
           adhs.length && `14d adherence ${Math.round(adhs.reduce((a, b) => a + b, 0) / adhs.length)}% (${adhs.length}d)`,
           (wkSp > 0 || nC?.budget) && `7d spend ${fmtC(wkSp, cur)}${nC?.budget ? ` / ${fmtC(nC.budget, cur)} budget` : ''}`,
           Number.isFinite(bk) && bk !== 0 && `calorie bank ${bk > 0 ? '+' : ''}${Math.round(bk)} kcal`,
-          (ds.length || ac) && `${ds.join(', ') || 'Standard'}${ac ? ` · ${ac} allergen${ac === 1 ? '' : 's'} excluded` : ''}`,
+          (ds.length || algLbl) && `${ds.join(', ') || 'Standard'}${algLbl ? ` · ${algLbl}` : ''}`,
           nC?.variety != null && (nC.variety < 0.7 ? 'Batch-prep mode' : 'High-variety mode')
         ].filter(Boolean);
         pRow = `<tr><th>Meal Plan &amp; Adherence</th><td>${esc(pts.join(' · ') || 'Configured')}</td></tr>`;
@@ -1099,6 +1170,8 @@ export default function init(ctx) {
 <div class="box"><b>14d Adaptive Trend</b><br>${esc(obs)}</div>
 </div><table><tbody>
 <tr><th>Macro &amp; Fiber Targets</th><td>${esc(kT != null ? `${kT} kcal · P ${pT}g / F ${fT}g / C ${cT}g · Fiber ${fiT}g` : 'Not configured')}</td></tr>
+<tr><th>Logged Intake &amp; Split</th><td>${esc(inParts.join(' · '))}</td></tr>
+${cvRow}
 ${pRow}
 <tr><th>Hydration Target</th><td>${esc(flT != null ? `${flT} ml/d Direct Fluid / Beverage Target (${et?.fluidMl != null ? 'incl. schedule/weather; ' : 'base; '}excludes ~20% water from food)` : '—')} · 14d logged avg: ${esc(fl14.length ? `${Math.round(fl14.reduce((a, b) => a + b, 0) / fl14.length)} ml/d` : '—')}</td></tr>
 <tr><th>Anti-Double-Count Policy</th><td>Wearable active kcal excluded from TDEE multiplier</td></tr>
@@ -1359,7 +1432,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
         : h.div(G(6),
           h.div({ style: 'display:flex;gap:6px' }, rIn, pIn),
           h.div(F(6),
-            B('Pair / Reconnect', () => { state.roomId = localStorage.pk_room = rIn.value.trim(); state.roomPass = localStorage.pk_pass = pIn.value; events.emit('mesh:reconnect'); ui.toast('Reconnecting mesh'); }),
+            B('Pair / Reconnect', () => { state.roomId = localStorage.pk_room = rIn.value.trim(); state.roomPass = localStorage.pk_pass = pI.value; events.emit('mesh:reconnect'); ui.toast('Reconnecting mesh'); }),
             st.prfRoom.val ? B('Derive Key from PRF', () => { pIn.value = state.roomPass = localStorage.pk_pass = prfSec; events.emit('mesh:reconnect'); ui.toast('Room key derived from Passkey PRF'); }) : null,
             B(() => `Flush Outbox${state.deadLetters ? ` (${state.deadLetters} dead)` : ''}`, () => mesh.flush(true))
           )
@@ -1371,6 +1444,42 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
           return h.div(h.small(`SQLite: ${fmtMB(q.sqliteBytes)} · Media: ${fmtMB(q.mediaBytes)} / ${fmtMB(q.quota)}`), h.div({ style: 'height:8px;background:#8883;border-radius:4px;overflow:hidden;display:flex;margin-top:4px' }, h.div({ style: `width:${sP}%;background:#2563eb` }), h.div({ style: `width:${mP}%;background:#10b981` })));
         }
       ),
+      h.details({ class: 'pk-card' }, h.summary(h.b('Vision Meal Capture')), () => {
+        const n = getNutri(), ro = !isG() && !can(P.WO);
+        return h.fieldset({ disabled: ro, style: 'border:0;padding:0;margin:8px 0 0;display:grid;gap:8px' },
+          h.label(F(6), h.small('Vision Meal Mode'),
+            h.select({ onchange: e => saveNutri({ cvMode: e.target.value }) },
+              h.option({ value: 'on-device', selected: n.cvMode !== 'zero-retention' }, 'On-Device (Local Worker)'),
+              h.option({ value: 'zero-retention', selected: n.cvMode === 'zero-retention' }, 'Zero-Retention (Remote)')
+            )
+          ),
+          n.cvMode === 'zero-retention'
+            ? (isG() ? h.small('Remote endpoint configuration is disabled during Guest Preview.')
+              : !can(P.VS) ? h.small('Remote vision endpoint URL is restricted to the vault owner.')
+              : h.input({ type: 'url', placeholder: 'Zero-retention vision endpoint (https://...)', value: roV ? '' : (n.cvUrl || ''), onchange: e => saveNutri({ cvUrl: e.target.value.trim() }) }))
+            : null,
+          h.div(F(8, 'justify-content:space-between'),
+            h.label(h.input({ type: 'checkbox', disabled: roV, checked: !!n.savePhoto, onchange: e => saveNutri({ savePhoto: e.target.checked }) }),
+              ` Save Meal Photos (${n.savePhoto ? 'On — EXIF-stripped OPFS' : 'Off — Zero-Retention'})`),
+            !roV && st.mpCnt.val > 0 ? B(`Purge (${st.mpCnt.val})`, purgeMealPhotos) : null
+          ),
+          h.div(G(4),
+            h.small('Declared Allergens (flagged on meal confirmation):'),
+            h.div(F(4), ...ALG_LIST.map(a => {
+              const on = (n.allergens || []).includes(a);
+              return B(a.replace('_', ' '), () => {
+                const cur = new Set(getNutri().allergens || []);
+                cur.has(a) ? cur.delete(a) : cur.add(a);
+                saveNutri({ allergens: [...cur] });
+              }, { 'data-on': on, style: `font-size:11px;padding:2px 6px;border:1px solid ${on ? '#ef4444' : '#8885'}` });
+            }))
+          ),
+          h.div(F(6, 'justify-content:space-between'),
+            B('Snap Meal', () => gateCap('opt-in:studio', { src: 'vault_meal_cv' }, () => events.emit('cv:meal'))),
+            h.small('CV proposes items & grams only; kcal/macros resolve strictly via USDA/EFSA catalog before confirmation.')
+          )
+        );
+      }),
       h.details({ class: 'pk-card' }, h.summary(h.b('Smart Reminders (JITAI)')), () => {
         const c = st.jCfg.val, now = Date.now(), fN = c.fired?.day === iso(now) ? (c.fired.n || 0) : 0;
         const ns = Object.entries(st.jMem.val).flatMap(([id, r]) => {
@@ -1503,7 +1612,13 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
   events.on('db:changed', t => {
     const all = t.includes('*');
     if (all || t.includes('kv_cfg') || t.includes('profile')) loadCfg();
-    if (all || t.includes('vault_items')) { loadEntRoles(); if (st.unl.val && !isG() && can(P.VS)) loadPhotos(); }
+    if (all || t.includes('vault_items')) {
+      loadEntRoles();
+      if (!isG() && can(P.VS)) {
+        if (st.unl.val) loadPhotos();
+        Q(`SELECT COUNT(*) AS n FROM vault_items WHERE kind='meal_photo'`).then(r => (st.mpCnt.val = +(r[0]?.n) || 0));
+      }
+    }
     if (all || t.includes('sessions')) checkEvo();
   });
   events.on('vault:backup', exportBackup);
@@ -1528,6 +1643,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
       { kind: 'widget', id: 'guest-welcome', title: 'Welcome', prio: 0, hiddenWhenEmpty: true, render: renderWelcome },
       { kind: 'tab', id: 'vault-photos', pillar: 'Body/More', title: 'Photos', render: renderPhotos },
       { kind: 'action', id: 'vault-plans-cmd', title: 'Plans, Licenses & Access', run: () => openPaywall({ cap: 'opt-in:pro-lab', src: 'cmd_palette' }) },
+      { kind: 'action', id: 'vault-meal-cmd', title: 'Snap Meal (Vision Capture)', run: () => gateCap('opt-in:studio', { src: 'cmd_palette' }, () => events.emit('cv:meal')) },
       { kind: 'action', id: 'vault-guest-cmd', title: 'Guest Preview (Cloak My Vault)', run: () => (isG() ? exitGuest(false) : enterGuest(st.per.val)) },
       { kind: 'action', id: 'vault-setup-cmd', title: 'Run Day-0 Profile Setup', run: () => openDay0(true) },
       { kind: 'action', id: 'vault-backup-cmd', title: 'Backup', run: exportBackup }
