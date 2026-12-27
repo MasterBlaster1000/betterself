@@ -1,8 +1,8 @@
 /**
  * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
  * UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
- * (Quiet Hours Enforcement & Conflict Resolution), and 5-channel Smart Notification
- * Delivery & Adaptive JITAI Action Relay router.
+ * (Quiet Hours Enforcement & Conflict Resolution), 5-channel Smart Notification
+ * Delivery router, and Adaptive JITAI Reminder Engine (`ctx.jitai`).
  *
  * - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title`
  *   and `localStorage.ui_theme` (`colorScheme`), ingests `?view=`, `?act=`, and `#share=` URL payloads,
@@ -12,7 +12,9 @@
  *   Proxy, reactive `capabilities` pack registry, microtask-coalesced `db:changed` EventTarget bus,
  *   per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `audio.ramp`, `defer`),
  *   lazy trigger-stub mounting via `window.pocketPlug`, `ctx.sched` (`plan`, `planBatch`, `rippleMissed`,
- *   `notify`, `quietBounds`), and unified `ctx.notify` (`send`, `schedule`, prefix-aware `cancel`, `flushQueue`).
+ *   `notify`, `quietBounds`), unified `ctx.notify` (`send`, `schedule`, prefix-aware `cancel`, `flushQueue`),
+ *   and `ctx.jitai` (`propose`, `record`, `setCfg`, `reset`, `cfg`, `state`) enforcing Behavioral Telemetry,
+ *   Snooze Shifting, Fatigue Throttling, Contextual Gates, and a Global Anti-Fatigue Cap.
  * - Renders the 5-pillar navigation dock (`Home`, `Train` + built-in Agenda view, `Sleep`, `Recovery`,
  *   `Body/More`), enforces the max-6 Home widget budget persisted in `localStorage.home_widgets`, and
  *   provides focus-restoring `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and
@@ -21,7 +23,8 @@
  *   `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
  *   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`, `ramp`),
  *   Flexible Scheduler (virtual `prio: 0` Quiet Hours spans, 3-tier gap/displacement/readiness-elastic
- *   conflict solver + 1-tap clash sheet), and Smart Notification Policy Gate + Action Relay.
+ *   conflict solver + 1-tap clash sheet), Smart Notification Policy Gate + Action Relay, and deterministic
+ *   JITAI Policy Arbiter (`daily_bio` `kind='jitai'` telemetry + `kv_cfg` `jitai_cfg`/`jitai_state`).
  * - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache`
  *   and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links
  *   on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains
@@ -258,7 +261,7 @@ const openDlg = (cls, node, opts = {}) => {
 const ui = {
   modal: (node, opts) => openDlg('pk-modal', node, opts),
   sheet: (node, opts) => openDlg('pk-sheet', node, opts),
-  toast(msg, undoFn, ms = 4000) {
+  toast(msg, undoFn, ms = 4000, actionLabel = 'Undo') {
     if (toastMap.has(msg)) {
       const cur = toastMap.get(msg);
       clearTimeout(cur.t);
@@ -270,7 +273,7 @@ const ui = {
       clearTimeout(oldV.t); oldV.el.remove(); toastMap.delete(oldK);
     }
     const dismiss = () => { const r = toastMap.get(msg); if (r) { clearTimeout(r.t); r.el.remove(); toastMap.delete(msg); } };
-    const el = h.div({ class: 'pk-toast' }, h.span(msg), undoFn ? h.button({ onclick: () => { dismiss(); undoFn(); } }, 'Undo') : null);
+    const el = h.div({ class: 'pk-toast' }, h.span(msg), undoFn ? h.button({ onclick: () => { dismiss(); undoFn(); } }, actionLabel) : null);
     toastMap.set(msg, { el, t: setTimeout(dismiss, ms) });
     toastHost.append(el);
   },
@@ -436,6 +439,9 @@ const dayIso = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const addDays = (iso, d) => new Date(Date.parse(iso + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10);
 const fmtM = m => m == null ? '--:--' : `${String((m / 60) | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const parseJson = (s, d = {}) => typeof s === 'string' ? (() => { try { return JSON.parse(s); } catch { return d; } })() : (s ?? d);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const circDiffM = (a, b) => { const d = ((a - b + 720) % 1440 + 1440) % 1440 - 720; return d; };
+const nextTsForMin = m => { const d = new Date(); d.setHours((m / 60) | 0, m % 60, 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); };
 
 const DEF_NOTIF = {
   ch: { inapp: 1, web: 1, native: 1, mesh: 1 },
@@ -467,7 +473,7 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBound
   const dispatch = async n => {
     const c = cfg(), vis = document.visibilityState === 'visible';
     if (vis && c.ch.inapp && !n.forceNative) {
-      ui.toast(`${n.title}${n.body ? ' — ' + n.body : ''}`, n.undo, n.ttlMs || 4500);
+      ui.toast(`${n.title}${n.body ? ' — ' + n.body : ''}`, n.undo, n.ttlMs || 4500, n.undoLabel);
       if (n.prio === 'urgent' || n.cat === 'alarm') {
         audio.duck(600); audio.beep(880, 140);
         if (state.phoneId) mesh.rpc('haptics', 'impact', ['HEAVY']).catch(() => {});
@@ -497,9 +503,9 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBound
     const c = cfg(), day = dayIso(), urgent = n.prio === 'urgent' || n.cat === 'alarm';
     if (c.dnd && !urgent) return false;
     if (n.dedupKey && log.some(e => e.k === n.dedupKey)) return false;
-    if (!urgent && n.cat === 'nudge') {
+    if (!urgent && n.cat === 'nudge' && !n.jitaiManaged) {
       if (activeSession()) return false;
-      const ctxFlags = state.dailyReadiness?.ctx || [];
+      const ctxFlags = [].concat(state.dailyReadiness?.ctx || []);
       if (ctxFlags.includes('race')) return false;
       if (!n.gentle && ctxFlags.some(k => /^(illness|injury|travel)$/.test(k))) return false;
       if (log.filter(e => e.d === day && e.c === 'nudge').length >= c.dailyCap) return false;
@@ -566,6 +572,195 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBound
   document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.clearAppBadge?.().catch(() => {}); });
 
   return { send, schedule, cancel, flushQueue, hydrate };
+};
+
+const DEF_JITAI = {
+  capDay: 2, minGapMin: 180, quietStart: 1320, quietEnd: 420,
+  customQuiet: false, paused: false, fired: { day: '', n: 0, ts: 0 }
+};
+const JITAI_COOLS = [0, 0, 1, 3, 7];
+const JITAI_ACTIONS = [
+  { id: 'DONE', title: 'Done' },
+  { id: 'SNOOZE', title: 'Snooze +15m' },
+  { id: 'DISMISS', title: 'Dismiss' }
+];
+const NORM_JITAI_ACT = { DONE: 'acted', SNOOZE: 'snoozed', DISMISS: 'dismissed', acted: 'acted', snoozed: 'snoozed', dismissed: 'dismissed', expired: 'expired' };
+
+const createJitai = ({ db, state, ui, notify, events, clock, getQuietBounds }) => {
+  let cfg = { ...DEF_JITAI, fired: { ...DEF_JITAI.fired } }, mem = {}, lastExpMin = -1;
+  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const syncState = () => { state.jitaiCfg = { ...cfg, fired: { ...cfg.fired } }; state.jitaiState = { ...mem }; };
+  const setPassive = (id, entry) => {
+    const next = { ...(state.jitaiPassive || {}) };
+    entry ? (next[id] = entry) : delete next[id];
+    state.jitaiPassive = next;
+  };
+  const quietWin = () => (!cfg.customQuiet && getQuietBounds?.()) || [cfg.quietStart, cfg.quietEnd];
+
+  const persist = () => {
+    syncState();
+    return db.batch([
+      ['INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', ['jitai_cfg', JSON.stringify(cfg)]],
+      ['INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', ['jitai_state', JSON.stringify(mem)]]
+    ], ['jitai_internal']).catch(() => {});
+  };
+
+  const hydrate = async () => {
+    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('jitai_cfg','jitai_state')`).catch(() => []);
+    for (const { k, v } of rows) {
+      const p = parseJson(v, null);
+      if (k === 'jitai_cfg' && p) cfg = { ...DEF_JITAI, ...p, fired: { ...DEF_JITAI.fired, ...(p.fired || {}) } };
+      if (k === 'jitai_state' && p && typeof p === 'object') mem = p;
+    }
+    syncState();
+  };
+
+  const scheduleOs = (id, r, p, atTs) => notify.schedule({
+    id: `jitai:${id}`, at: atTs, cat: 'nudge', prio: p.prio || 'normal',
+    title: p.title, body: p.body || '', jitaiManaged: true,
+    bypassQuiet: !!p.allowMuted, group: `jitai:${id}`,
+    actionTypeId: 'JITAI_ACTIONS', actions: JITAI_ACTIONS
+  });
+
+  const record = async (id, rawAct, extra = {}) => {
+    if (!id) return;
+    const act = NORM_JITAI_ACT[rawAct] || rawAct;
+    const ts = Date.now(), m = nowMin();
+    const r = (mem[id] ||= { baseMin: extra.baseMin ?? m, shiftMin: 0, sSnz: 0, sDis: 0, coolUntil: 0, lastTs: 0, emaAct: null, nAct: 0 });
+    const lat = r.lastTs ? Math.round((ts - r.lastTs) / 1e3) : -1;
+
+    if (act === 'acted') {
+      r.sDis = 0; r.coolUntil = 0; r.sSnz = 0; r.pending = null;
+      r.nAct = (r.nAct || 0) + 1;
+      r.emaAct = r.emaAct == null ? m : (r.emaAct + Math.round(circDiffM(m, r.emaAct) * 0.3) + 1440) % 1440;
+      const target = (r.baseMin + r.shiftMin + 1440) % 1440;
+      const diff = circDiffM(r.emaAct, target);
+      if (r.nAct >= 3 && Math.abs(diff) > 15) r.shiftMin = clamp(r.shiftMin + Math.sign(diff) * 15, -120, 120);
+      notify.cancel(`jitai:${id}`);
+      setPassive(id, null);
+    } else if (act === 'snoozed') {
+      const snz = extra.snoozeMin || 15;
+      if (++r.sSnz >= 2) {
+        r.shiftMin = clamp(r.shiftMin + snz, -120, 120);
+        r.sSnz = 0;
+      }
+      if (r.lastSpec) {
+        const nextAt = ts + snz * 6e4;
+        r.pending = { ts: nextAt, title: r.lastSpec.title };
+        scheduleOs(id, r, r.lastSpec, nextAt);
+      }
+    } else if (act === 'dismissed' || act === 'expired') {
+      r.sDis = Math.min(4, (r.sDis || 0) + 1);
+      r.coolUntil = ts + JITAI_COOLS[r.sDis] * 864e5;
+      r.pending = null;
+      notify.cancel(`jitai:${id}`);
+      if (act === 'dismissed') setPassive(id, null);
+    }
+
+    await db.exec(
+      'INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,9)',
+      [dayIso(ts), 'jitai', `${id}:${ts}`, act === 'suppressed' || act === 'expired' ? -1 : lat, JSON.stringify({
+        act, shiftMin: r.shiftMin, localMin: m, reason: extra.reason || '',
+        ctx: [].concat(state.dailyReadiness?.ctx || []), ...extra
+      })],
+      ['daily_bio']
+    ).catch(() => {});
+    await persist();
+  };
+
+  const propose = async p => {
+    if (!p?.id || !p?.title) return false;
+    const ts = Date.now(), d = dayIso(ts), m = nowMin();
+    const baseMin = p.baseMin ?? (p.at ? (new Date(p.at).getHours() * 60 + new Date(p.at).getMinutes()) : m);
+    const r = (mem[p.id] ||= { baseMin, shiftMin: 0, sSnz: 0, sDis: 0, coolUntil: 0, lastTs: 0, emaAct: null, nAct: 0 });
+    r.baseMin = baseMin;
+    r.lastSpec = { title: p.title, body: p.body || '', prio: p.prio || 'normal', allowMuted: !!p.allowMuted };
+
+    if (cfg.fired.day !== d) cfg.fired = { day: d, n: 0, ts: 0 };
+    const [qs, qe] = quietWin();
+    const ctxFlags = [].concat(state.dailyReadiness?.ctx || []);
+    const active = !!(state.kineActive || state.cardioLive || state.strWid);
+    const ctxMute = active || (!p.allowMuted && ctxFlags.some(k => /^(illness|injury|race)$/i.test(k)));
+    const reason = cfg.paused ? 'paused'
+      : ctxMute ? 'context'
+      : (!p.scheduleOnly && !p.allowMuted && inQuietM(m, qs, qe)) ? 'quiet'
+      : ts < (r.coolUntil || 0) ? 'throttle'
+      : cfg.fired.n >= clamp(cfg.capDay ?? 2, 0, 4) ? 'cap'
+      : (cfg.fired.ts && ts - cfg.fired.ts < (cfg.minGapMin ?? 180) * 6e4) ? 'gap'
+      : (p.ctxGate && !p.ctxGate(state)) ? 'gate' : '';
+
+    if (reason) {
+      setPassive(p.id, { id: p.id, title: p.title, body: p.body || '', ts, reason, action: p.action });
+      await record(p.id, 'suppressed', { reason, baseMin });
+      return false;
+    }
+
+    const effMin = (baseMin + r.shiftMin + 1440) % 1440;
+    const effAt = p.at ? (p.at + r.shiftMin * 6e4) : nextTsForMin(effMin);
+    r.lastTs = ts;
+    r.pending = { ts: p.scheduleOnly ? effAt : ts, title: p.title };
+    cfg.fired.n++;
+    cfg.fired.ts = ts;
+    await persist();
+
+    const silent = (r.sDis || 0) >= 4 || p.channel === 'silent';
+    if (silent) {
+      setPassive(p.id, { id: p.id, title: p.title, body: p.body || '', ts, reason: 'demoted', action: p.action });
+      return true;
+    }
+    setPassive(p.id, null);
+    if (p.scheduleOnly) {
+      await scheduleOs(p.id, r, p, effAt);
+    } else if (document.visibilityState === 'visible') {
+      ui.toast(`${p.title}${p.body ? ' — ' + p.body : ''}`, () => record(p.id, 'snoozed', { snoozeMin: 15 }), 6000, 'Snooze +15m');
+    } else {
+      await notify.send({
+        id: `jitai:${p.id}`, cat: 'nudge', prio: p.prio || 'normal',
+        title: p.title, body: p.body || '', jitaiManaged: true,
+        bypassQuiet: !!p.allowMuted, actionTypeId: 'JITAI_ACTIONS', actions: JITAI_ACTIONS
+      });
+    }
+    return true;
+  };
+
+  clock.on(now => {
+    const curMin = (now / 6e4) | 0;
+    if (curMin === lastExpMin) return;
+    lastExpMin = curMin;
+    for (const [id, r] of Object.entries(mem)) {
+      if (r?.pending?.ts && now - r.pending.ts >= 72e5) {
+        r.pending = null;
+        record(id, 'expired', { auto: true });
+      }
+    }
+  });
+
+  events.on('native:action', d => {
+    if (!d) return;
+    const rawId = d.id || d.notificationId || '';
+    const isJitai = d.kind === 'jitai' || (typeof rawId === 'string' && rawId.startsWith('jitai:'));
+    if (!isJitai) return;
+    const id = typeof rawId === 'string' ? rawId.replace(/^jitai:/, '') : d.id;
+    const act = d.act || d.actionId || d.action;
+    if (id && act) record(id, act, { snoozeMin: d.snoozeMin || 15, fromNative: true });
+  });
+  events.on('training:load', () => record('workout', 'acted', { auto: true }));
+  events.on('backup:restored', hydrate);
+  events.on('db:changed', tags => { if (tags.includes('*')) hydrate(); });
+
+  const setCfg = async next => {
+    cfg = { ...cfg, ...(next || {}) };
+    if (next?.capDay != null) cfg.capDay = clamp(+next.capDay, 0, 4);
+    await persist();
+  };
+  const reset = async () => {
+    for (const id of Object.keys(mem)) notify.cancel(`jitai:${id}`);
+    mem = {};
+    state.jitaiPassive = {};
+    await persist();
+  };
+
+  return { propose, record, setCfg, reset, hydrate, get cfg() { return cfg; }, get state() { return mem; } };
 };
 
 const createSched = ({ db, state, ui, events, getNotify }) => {
@@ -650,13 +845,11 @@ const createSched = ({ db, state, ui, events, getNotify }) => {
     const busy = buildBusy(dayRows);
     const pref = item.start_m ?? Math.max(minM, qe);
 
-    // 1. Same-day gap slide (gated by readiness/muscle check unless forced)
     if (opts.forceDay || dayReady(day, flex, dayRows)) {
       const { best } = findGap(busy, minM, maxM, dur_m, pref);
       if (best !== null) return { day, start_m: best, dur_m, displaced: [], shifted: best !== item.start_m };
     }
 
-    // 2. Priority displacement cascade (bounded depth = 3)
     if (depth < 3) {
       const victims = dayRows.filter(r => (r.prio ?? 2) > prio && r.start_m != null)
         .sort((a, b) => (b.prio ?? 2) - (a.prio ?? 2));
@@ -675,7 +868,6 @@ const createSched = ({ db, state, ui, events, getNotify }) => {
       }
     }
 
-    // 3. Readiness-aware elastic day shift across +1..+shiftD
     if (shiftD > 0) {
       const cands = [];
       for (let d = 1; d <= shiftD; d++) {
@@ -862,6 +1054,7 @@ const createSched = ({ db, state, ui, events, getNotify }) => {
 let sched;
 const notify = createNotify({ db, state, ui, audio, mesh, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
 sched = createSched({ db, state, ui, events, getNotify: () => notify });
+const jitai = createJitai({ db, state, ui, notify, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
 
 const facetsList = vState([sched.agendaFacet()]), loaded = new Map(), stubs = new Map(), manifestMods = new Map();
 const armTriggers = entry => {
@@ -880,6 +1073,10 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
   const scopedCtx = Object.freeze({
     van, state, capabilities, signal, defer, db, assets, mesh, share, ui, notify,
+    jitai: {
+      propose: jitai.propose, record: jitai.record, setCfg: jitai.setCfg, reset: jitai.reset,
+      get cfg() { return jitai.cfg; }, get state() { return jitai.state; }
+    },
     sched: { plan: sched.plan, planBatch: sched.planBatch, rippleMissed: sched.rippleMissed, notify: sched.notify, quietBounds: sched.quietBounds },
     audio: bindAudio(defer),
     clock: bindClock(signal),
@@ -972,6 +1169,7 @@ const renderShell = title => {
       const cfg = homeCfg.val || { order: allW.map(w => w.id), hidden: allW.slice(5).map(w => w.id) };
       const ordered = [...allW].sort((a, b) => ((cfg.order.indexOf(a.id) + 1) || 999) - ((cfg.order.indexOf(b.id) + 1) || 999));
       const active = ordered.filter(w => !cfg.hidden.includes(w.id)).slice(0, 6);
+      const passive = Object.values(state.jitaiPassive || {});
       const move = (id, dir) => {
         const ord = ordered.map(w => w.id), i = ord.indexOf(id), j = i + dir;
         if (j < 0 || j >= ord.length) return;
@@ -984,6 +1182,13 @@ const renderShell = title => {
         saveHome({ order: ordered.map(w => w.id), hidden: isHid ? cfg.hidden.filter(x => x !== id) : [...cfg.hidden, id] });
       };
       return h.main({ class: 'pk-main' },
+        passive.length ? h.section({ class: 'pk-card', style: 'display:grid;gap:6px' },
+          ...passive.map(n => h.div({ style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
+            h.span({ style: 'margin-right:auto;font-size:13px' }, `${n.title}${n.body ? ' · ' + n.body : ''}`),
+            h.button({ onclick: () => jitai.record(n.id, 'acted') }, 'Done'),
+            h.button({ onclick: () => jitai.record(n.id, 'dismissed') }, '×')
+          ))
+        ) : null,
         ...active.map(w => h.section({ class: 'pk-card' }, safeRender(w))),
         allW.length ? h.details({ class: 'pk-card' },
           h.summary('Customize Home Widgets'),
@@ -1042,7 +1247,7 @@ const renderShell = title => {
   add(root, renderShell(document.title));
   connectMesh();
   await db.batch(SCHEMA.map(sql => [sql, []]), ['schema']);
-  await Promise.all([notify.hydrate(), sched.hydrate()]);
+  await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
 
   for (const m of manifest.modules || []) {
     manifestMods.set(m.path, m);
