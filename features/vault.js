@@ -1,15 +1,15 @@
 /**
-* @fileoverview Vault, Identity, Master Profile & Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder (including BF% provenance, intake/fluid logs & energy_cfg), Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter (with Nutrition & Energy Balance block).
+* @fileoverview Vault, Identity, Master Profile & Day-0 Staged Onboarding, 30d Persona Evolution Refresh, Unified Cross-Platform Entitlements, Cryptographic RBAC, Contextual Paywall & 3-Tier Pricing Localization, W3C WebAuthn Level 3 Passkeys (PRF HKDF key derivation & Signal API), OAuth 2.0 PKCE/Native SSO (Google, Sign in with Apple), Guest Preview Privacy Cloak & 45-Day Correlated Biophysical Seeder (including BF% provenance, intake/fluid logs, nutrition plan/pantry/adherence, `nutri_cfg` & `energy_cfg`), Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, Passkey/PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter (with Nutrition, Meal Plan Adherence & Energy Balance block).
 * - Manages the version-1 Master Profile (`kv_cfg('profile')`, `state.profile`, `ctx.profile`), launches a 2-step (<20s) Day-0 onboarding modal when `!state.profile.persona` (Persona, Units, optional 60d wearable backfill, skippable birth year + equipment preset with `'day0'` provenance and Tanaka `'default'` HRmax bootstrap), exposes a collapsible `"Master Profile"` editor with provenance badges (`wearable`/`passive`/`manual`/`jit`/`day0`/`default`), and monitors 30d+ session history on `db:changed` (`sessions`) to trigger `ctx.profile.propose('persona', ...)` when >35% of recent sessions fall outside the current persona focus.
 * - Verifies offline cryptographic `pck1.<claims>.<sig>` capability grants (`Ed25519` / `ECDSA P-256` against `#app` `entitlementPubKey`) and StoreKit 2 / Google Play Billing companion transactions in `vault_items(kind='grant')`, computes P2P CRDT grant unions with offline grace windows (`exp + grace`), ingests `#grant=` / `#role=` URL hashes, and preserves ethical downgrade data sovereignty (local SQLite history, Store-ZIP backups, and clinician reports remain permanently free).
 * - Enforces bitmask Role-Based Access Control (`owner`, `coach`, `clinician_ro`, `member`, `guest`) across vault UI and write actions, and mints/revokes WebCrypto-signed time-boxed `clinician_ro` (free) and `coach` (`role:mint` gated) delegation links stored in `vault_items(kind='role')`.
 * - Hosts the non-hostile Contextual Paywall Sheet (`paywall:open`) with Workout-Active Immunity (`cardioActive` / `kineActive` / `strWid`), 24-hour soft-teaser snoozing (`kv_cfg('paywall_snooze')`), offline `pck1` license redemption, and 3-tier localized pricing: (1) native StoreKit 2 / Play Billing storefront RPC (`billing.catalog`/`purchase`/`restore` with `allowExternalLink` compliance), (2) 7-day cached Web Merchant-of-Record PPP/VAT quote (`kv_cfg('price_quote')`), and (3) offline deterministic 12-currency `Intl` timezone/locale PPP estimation.
 * - Manages offline-verifiable WebAuthn L3 Passkeys (`kv_cfg('auth_creds')`) with local ECDSA P-256 assertion checks, `prf` HKDF-SHA256 derivation of in-memory AES-GCM-256 vault keys and optional deterministic Trystero room secrets, Conditional UI autofill, and Signal API credential hygiene, paired with Google & Sign in with Apple OAuth 2.0 PKCE / native `companion.js` SSO (`kv_cfg('auth_session'/'auth_tokens_enc')`, `state.auth`, `auth:changed`).
-* - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition (tagged `bfSrc:'CONSUMER_BIA'`), daily food/fluid intake logs, 12-muscle soreness data, canonical `kv_cfg('profile')`, and `kv_cfg('energy_cfg')`.
-* - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
+* - Integrates Guest Preview Mode (`ctx.guest`, `ctx.prefs`, `guest:changed`) for unpaired cold-start onboarding (`guest.autoOfferUnpaired`) and 1-tap owner Vault Privacy Cloaking: zeroes unlocked PIN/PRF/RBAC secrets and photo object URLs on transition, cloaks billing/credentials and the Photo Vault with interactive placeholder silhouette comparison cards, and seeds 45 days of statistically coupled AR(1) HRV/sleep, 320s research/75s ectopic R-R traces, 5.25 km loop GPS tracks, multi-sport sessions, progressive strength sets, steps, body composition (tagged `bfSrc:'CONSUMER_BIA'`), daily food/fluid intake & nutrition plan adherence logs, expiring pantry items, batch-cook/leftover/locked meal schedule slots, 12-muscle soreness data, canonical `kv_cfg('profile')`, `kv_cfg('nutri_cfg')`, and `kv_cfg('energy_cfg')`.
+* - Surfaces Trystero room pairing (plus 1-tap PRF room-key derivation), manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, entitlement-aware opt-in pack toggles (`window.pocketPlug.togglePack`, dynamically including `opt-in:nutrition` when declared as opt-in in `#app`), and 4 one-tap athlete persona presets updating packs and `ctx.prefs` (`home_widgets`).
 * - Embeds collapsible `"Smart Reminders (JITAI)"`, `"Notifications"`, and `"Quiet Hours & Scheduling"` panels configuring JITAI caps/cooldowns/resets, 5-channel delivery toggles, DND override, `"Send Test Alert"` via `ctx.notify`, Quiet Hours & Sleep Window auto-sync, gap buffers, conflict shifting, critical bypasses, and missed-workout rippling via `ctx.sched`.
 * - Secures progress photos (`vault_items` `kind='photo'`) behind owner RBAC (`VAULT_SEC`), Passkey PRF unlock, native companion biometric Keychain unlock, or fallback SHA-256 PIN (`kv_cfg('pin_hash')`) with destructive PIN-reset purge, client-side WebP EXIF/GPS stripping, CSS `clip-path` comparison slider, and opt-in backup manifest toggle (`privacy.photoBackup`).
-* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (excluding `auth_tokens_enc`, `rbac_keypair`, and `active_role_sess`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries (including Nutrition & Energy Balance reading `kv_cfg('energy_cfg')` + trailing `daily_bio(kind='intake')` and upcoming `race`/`taper` milestones from `schedule`) as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps (including canonical nutrition recipes, pantry stock, meal plans, and `nutri_cfg`; excluding `auth_tokens_enc`, `rbac_keypair`, and `active_role_sess`) and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently, and exports 30–90d read-only clinician summaries (including Nutrition, Meal Plan Adherence/Budget/Banking & Energy Balance reading `kv_cfg('energy_cfg')`, `kv_cfg('nutri_cfg')`, trailing `daily_bio(kind='intake'|'nutrition')`, and upcoming `race`/`taper` milestones from `schedule`) as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
 * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, `sessionStorage.pk_oauth`, `ctx.prefs`, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, in-memory `CryptoKey`/PRF/RBAC secrets, closes active modals/sheets, revokes photo object URLs, and locks the gallery inside `dispose()` and on `guest:changed`.
  */
 export default function init(ctx) {
@@ -17,7 +17,9 @@ export default function init(ctx) {
   const { tags: h, state: vState } = van;
   const enc = new TextEncoder(), dec = new TextDecoder();
 
-  const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social'];
+  const HAS_NUTRI_PACK = !!config?.modules?.some(m => m.tier === 'opt-in:nutrition');
+  const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social', ...(HAS_NUTRI_PACK ? ['opt-in:nutrition'] : [])];
+  const DIET_LABELS = ['Omnivore', 'Pescatarian', 'Vegetarian', 'Vegan', 'Halal', 'Kosher', 'Gluten-Free', 'Dairy-Free'];
   const VALID_BF = new Set(['DXA', 'BODPOD', 'MULTI_FREQ_BIA']);
   const PERM = { READ_BIO: 1, READ_SESS: 2, WRITE_PLAN: 4, MESH_POST: 8, WRITE_OWN: 16, VAULT_SEC: 32 };
   const ROLE_MASK = { owner: 255, coach: 7, clinician_ro: 3, member: 9, guest: 1 };
@@ -73,7 +75,7 @@ export default function init(ctx) {
   const PERSONAS = {
     Runner: [[], ['readiness', 'cardio-recent', 'steps', 'cardio-load', 'sleep-scs']],
     'Strength Lifter': [[], ['readiness', 'strength-plan', 'muscle-readiness', 'steps', 'cardio-load']],
-    'Holistic Health': [[], ['readiness', 'steps', 'sleep-scs', 'kine-plan', 'body-trend']],
+    'Holistic Health': [HAS_NUTRI_PACK ? ['opt-in:nutrition'] : [], ['readiness', 'steps', 'sleep-scs', 'kine-plan', 'body-trend', 'nutrition-fuel']],
     'Power User': [PACKS, ['readiness', 'cardio-load', 'cardio-recent', 'strength-plan', 'steps', 'sleep-scs']]
   };
   const SILHOUETTES = [
@@ -167,6 +169,11 @@ export default function init(ctx) {
   const parseMin = hhmm => { const [hr, mn] = String(hhmm || '00:00').split(':').map(Number); return ((hr || 0) * 60 + (mn || 0)) % 1440; };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dlBlob = (blob, name) => { const a = h.a({ href: url(blob), download: name }); a.click(); };
+  const popcnt = n => { let c = 0, x = n >>> 0; while (x) { x &= x - 1; c++; } return c; };
+  const fmtCur = (amt, cur = 'USD') => {
+    try { return new Intl.NumberFormat(navigator.language || 'en-US', { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(amt); }
+    catch { return `${cur} ${Number(amt || 0).toFixed(2)}`; }
+  };
 
   const can = mask => {
     if (typeof ctxCan === 'function') return !!ctxCan(mask);
@@ -439,6 +446,7 @@ export default function init(ctx) {
     state.entitlements = { tier: planTier.val, caps: [...caps], exp: maxExp, inGrace: graceUsed, count: validCount };
 
     for (const p of PACKS) {
+      if (p === 'opt-in:nutrition') continue;
       if (capabilities.has(p) && !caps.has(p) && !(p === 'opt-in:social' && state.cohortId)) {
         await window.pocketPlug?.togglePack?.(p, false);
         capabilities.delete?.(p);
@@ -462,7 +470,7 @@ export default function init(ctx) {
   };
 
   const hasCap = cap => {
-    if (!cap || cap === 'core') return true;
+    if (!cap || cap === 'core' || cap === 'opt-in:nutrition') return true;
     if (isGuest()) return cap !== 'role:mint';
     if (cap === 'cohort:access' && (state.cohortId || entitledSet.val.has('opt-in:social') || entitledSet.val.has('role:mint'))) return true;
     return entitledSet.val.has(cap);
@@ -827,13 +835,22 @@ export default function init(ctx) {
         [day, 'steps', 'main', Math.round((isRunner ? 8900 : 7300) + rnd() * 5100), '{"src":"seed"}', 1]
       ]);
       const baseIn = (isRunner ? 2840 : 2620) - 120;
-      const kcalIn = Math.round(baseIn + (rnd() - 0.5) * 240 + (rest ? -120 : 80));
+      const planKcal = Math.round(baseIn + (rest ? -120 : 80));
+      const kcalIn = Math.round(planKcal + (rnd() - 0.5) * 240);
       const pG = 152, fG = 78, cG = Math.max(0, Math.round((kcalIn - 4 * pG - 9 * fG) / 4));
       const fibG = Math.round(Math.min(45, Math.max(22, (kcalIn / 1000) * 14)));
       stmts.push([
         `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
         [day, 'intake', 'food', kcalIn, JSON.stringify({ p: pG, f: fG, c: cG, fiber: fibG, is_complete_day: d !== -11 && d !== -23, items: [], src: 'seed' }), 1]
       ]);
+      if (d >= -13) {
+        const adh = Math.max(70, Math.min(100, Math.round(100 - (Math.abs(kcalIn - planKcal) / Math.max(1, planKcal)) * 100)));
+        const spend = +(12.5 + rnd() * 4.5).toFixed(2);
+        stmts.push([
+          `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
+          [day, 'nutrition', 'plan', planKcal, JSON.stringify({ p: pG, c: Math.max(0, Math.round((planKcal - 4 * pG - 9 * fG) / 4)), f: fG, fib: fibG, spend, currency: 'USD', bankedDelta: d === 0 ? -85 : 0, adherence: adh, src: 'seed' }), 1]
+        ]);
+      }
       stmts.push([
         `INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`,
         [day, 'intake', 'fluid', Math.round(2500 + (rest ? 0 : durMin * 8.3) + (rnd() - 0.5) * 250), JSON.stringify({ tempC: 21, rhPct: 50, src: 'seed' }), 1]
@@ -858,7 +875,14 @@ export default function init(ctx) {
     stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,?)`, [today, 'readiness', 'main', 84, '{"subj":4,"ctx":[],"src":"seed"}', 1]]);
     stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_iv_1', 'interval', '6x3m VO2 Cruise', 'quads,calves', 'none', '', '{"steps":"6x(180@4:Work,90@2:Rest)"}']]);
     stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_tpl_1', 'tpl', 'Upper / Lower Prime', 'quads,chest,lats', 'barbell,dumbbell', '', '{"sets":[["bb_flat_press",4,6],["bb_back_squat",4,5],["db_row",3,8]]}']]);
+    stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_pantry_1', 'pantry', 'Baby Spinach', '', '', '', JSON.stringify({ qty: 250, unit: 'g', expTs: now + 2 * 864e5, costPerUnit: 0.012, src: 'seed' })]]);
+    stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_pantry_2', 'pantry', 'Chicken Breast', '', '', '', JSON.stringify({ qty: 600, unit: 'g', expTs: now + 3 * 864e5, costPerUnit: 0.011, src: 'seed' })]]);
+    stmts.push([`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,swap_id,spec) VALUES(?,?,?,?,?,?,?)`, ['seed_pantry_3', 'pantry', 'Greek Yogurt', '', '', '', JSON.stringify({ qty: 500, unit: 'g', expTs: now + 5 * 864e5, costPerUnit: 0.008, src: 'seed' })]]);
     stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`, ['seed_sch_1', dayStr(1), isLifter ? 'strength' : 'cardio', isLifter ? 'seed_tpl_1' : 'seed_iv_1', '{"src":"seed"}']]);
+    stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`, ['seed_meal_0_0', today, 'meal', 'manual', JSON.stringify({ slot: 'breakfast', timeMin: 480, scale: 1, locked: false, batchMult: 1, prepMin: 10, label: 'Greek Yogurt Oat Bowl', kcal: 620, p: 42, c: 76, f: 16, fib: 10, cost: 3.4, src: 'seed' })]]);
+    stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`, ['seed_meal_0_1', today, 'meal', 'manual', JSON.stringify({ slot: 'dinner', timeMin: 1140, scale: 1.2, locked: false, batchMult: 2, prepMin: 25, label: 'Herb Chicken, Rice & Spinach Bowl', kcal: 840, p: 58, c: 92, f: 24, fib: 11, cost: 5.2, src: 'seed' })]]);
+    stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`, ['seed_meal_1_1', dayStr(1), 'meal', 'manual', JSON.stringify({ slot: 'lunch', timeMin: 780, scale: 1.2, locked: false, leftoverOf: 'seed_meal_0_1', batchMult: 1, prepMin: 0, label: 'Herb Chicken, Rice & Spinach Bowl (Leftover)', kcal: 840, p: 58, c: 92, f: 24, fib: 11, cost: 0, src: 'seed' })]]);
+    stmts.push([`INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`, ['seed_meal_3_2', dayStr(3), 'meal', 'manual', JSON.stringify({ slot: 'dinner', timeMin: 1170, scale: 1, locked: true, batchMult: 1, prepMin: 0, label: 'Friday Pizza (Dining Out)', kcal: 900, p: 36, c: 104, f: 36, fib: 6, cost: 18, src: 'seed' })]]);
 
     const seedProf = {
       v: 1,
@@ -890,8 +914,21 @@ export default function init(ctx) {
       tdee: isRunner ? 2840 : 2620, tdeeMode: 'adaptive', phaseStart: dayStr(-44),
       lastEval: dayStr(-7), pendingCheckIn: null
     };
+    const tKcal = isRunner ? 2800 : 2580, rKcal = tKcal - 200;
+    const seedNutri = {
+      aMask: 0, dMask: 1, eqMask: 0b10011111, excludedIngs: [],
+      slotMaxMin: { breakfast: 15, lunch: 25, dinner: 40, snack: 10 },
+      ifWindow: null,
+      targets: {
+        train: { kcal: tKcal, p: 152, c: Math.round((tKcal - 152 * 4 - 78 * 9) / 4), f: 78, fib: 36 },
+        rest: { kcal: rKcal, p: 152, c: Math.round((rKcal - 152 * 4 - 78 * 9) / 4), f: 78, fib: 34 }
+      },
+      freq: 3, prePostSnack: true, budget: 110, currency: 'USD',
+      themes: [0, 4, 0, 0, 0, 0, 0], variety: 0.35
+    };
     stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['profile', JSON.stringify(seedProf)]]);
     stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['energy_cfg', JSON.stringify(seedEnergy)]]);
+    stmts.push([`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)`, ['nutri_cfg', JSON.stringify(seedNutri)]]);
 
     await targetDb.batch(stmts, ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg', 'profile']);
   };
@@ -1486,11 +1523,11 @@ export default function init(ctx) {
   const buildClinicianHtml = async days => {
     if (!can(PERM.READ_BIO | PERM.READ_SESS)) throw new Error('Insufficient permissions for summary');
     const now = Date.now(), cutTs = now - days * 864e5, cutDay = new Date(cutTs).toISOString().slice(0, 10), today = new Date(now).toISOString().slice(0, 10);
-    const [bio, sess, schedRows, eCfgRows] = await Promise.all([
+    const [bio, sess, schedRows, cfgRows] = await Promise.all([
       db.query(`SELECT day,kind,key,val,meta FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cutDay]).catch(() => []),
       db.query(`SELECT day,sport,kind,dur_s,srpe,trimp,metrics FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => []),
       db.query(`SELECT day,kind,spec FROM schedule WHERE kind IN ('race','taper') AND day>=? ORDER BY day ASC`, [today]).catch(() => []),
-      db.query(`SELECT v FROM kv_cfg WHERE k='energy_cfg'`).catch(() => [])
+      db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('energy_cfg','nutri_cfg')`).catch(() => [])
     ]);
     const avg = arr => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) : '—';
     const medNum = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
@@ -1509,8 +1546,10 @@ export default function init(ctx) {
     const wkLoad = [...dayLoad.entries()].filter(([d]) => d >= new Date(now - 7 * 864e5).toISOString().slice(0, 10)).reduce((a, [, v]) => a + v, 0);
     const rowsHtml = sess.slice(0, 60).map(s => `<tr><td>${esc(s.day)}</td><td>${esc(s.sport || s.kind)}</td><td>${Math.round((s.dur_s || 0) / 60)}m</td><td>${(s.srpe || s.trimp || 0).toFixed(0)}</td></tr>`).join('');
 
-    let eCfg = null;
-    try { eCfg = eCfgRows[0]?.v ? JSON.parse(eCfgRows[0].v) : null; } catch {}
+    const cfgMap = Object.fromEntries(cfgRows.map(r => [r.k, r.v]));
+    let eCfg = null, nCfg = null;
+    try { eCfg = cfgMap.energy_cfg ? JSON.parse(cfgMap.energy_cfg) : null; } catch {}
+    try { nCfg = cfgMap.nutri_cfg ? JSON.parse(cfgMap.nutri_cfg) : null; } catch {}
     const etRaw = state.energyTarget;
     const et = etRaw && typeof etRaw === 'object' ? (etRaw.val ?? etRaw) : null;
     const cut14 = new Date(now - 13 * 864e5).toISOString().slice(0, 10);
@@ -1525,9 +1564,13 @@ export default function init(ctx) {
     });
     const complete14 = food14.filter(r => r.isComplete);
     const fluid14 = bio.filter(b => b.kind === 'intake' && b.key === 'fluid' && b.val != null && b.day >= cut14).map(r => Number(r.val) || 0);
+    const nutri14 = bio.filter(b => b.kind === 'nutrition' && b.val != null && b.day >= cut14).map(r => {
+      let m = {}; try { m = JSON.parse(r.meta || '{}'); } catch {}
+      return { day: r.day, key: r.key, kcal: Number(r.val) || 0, ...m };
+    });
 
     let nutrHtml = '';
-    if (eCfg || et || food14.length || fluid14.length) {
+    if (eCfg || et || food14.length || fluid14.length || nCfg || nutri14.length) {
       let lbm = {};
       try { lbm = lastBody?.meta ? JSON.parse(lastBody.meta) : {}; } catch {}
       const bfOk = Number(lbm.bf) > 0 && VALID_BF.has(lbm.bfSrc);
@@ -1584,6 +1627,30 @@ export default function init(ctx) {
         : '—';
       const avgIn = complete14.length ? `${Math.round(complete14.reduce((s, r) => s + r.kcal, 0) / complete14.length)} kcal/d` : '—';
       const avgFluid = fluid14.length ? `${Math.round(fluid14.reduce((a, b) => a + b, 0) / fluid14.length)} ml/d` : '—';
+
+      let planRowHtml = '';
+      if (nCfg || nutri14.length) {
+        const plan14 = nutri14.filter(r => r.key === 'plan');
+        const pSrc = plan14.length ? plan14 : nutri14;
+        let adhVals = pSrc.map(r => Number(r.adherence)).filter(Number.isFinite);
+        if (!adhVals.length && pSrc.length && complete14.length) {
+          const byDay = new Map(complete14.map(r => [r.day, r.kcal]));
+          adhVals = pSrc.filter(r => byDay.has(r.day) && r.kcal > 0).map(r => Math.max(0, Math.round(100 - (Math.abs(byDay.get(r.day) - r.kcal) / r.kcal) * 100)));
+        }
+        const curCode = pSrc[pSrc.length - 1]?.currency || nCfg?.currency || 'USD';
+        const wkSpend = pSrc.filter(r => r.day >= cut7).reduce((s, r) => s + (Number(r.spend) || 0), 0);
+        const lastBank = pSrc.length ? Number(pSrc[pSrc.length - 1].bankedDelta) : 0;
+        const diets = nCfg?.dMask ? DIET_LABELS.filter((_, i) => (nCfg.dMask & (1 << i)) !== 0) : [];
+        const aCnt = nCfg?.aMask ? popcnt(nCfg.aMask) : 0;
+        const parts = [];
+        if (adhVals.length) parts.push(`14d adherence ${Math.round(adhVals.reduce((a, b) => a + b, 0) / adhVals.length)}% (${adhVals.length}d)`);
+        if (wkSpend > 0 || nCfg?.budget) parts.push(`7d spend ${fmtCur(wkSpend, curCode)}${nCfg?.budget ? ` / ${fmtCur(nCfg.budget, curCode)} budget` : ''}`);
+        if (Number.isFinite(lastBank) && lastBank !== 0) parts.push(`calorie bank ${lastBank > 0 ? '+' : ''}${Math.round(lastBank)} kcal`);
+        if (diets.length || aCnt) parts.push(`${diets.join(', ') || 'Standard'}${aCnt ? ` · ${aCnt} allergen${aCnt === 1 ? '' : 's'} excluded` : ''}`);
+        if (nCfg?.variety != null) parts.push(nCfg.variety < 0.7 ? 'Batch-prep mode' : 'High-variety mode');
+        planRowHtml = `<tr><th>Meal Plan &amp; Adherence</th><td>${esc(parts.join(' · ') || 'Configured')}</td></tr>`;
+      }
+
       nutrHtml = `<h2>Nutrition &amp; Energy Balance</h2><div class="grid">
 <div class="box"><b>TDEE (${modeLbl})</b><br>${tdeeVal ?? '—'} kcal/d · ${goalLbl}${esc(pendTxt)}</div>
 <div class="box"><b>BMR Model</b><br>${modelLbl}</div>
@@ -1591,6 +1658,7 @@ export default function init(ctx) {
 <div class="box"><b>14d Adaptive Trend</b><br>${esc(obsTdeeTxt)}</div>
 </div><table><tbody>
 <tr><th>Macro &amp; Fiber Targets</th><td>${esc(macroTxt)}</td></tr>
+${planRowHtml}
 <tr><th>Hydration Target</th><td>${esc(fluidTxt)} · 14d logged avg: ${esc(avgFluid)}</td></tr>
 <tr><th>Anti-Double-Count Policy</th><td>Wearable active kcal excluded from TDEE multiplier</td></tr>
 </tbody></table>`;
@@ -1637,7 +1705,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
 
   const togglePackGated = p => {
     if (capabilities.has(p)) return window.pocketPlug?.togglePack?.(p, false);
-    if (isGuest()) return window.pocketPlug?.togglePack?.(p, true);
+    if (isGuest() || p === 'opt-in:nutrition') return window.pocketPlug?.togglePack?.(p, true);
     const reqCap = p === 'opt-in:social' && state.cohortId ? 'cohort:access' : p;
     gateCap(reqCap, { src: 'vault_pack' }, () => window.pocketPlug?.togglePack?.(p, true));
   };
@@ -2014,7 +2082,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
       return h.div({ style: 'display:grid;gap:6px' },
         h.small(state.phoneId
           ? 'Temporarily cloak your live vault, credentials, and progress photos behind a 45-day sandbox before handing your device to a coach or friend.'
-          : 'Launch a 45-day multi-sport, AR(1) HRV/sleep, GPS PB, and 12-muscle recovery sandbox in RAM.'),
+          : 'Launch a 45-day multi-sport, AR(1) HRV/sleep, GPS PB, nutrition planner, and 12-muscle recovery sandbox in RAM.'),
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
           h.select({ onchange: e => { pickedPersona.val = e.target.value; } },
             ...Object.keys(PERSONAS).map(k => h.option({ value: k, selected: pickedPersona.val === k }, k))
