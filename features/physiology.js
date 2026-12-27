@@ -1,16 +1,16 @@
 /**
- * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, and Adaptive JITAI Reminder Engine cartridge.
+ * @fileoverview Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms & Wake-Window Policy, body composition, steps, 12-muscle recovery, Adaptive JITAI Reminder Engine, and Flexible Scheduling integration cartridge.
  *
- * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (`state.dailyReadiness` with illness/injury/travel/taper/race overrides and `+0.35 SD` luteal phase adjustment), 3-tier cross-modality load (`state.cardioLoad`: weekly/WHO, 7d/28d EWMA, `opt-in:pro-lab` 60d z-score SVG & raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
- * - Embeds the zero-expansion Adaptive JITAI Reminder Engine (`kv_cfg('jitai_model')`), unifying 7 context-gated rules (`hrv_am`, `caff_cut`, `train_win`, `step_gap`, `wind_down`, `recover_post`, `deload_guard`) with Beta-Bernoulli UCB + circular hour-affinity learning, passive SQLite outcome attribution, exponential annoyance backoff, active-session/circadian/life-context suppression, an inline Home Readiness nudge slot + settings drawer, and self-canceling 24h local notification scheduling (`jitai_*`).
+ * - Computes strictly partitioned `(metric:method)` HRV baselines (`state.hrvReadiness`: 7d mean/CV, 60d SWC, 14d calibration gate cleared immediately by backfill), 5-signal daily readiness (`state.dailyReadiness` with illness/injury/travel/taper/race overrides, `+0.35 SD` luteal phase adjustment, and soft reschedule suggestions via `ctx.sched` during illness/injury/low-readiness states), 3-tier cross-modality load (`state.cardioLoad`: weekly/WHO, 7d/28d EWMA, `opt-in:pro-lab` 60d z-score SVG & raw bio-ledger), and 28d-gated lag-1 AR(1)-prewhitened Fisher-z + Benjamini-Hochberg FDR insights (`state.loadInsights`).
+ * - Embeds the zero-expansion Adaptive JITAI Reminder Engine (`kv_cfg('jitai_model')`), unifying 7 context-gated rules (`hrv_am`, `caff_cut`, `train_win`, `step_gap`, `wind_down`, `recover_post`, `deload_guard`) with Beta-Bernoulli UCB + circular hour-affinity learning, passive SQLite outcome attribution, exponential annoyance backoff, active-session/Quiet-Hours/life-context suppression, an inline Home Readiness nudge slot + settings drawer, and Quiet-Hours-gated local notification scheduling (`ctx.sched.notify`).
  * - Integrates Smart Alarms & Wake-Window Policy (`kv_cfg('sleep_prefs').alarm`): circular `atan2` SCS jetlag guardrails ("Bridge Wake"), automatic wind-down anchoring, life-context overrides (`race`/`travel` strict deadline lock, `illness`/sleep-debt "Recovery Shift"), anti-inertia snooze caps, native `notify.alarmSync` OS scheduling, degraded Web Nightstand fallback (`ble:hr` + `DeviceMotionEvent` arousal + `ctx.audio.ramp` + hard deadline), and closed-loop `alarm:dismiss` wake-time auto-fill into `daily_bio`.
  * - Provides manual and CSV raw-R-R/summary HRV logging (`state.hrvMeta`) paired with a 60-day context-annotated baseline SVG and `hrv:inspect` triggers on rejected captures.
- * - Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps `<240m`), pre-sleep factors with automatic 3h late-workout cross-tagging, circular `atan2` Sleep Consistency Score (`state.sleepScs`), quiet-hours `state.sleepWindow` publishing, dynamic CBT-I guidance, and a bitmask bedroom checklist (`kv_cfg('sleep_prefs')`).
+ * - Implements the circadian sleep suite: modulo-1440 net duration logger (auto-tagging naps `<240m`), pre-sleep factors with automatic 3h late-workout cross-tagging, circular `atan2` Sleep Consistency Score (`state.sleepScs` publishing 7d circular `bedM`/`wakeM` for `ctx.sched.quietBounds` auto-sync), circadian wind-down (`bypassQuiet: false`) and consistent-wake (`bypassQuiet: true`) reminders routed through `ctx.sched.notify`, dynamic CBT-I guidance, and a bitmask bedroom checklist (`kv_cfg('sleep_prefs')`).
  * - Tracks body weight, BF%, LBM, and girths via non-alarmist 7-day rolling median sparklines, renders the Home CSS `conic-gradient` step ring and detail sheet (`kv_cfg('step_cfg')`), and renders a bilateral mirrored 12-muscle anatomy SVG driving active-lift highlights, tap-to-cycle soreness/hard-sets logging, 36–72h exponential recovery decay (`state.muscleReadiness`) with a 7-day calendar, guided cooldown timers, and an auto-opening (mutable) post-workout report sheet.
- * - Side effects: Reads/writes `daily_bio`, `sessions`, `schedule` (read), and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, `biometrics:daily`, and local `native:action` on web alarm dismiss, routes adaptive reminders & exact alarms via `ctx.notify` / `ctx.mesh.rpc('notify','alarmSync',...)`, and releases cooldown/nightstand timers, motion listeners, audio ramps, and wake locks in `dispose()`.
+ * - Side effects: Reads/writes `daily_bio`, `sessions`, `schedule` (via `ctx.sched`), and `kv_cfg`, emits `hrv:baseline-updated`, `hrv:inspect`, `biometrics:daily`, and local `native:action` on web alarm dismiss, routes circadian & adaptive reminders via `ctx.sched.notify` and exact alarms via `ctx.mesh.rpc('notify','alarmSync',...)`, and releases cooldown/nightstand timers, motion listeners, audio ramps, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, db, mesh, notify, audio, ui, clock, wake, events, defer } = ctx;
+  const { van, state, capabilities, db, mesh, notify, sched, audio, ui, clock, wake, events, defer } = ctx;
   const { tags: h, state: vState } = van;
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
@@ -54,6 +54,7 @@ export default function init(ctx) {
   const toMin = hhmm => { const [a, b] = String(hhmm || '00:00').split(':').map(Number); return normMin((a || 0) * 60 + (b || 0)); };
   const fmtMin = m => { const x = normMin(m); return `${String((x / 60) | 0).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
   const inMinWin = (m, s, e) => { const x = normMin(m), a = normMin(s), b = normMin(e); return a <= b ? (x >= a && x <= b) : (x >= a || x <= b); };
+  const schedNotify = req => (sched?.notify ? sched.notify(req) : notify?.schedule?.(req));
   const nextTs = minOfDay => {
     const m = normMin(minOfDay), d = new Date();
     d.setHours((m / 60) | 0, m % 60, 0, 0);
@@ -118,7 +119,7 @@ export default function init(ctx) {
   // Reactive snapshots
   const bioRows = vState([]), sessRows = vState([]), hrvKey = vState(''), activeMode = vState('recovery');
   const hrvSnap = vState({ keys: [], days: [], m7: 0, cv7: 0, m60: 0, sd60: 0, swc: [0, 0], calibrated: false, count: 0, rejected: [] });
-  const readySnap = vState({ score: 75, text: 'Building baseline', ctx: [], subj: null, lutealAdj: false });
+  const readySnap = vState({ score: 75, text: 'Building baseline', ctx: [], subj: null, lutealAdj: false, reschedOffer: null });
   const loadSnap = vState({ wkLoad: 0, whoMin: 0, ew7: 0, ew28: 0, ratio: 1, activeDays: 0, z60: [], ledger: [] });
   const insightSnap = vState({ ready: false, nMax: 0, takeaways: [], diag: [] });
   const sleepSnap = vState({
@@ -135,7 +136,8 @@ export default function init(ctx) {
   const coolRem = vState(0), coolStep = vState('');
 
   let coolClockOff = null, reportMute = false, computing = false;
-  let jitaiModel = initModel(), lastJitaiJson = '', lastQueueSig = '', lastAlarmSig = '';
+  let jitaiModel = initModel(), lastJitaiJson = '', lastQueueSig = '', lastAlarmSig = '', lastRemSig = '';
+  let reschedDismissDay = '', lastReschedSig = '';
   let nightClockOff = null, alarmStop = null, nightWake = null, motHandler = null;
   let nightHrBuf = [], nightMotHits = 0, nightSnoozeUntil = 0;
 
@@ -221,7 +223,34 @@ export default function init(ctx) {
     await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('jitai_model',?)`, [json], notifyTags).catch(() => {});
   };
 
-  const evaluateJitai = async ({ today, bio, sess, sched, sPrefs, bedMin, wakeMin, score, ctxFlags, jetlag, avgLat, hrvObj, todaySteps, stepTarget }) => {
+  const applySoftResched = async (items, swapRecovery = false) => {
+    const today = isoDay(), tomorrow = isoDay(Date.now() + 864e5);
+    if (sched?.plan) {
+      for (const it of items) {
+        const sp = jParse(it.spec, {});
+        await sched.plan({ ...it, day: tomorrow, spec: { ...sp, status: 'shifted', shiftedFrom: it.day } });
+      }
+      if (swapRecovery) {
+        await sched.plan({
+          id: `rec_swap_${today}`, day: today, start_m: items[0]?.start_m ?? null, dur_m: 20, prio: 3,
+          kind: 'recovery', tpl_id: null, spec: { title: 'Light Mobility / Recovery', status: 'planned', flex: { shiftD: 0 } }
+        });
+      }
+    } else if (sched?.rippleMissed) {
+      await sched.rippleMissed(today);
+    } else {
+      const stmts = items.map(it => {
+        const sp = { ...jParse(it.spec, {}), status: 'shifted', shiftedFrom: it.day };
+        return [`UPDATE schedule SET day=?,spec=? WHERE id=?`, [tomorrow, JSON.stringify(sp), it.id]];
+      });
+      if (stmts.length) await db.batch(stmts, ['schedule']);
+    }
+    reschedDismissDay = today;
+    ui.toast(swapRecovery ? 'Swapped today to light recovery & shifted workouts' : 'Planned workouts shifted via Flexible Scheduler');
+    recompute();
+  };
+
+  const evaluateJitai = async ({ today, bio, sess, schedRows, sPrefs, bedMin, wakeMin, qStart, qEnd, score, ctxFlags, jetlag, avgLat, hrvObj, todaySteps, stepTarget }) => {
     const now = Date.now(), dNow = new Date(now), nowMin = dNow.getHours() * 60 + dNow.getMinutes(), nowH = nowMin / 60;
     const model = { ...initModel(), ...jitaiModel, arms: { ...(jitaiModel.arms || {}) }, muted: [...(jitaiModel.muted || [])], pending: [...(jitaiModel.pending || [])] };
     if (model.sentDay !== today) { model.sentDay = today; model.sentCount = 0; }
@@ -254,7 +283,7 @@ export default function init(ctx) {
     model.pending = stillPending;
 
     const sessionLock = Boolean(state.kineActive || state.strWid || state.cardioLive);
-    const quietNow = inMinWin(nowMin, bedMin, wakeMin);
+    const quietNow = inMinWin(nowMin, qStart, qEnd);
     const raceMute = ctxFlags.includes('race'), illMute = ctxFlags.includes('illness') || ctxFlags.includes('injury');
     const windMin = sPrefs.wind ? toMin(sPrefs.wind) : normMin(bedMin - 60);
     const trainArm = model.arms.train_win || initArm();
@@ -263,7 +292,7 @@ export default function init(ctx) {
     const rules = [
       { id: 'hrv_am', win: [wakeMin, wakeMin + 90], atMin: wakeMin + 15, ok: !hasHrvToday },
       { id: 'caff_cut', win: [bedMin - 510, bedMin - 450], atMin: bedMin - 480, ok: (avgLat > 25 || bio.some(b => b.kind === 'factor' && String(b.key).startsWith('caffeine'))) && !hasCaffLate },
-      { id: 'train_win', win: [peakTrainMin - 90, peakTrainMin + 90], atMin: peakTrainMin, ok: score >= 70 && (sched.length > 0 || !latestTrain || (now - latestTrain.ts) >= 1728e5) && !hasTrainSince(Date.parse(today + 'T00:00:00Z')) },
+      { id: 'train_win', win: [peakTrainMin - 90, peakTrainMin + 90], atMin: peakTrainMin, ok: score >= 70 && (schedRows.length > 0 || !latestTrain || (now - latestTrain.ts) >= 1728e5) && !hasTrainSince(Date.parse(today + 'T00:00:00Z')) },
       { id: 'step_gap', win: [bedMin - 240, bedMin - 90], atMin: bedMin - 180, ok: todaySteps < stepTarget * 0.75 && score >= 55 },
       { id: 'wind_down', win: [windMin - 20, windMin + 40], atMin: windMin, ok: Boolean(sPrefs.rem || sPrefs.alarm?.enabled || jetlag > 45), body: jetlag > 45 ? `Social jetlag ${jetlag}m — anchor bedtime near ${fmtMin(bedMin)} to realign.` : JITAI_META.wind_down.body },
       { id: 'recover_post', win: hiTrainToday ? [((new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes()) + 30), ((new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes()) + 90)] : [0, 0], atMin: hiTrainToday ? (new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getHours() * 60 + new Date(hiTrainToday.ts + (hiTrainToday.dur_s || 0) * 1e3).getMinutes() + 35) : 0, ok: Boolean(hiTrainToday) && !hasRecToday },
@@ -301,7 +330,7 @@ export default function init(ctx) {
         .map(r => {
           const at = nextTs(r.atMin), arm = model.arms[r.id] || initArm();
           const hAt = normMin(r.atMin) / 60, sc = scoreRule(arm, JITAI_META[r.id].prio, hAt, model.n);
-          return { r, at, sc, quiet: inMinWin(r.atMin, bedMin, wakeMin) && r.id !== 'hrv_am', okTs: at >= (arm.nextTs || 0) };
+          return { r, at, sc, quiet: inMinWin(r.atMin, qStart, qEnd) && r.id !== 'hrv_am', okTs: at >= (arm.nextTs || 0) };
         })
         .filter(x => x.okTs && !x.quiet && x.sc >= 0.35)
         .sort((a, b) => b.sc - a.sc);
@@ -313,11 +342,12 @@ export default function init(ctx) {
     const qSig = futureSlots.map(s => `${s.r.id}@${Math.round(s.at / 6e4)}`).join('|');
     if (qSig !== lastQueueSig) {
       lastQueueSig = qSig;
-      notify?.cancel?.(['jitai_*', 'sleep:winddown', 'sleep:wake']);
+      notify?.cancel?.(['jitai_*']);
       for (const s of futureSlots) {
         const meta = JITAI_META[s.r.id];
-        notify?.schedule?.({
-          id: `jitai_${s.r.id}`, actionTypeId: 'JITAI', cat: 'nudge', prio: 'normal', at: s.at,
+        schedNotify({
+          id: `jitai_${s.r.id}`, tag: s.r.id, actionTypeId: 'JITAI', cat: 'nudge', prio: 'normal', at: s.at,
+          bypassQuiet: s.r.id === 'hrv_am',
           title: meta.title, body: s.r.body || meta.body,
           actions: ['ACT', 'SNOOZE', 'DISMISS'], data: { ruleId: s.r.id, view: meta.view }
         });
@@ -335,8 +365,9 @@ export default function init(ctx) {
     learn(model, ruleId, outcome);
     notify?.cancel?.([`jitai_${ruleId}`]);
     if (outcome === 'snoozed') {
-      notify?.schedule?.({
-        id: `jitai_${ruleId}`, actionTypeId: 'JITAI', cat: 'nudge', prio: 'normal', at: Date.now() + 27e5,
+      schedNotify({
+        id: `jitai_${ruleId}`, tag: ruleId, actionTypeId: 'JITAI', cat: 'nudge', prio: 'normal', at: Date.now() + 27e5,
+        bypassQuiet: false,
         title: `${meta.title} (Snoozed)`, body: meta.body,
         actions: ['ACT', 'SNOOZE', 'DISMISS'], data: { ruleId, view: meta.view }
       });
@@ -404,11 +435,11 @@ export default function init(ctx) {
     computing = true;
     try {
       const today = isoDay(), cut60 = dayOff(60), cutTs = Date.now() - 62 * 864e5;
-      const [bio, sess, cfgs, sched] = await Promise.all([
+      const [bio, sess, cfgs, schedRows] = await Promise.all([
         db.query(`SELECT day,kind,key,val,meta,prio FROM daily_bio WHERE day>=? ORDER BY day ASC`, [cut60]).catch(() => []),
         db.query(`SELECT id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,src FROM sessions WHERE ts>=? AND kind!='ckpt' ORDER BY ts DESC`, [cutTs]).catch(() => []),
         db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('sleep_prefs','step_cfg','report_mute','jitai_model')`).catch(() => []),
-        db.query(`SELECT id,day,kind,tpl_id FROM schedule WHERE day=?`, [today]).catch(() => [])
+        db.query(`SELECT id,day,start_m,dur_m,prio,kind,tpl_id,spec FROM schedule WHERE day=? ORDER BY start_m ASC`, [today]).catch(() => [])
       ]);
       bioRows.val = bio; sessRows.val = sess;
       const cfgMap = Object.fromEntries(cfgs.map(c => [c.k, c.v]));
@@ -441,10 +472,11 @@ export default function init(ctx) {
       hrvSnap.val = hrvObj; state.hrvReadiness = hrvObj;
       events.emit('hrv:baseline-updated', hrvObj);
 
-      // --- Sleep SCS, Circadian Quiet Window, Social Jetlag & Auto Late-Workout Cross-Tag ---
+      // --- Sleep SCS, 7d Circular bedM/wakeM (Quiet Hours Sync), Social Jetlag & Late-Workout Cross-Tag ---
       const slpRows = bio.filter(b => b.kind === 'sleep').map(r => ({ ...r, meta: jParse(r.meta, {}) }));
       const mainSlp = slpRows.filter(r => !r.meta.nap && r.val >= 240);
       const slp14 = mainSlp.filter(r => r.day >= dayOff(13));
+      const slp7 = mainSlp.filter(r => r.day >= dayOff(6));
       const mids = slp14.filter(r => r.meta.bedMin != null && r.meta.wakeMin != null).map(r => ({
         day: r.day,
         mid: (r.meta.bedMin + ((r.meta.wakeMin - r.meta.bedMin + 1440) % 1440) / 2) % 1440,
@@ -458,12 +490,15 @@ export default function init(ctx) {
       const wakeMins = slp14.filter(r => r.meta.wakeMin != null).map(r => r.meta.wakeMin);
       const avgBedMin = normMin(bedMins.length ? circStats(bedMins).mid : toMin(sPrefs.wind) + 60);
       const avgWakeMin = normMin(wakeMins.length ? circStats(wakeMins).mid : (sPrefs.alarm.enabled ? sPrefs.alarm.deadlineMin : toMin(sPrefs.wake)));
-      state.sleepWindow = [avgBedMin, avgWakeMin];
-      const slp7 = mainSlp.filter(r => r.day >= dayOff(6));
+      const bed7 = slp7.filter(r => r.meta.bedMin != null).map(r => r.meta.bedMin);
+      const wake7 = slp7.filter(r => r.meta.wakeMin != null).map(r => r.meta.wakeMin);
+      const bedM = normMin(bed7.length ? circStats(bed7).mid : avgBedMin);
+      const wakeM = normMin(wake7.length ? circStats(wake7).mid : avgWakeMin);
+      state.sleepWindow = [bedM, wakeM];
       const avgH = slp7.length ? +(mean(slp7.map(r => r.val)) / 60).toFixed(1) : 0;
       const avgLat = slp7.length ? Math.round(mean(slp7.map(r => r.meta.latMin || 0))) : 0;
       const factors = bio.filter(b => b.kind === 'factor');
-      const scsObj = { scs, socialJetlagMin: jetlag, avgH, avgLat };
+      const scsObj = { scs, socialJetlagMin: jetlag, avgH, avgLat, bedM, wakeM };
       state.sleepScs = scsObj;
 
       // Cross-tag late workouts within 3h before bedtime
@@ -510,7 +545,7 @@ export default function init(ctx) {
       const loadObj = { wkLoad: Math.round(wkLoad), whoMin: Math.round(whoMin), ew7: +ew7.toFixed(1), ew28: +ew28.toFixed(1), ratio, activeDays, z60, ledger };
       loadSnap.val = loadObj; state.cardioLoad = loadObj;
 
-      // --- 5-Signal Readiness ---
+      // --- 5-Signal Readiness & Soft Reschedule Suggestions ---
       const lutealAdj = /luteal/i.test(String(state.cyclePhase || ''));
       const todayRd = rdMap.get(today), ctxFlags = todayRd?.meta?.ctx || [];
       const rhrVals = [...rhrMap.values()], rhr7 = mean(dayList.slice(-7).map(d => rhrMap.get(d)).filter(Boolean));
@@ -531,10 +566,25 @@ export default function init(ctx) {
       else if (ctxFlags.includes('race')) text = 'Race-day focus — fatigue alerts muted';
       else if (ctxFlags.includes('taper')) text = 'Taper phase — keep sharpness, lower volume';
       else if (ctxFlags.includes('travel')) text = 'Travel logged — prioritize sleep consistency';
-      const rdObj = { score, text, ctx: ctxFlags, subj: todayRd?.val ?? null, lutealAdj };
+
+      const plannedToday = schedRows.filter(r => {
+        const sp = jParse(r.spec, {});
+        return sp.status !== 'done' && sp.status !== 'shifted' && ['cardio', 'strength', 'kine'].includes(r.kind);
+      });
+      const lowReadiness = score < 55 || ctxFlags.includes('illness') || ctxFlags.includes('injury');
+      const reschedOffer = lowReadiness && plannedToday.length && reschedDismissDay !== today ? {
+        reason: ctxFlags.includes('illness') ? 'Illness logged' : ctxFlags.includes('injury') ? 'Injury context active' : `Low readiness (${score}/100)`,
+        items: plannedToday
+      } : null;
+      const rSig = reschedOffer ? `${today}:${reschedOffer.reason}:${plannedToday.map(x => x.id).join(',')}` : '';
+      if (rSig && rSig !== lastReschedSig) {
+        lastReschedSig = rSig;
+        ui.toast(`${reschedOffer.reason} — ${plannedToday.length} planned workout(s) can be shifted`);
+      }
+      const rdObj = { score, text, ctx: ctxFlags, subj: todayRd?.val ?? null, lutealAdj, reschedOffer };
       readySnap.val = rdObj; state.dailyReadiness = rdObj;
 
-      // --- Smart Alarms & Wake-Window Policy Evaluation & Companion Sync ---
+      // --- Smart Alarms, Wake-Window Policy & Circadian Reminders via ctx.sched.notify ---
       const al = sPrefs.alarm;
       const strictLock = ctxFlags.includes('race') || ctxFlags.includes('travel');
       const effAlarm = {
@@ -559,6 +609,27 @@ export default function init(ctx) {
         lastAlarmSig = alarmSig;
         mesh?.rpc?.('notify', 'alarmSync', [effAlarm]).catch?.(() => {});
         notify?.alarmSync?.(effAlarm);
+      }
+
+      const windTarget = al.enabled ? autoWind : sPrefs.wind;
+      const remSig = sPrefs.rem ? `${windTarget}|${sPrefs.wake}` : 'off';
+      if (remSig !== lastRemSig) {
+        lastRemSig = remSig;
+        notify?.cancel?.(['sleep:winddown', 'sleep:wake']);
+        if (sPrefs.rem) {
+          schedNotify({
+            id: 'sleep:winddown', tag: 'wind_down', cat: 'sleep', prio: 'normal',
+            at: nextTs(toMin(windTarget)), bypassQuiet: false,
+            title: 'Wind-Down Reminder', body: `Dim screens and cool room before Quiet Hours (${fmtMin(bedM)}).`,
+            data: { view: 'sleep-suite' }
+          });
+          schedNotify({
+            id: 'sleep:wake', tag: 'wake_alarm', cat: 'sleep', prio: 'high',
+            at: nextTs(toMin(sPrefs.wake)), bypassQuiet: true,
+            title: 'Consistent Wake Anchor', body: `Target wake ${sPrefs.wake} to anchor Sleep Consistency.`,
+            data: { view: 'sleep-suite' }
+          });
+        }
       }
 
       // --- AR(1) Prewhitened + BH-FDR Insights (n >= 28) ---
@@ -613,10 +684,11 @@ export default function init(ctx) {
       state.muscleReadiness = nowRec;
       musSnap.val = { now: nowRec, cal7, sore: soreToday, latestSess: sess[0] || null };
 
-      // --- Adaptive JITAI Decision, Attribution & Self-Canceling 24h Queue ---
+      // --- Adaptive JITAI Decision, Attribution & Quiet-Hours-Gated 24h Queue ---
+      const [qStart, qEnd] = sched?.quietBounds ? sched.quietBounds(today) : [bedM, wakeM];
       await evaluateJitai({
-        today, bio, sess, sched, sPrefs: { ...sPrefs, wind: al.enabled ? autoWind : sPrefs.wind },
-        bedMin: avgBedMin, wakeMin: avgWakeMin, score, ctxFlags, jetlag, avgLat, hrvObj, todaySteps, stepTarget: stCfg.target
+        today, bio, sess, schedRows, sPrefs: { ...sPrefs, wind: windTarget },
+        bedMin: bedM, wakeMin: wakeM, qStart, qEnd, score, ctxFlags, jetlag, avgLat, hrvObj, todaySteps, stepTarget: stCfg.target
       });
     } finally { computing = false; }
   };
@@ -699,6 +771,17 @@ export default function init(ctx) {
           h.small('Feel:'), ...[1, 2, 3, 4, 5].map(v => h.button({ 'data-on': () => r.subj === v, style: 'padding:2px 7px', onclick: () => saveCheckIn(v) }, String(v))),
           ...CONTEXTS.map(c => h.button({ 'data-on': () => r.ctx.includes(c), style: 'padding:2px 6px;font-size:11px', onclick: () => saveCheckIn(null, c) }, c))
         ),
+        r.reschedOffer ? h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:6px;border-color:#f59e0b' },
+          h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+            h.b('Soft Reschedule Suggestion'), h.small(r.reschedOffer.reason)
+          ),
+          h.small(`${r.reschedOffer.items.length} planned workout(s) today (${r.reschedOffer.items.map(x => jParse(x.spec, {}).title || x.kind).join(', ')}).`),
+          h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+            h.button({ 'data-on': 'true', style: 'padding:2px 8px;font-size:12px', onclick: () => applySoftResched(r.reschedOffer.items, false) }, 'Shift +1d'),
+            h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => applySoftResched(r.reschedOffer.items, true) }, 'Swap to Recovery'),
+            h.button({ style: 'padding:2px 8px;font-size:12px', onclick: () => { reschedDismissDay = isoDay(); readySnap.val = { ...r, reschedOffer: null }; } }, 'Keep Plan')
+          )
+        ) : null,
         j.active ? h.div({ class: 'pk-card', style: 'padding:8px;display:grid;gap:6px;border-color:var(--ac)' },
           h.div({ style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
             h.b(j.active.title), h.small(`Adaptive · ${j.model.sentCount}/${j.model.maxPerDay}`)
@@ -794,7 +877,7 @@ export default function init(ctx) {
         const s = sleepSnap.val, p = s.prefs, al = p.alarm, ac = s.alarmCtx, ns = nightstand.val;
         const savePrefs = async next => {
           const merged = { ...p, ...next };
-          lastQueueSig = ''; lastAlarmSig = '';
+          lastQueueSig = ''; lastAlarmSig = ''; lastRemSig = '';
           await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('sleep_prefs',?)`, [JSON.stringify(merged)], ['kv_cfg']);
         };
         const saveAlarm = patch => {
