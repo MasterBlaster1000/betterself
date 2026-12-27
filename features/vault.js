@@ -1,19 +1,19 @@
 /**
- * @fileoverview Vault configuration drawer, Smart Notifications, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
- *
- * - Surfaces Trystero room pairing, manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `localStorage.home_widgets`.
- * - Embeds collapsible `"Notifications"` (`kv_cfg('notif_cfg')` -> `state.notifCfg`) and `"Quiet Hours & Scheduling"` (`kv_cfg('quiet_hours')` -> `state.quietHours`) panels configuring 5-channel delivery toggles, daily nudge cap (`1–6`), 1-tap DND override, `"Send Test Alert"` via `ctx.notify`, Start/End Quiet Hours pickers, `"Auto-Sync with Sleep Window"`, gap buffer (`0/15/30m`), automatic conflict shifting, critical bypasses (`wake_alarm`, `race`), and missed-workout rippling via `ctx.sched`.
- * - Secures progress photos (`vault_items` `kind='photo'`) behind a SHA-256 PIN (`kv_cfg('pin_hash')`) or native companion biometric Keychain unlock, providing an explicit destructive PIN-reset purge, client-side `createImageBitmap`/`OffscreenCanvas` WebP transcoding (stripping EXIF/GPS metadata), a CSS `clip-path` split-screen comparison slider, and an opt-in backup manifest toggle.
- * - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with tableless bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently (`INSERT OR IGNORE`, `db:changed` + `backup:restored`), and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
- * - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside `dispose()`.
+* @fileoverview Vault configuration drawer, Smart Notifications, Adaptive JITAI Reminders, Flexible Scheduling & Quiet Hours preferences, OPFS storage telemetry, PIN/biometric EXIF-stripped photo gallery, zero-cloud Store-ZIP backup/restore, and clinician summary exporter.
+* - Surfaces Trystero room pairing, manual outbox flushing with dead-letter quarantine badge (`state.deadLetters`), `colorScheme` theme switching, live OPFS quota bars comparing `snap.sqlite` mirror usage against media assets, opt-in pack toggles (`window.pocketPlug.togglePack`), and 4 one-tap athlete persona presets updating packs and `localStorage.home_widgets`.
+* - Embeds collapsible `"Smart Reminders (JITAI)"` (`ctx.jitai`, `kv_cfg('jitai_cfg'/'jitai_state')`), `"Notifications"` (`kv_cfg('notif_cfg')` -> `state.notifCfg`), and `"Quiet Hours & Scheduling"` (`kv_cfg('quiet_hours')` -> `state.quietHours`) panels configuring JITAI Global Daily Cap (`0–4`), Quiet Hours override, Pause All toggle, active learned time shifts/cooldowns readout, 1-tap reset (`ctx.jitai.reset()`), 5-channel delivery toggles, 1-tap DND override, `"Send Test Alert"` via `ctx.notify`, Start/End Quiet Hours pickers, `"Auto-Sync with Sleep Window"`, gap buffer (`0/15/30m`), automatic conflict shifting, critical bypasses (`wake_alarm`, `race`), and missed-workout rippling via `ctx.sched`.
+* - Secures progress photos (`vault_items` `kind='photo'`) behind a SHA-256 PIN (`kv_cfg('pin_hash')`) or native companion biometric Keychain unlock, providing an explicit destructive PIN-reset purge, client-side `createImageBitmap`/`OffscreenCanvas` WebP transcoding (stripping EXIF/GPS metadata), a CSS `clip-path` split-screen comparison slider, and an opt-in backup manifest toggle.
+* - Discovers all user tables dynamically via `sqlite_master` (FK-safe order) to bundle JSON dumps and OPFS media into a zero-dependency Method-0 STORE `.zip` archive with tableless bitwise CRC32, downloads raw `snap.sqlite` binaries via companion RPC, restores `.zip`/`.json` backups idempotently (`INSERT OR IGNORE`, `db:changed` + `backup:restored`), and exports 30–90d read-only clinician summaries as standalone `.html` or hidden `@media print` `<iframe>` PDF printouts.
+* - Side effects: Reads/writes `kv_cfg`, `vault_items`, all discovered tables, and OPFS `assets`; requests optional Notification permission; zeroes unlocked PIN buffers, revokes photo object URLs, and locks the gallery inside `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, capabilities, db, assets, mesh, notify, sched, events, ui, url, defer } = ctx;
+  const { van, state, capabilities, db, assets, mesh, notify, sched, jitai, events, ui, url, defer } = ctx;
   const { tags: h, state: vState } = van;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const PACKS = ['opt-in:pro-lab', 'opt-in:studio', 'opt-in:social'];
   const DEF_NOTIF = { ch: { inapp: 1, web: 1, native: 1, mesh: 1 }, dailyCap: 3, quiet: [1320, 420], autoSleep: 1, dnd: 0, webhook: '' };
   const DEF_QUIET = { startM: 1320, endM: 420, syncSleep: true, bufferM: 15, autoShift: true, allow: ['wake_alarm', 'race'] };
+  const DEF_JITAI = { capDay: 2, minGapMin: 180, quietStart: 1320, quietEnd: 420, paused: false, fired: { day: '', n: 0, ts: 0 } };
   const PERSONAS = {
     Runner: [[], ['readiness', 'cardio-recent', 'steps', 'cardio-load', 'sleep-scs']],
     'Strength Lifter': [[], ['readiness', 'strength-plan', 'muscle-readiness', 'steps', 'cardio-load']],
@@ -22,6 +22,7 @@ export default function init(ctx) {
   };
 
   const quota = vState({ sqliteBytes: 0, mediaBytes: 0, usage: 0, quota: 1 });
+  const jitaiCfg = vState({ ...DEF_JITAI }), jitaiMem = vState({});
   const pinHash = vState(''), photoBak = vState(false), unlocked = vState(false);
   const photos = vState([]), cmpA = vState(''), cmpB = vState(''), split = vState(50), summaryDays = vState(30);
   const photoUrls = new Map();
@@ -102,6 +103,20 @@ export default function init(ctx) {
     ], ['kv_cfg']);
   };
 
+  const saveJitaiCfg = async patch => {
+    const next = { ...jitaiCfg.val, ...patch };
+    jitaiCfg.val = next;
+    if (jitai?.setCfg) await jitai.setCfg(patch);
+    else await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('jitai_cfg',?)`, [JSON.stringify(next)], ['kv_cfg']);
+  };
+
+  const resetJitai = async () => {
+    jitaiMem.val = {};
+    if (jitai?.reset) await jitai.reset();
+    else await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('jitai_state','{}')`, [], ['kv_cfg']);
+    ui.toast('Learned reminder timings reset');
+  };
+
   const toggleQuietAllow = (tag, checked) => {
     const set = new Set(getQuietCfg().allow);
     checked ? set.add(tag) : set.delete(tag);
@@ -117,7 +132,7 @@ export default function init(ctx) {
   };
 
   const loadCfg = async () => {
-    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup','notif_cfg','quiet_hours')`).catch(() => []);
+    const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('pin_hash','photo_backup','notif_cfg','quiet_hours','jitai_cfg','jitai_state')`).catch(() => []);
     const map = Object.fromEntries(rows.map(r => [r.k, r.v]));
     pinHash.val = map.pin_hash || '';
     photoBak.val = map.photo_backup === '1';
@@ -130,6 +145,8 @@ export default function init(ctx) {
       const n = getNotifCfg();
       state.quietHours = { ...DEF_QUIET, startM: n.quiet[0], endM: n.quiet[1], syncSleep: !!n.autoSleep };
     }
+    try { jitaiCfg.val = { ...DEF_JITAI, ...(jitai?.cfg || {}), ...(map.jitai_cfg ? JSON.parse(map.jitai_cfg) : {}) }; } catch {}
+    try { jitaiMem.val = { ...(jitai?.state || {}), ...(map.jitai_state ? JSON.parse(map.jitai_state) : {}) }; } catch {}
   };
 
   const loadPhotos = async () => {
@@ -278,6 +295,33 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
     ui.toast(`Applied ${name} preset`);
   };
 
+  const renderJitaiSection = () => h.details({ class: 'pk-card' },
+    h.summary(h.b('Smart Reminders (JITAI)')),
+    () => {
+      const c = jitaiCfg.val, mem = jitaiMem.val, now = Date.now(), today = new Date().toISOString().slice(0, 10);
+      const firedN = c.fired?.day === today ? (c.fired.n || 0) : 0;
+      const notes = Object.entries(mem).flatMap(([id, r]) => {
+        const parts = [];
+        if (r?.shiftMin) parts.push(`${r.shiftMin > 0 ? '+' : ''}${r.shiftMin}m`);
+        if ((r?.coolUntil || 0) > now) parts.push(`cool ${Math.ceil((r.coolUntil - now) / 36e5)}h`);
+        if ((r?.sDis || 0) >= 4) parts.push('badge-only');
+        return parts.length ? [`${id}: ${parts.join(', ')}`] : [];
+      });
+      return h.fieldset({ style: 'border:0;padding:0;margin:8px 0 0;display:grid;gap:8px' },
+        h.div({ style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
+          h.label(`Daily Cap: ${c.capDay} `, h.input({ type: 'range', min: 0, max: 4, value: c.capDay, oninput: e => saveJitaiCfg({ capDay: +e.target.value }) })),
+          h.label('Quiet ', h.input({ type: 'time', value: fmtMin(c.quietStart), onchange: e => saveJitaiCfg({ quietStart: parseMin(e.target.value) }) })),
+          h.label('to ', h.input({ type: 'time', value: fmtMin(c.quietEnd), onchange: e => saveJitaiCfg({ quietEnd: parseMin(e.target.value) }) }))
+        ),
+        h.small(notes.length ? `Learned: ${notes.join(' · ')}` : `No active shifts or cooldowns (${firedN}/${c.capDay} sent today)`),
+        h.div({ style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+          h.label(h.input({ type: 'checkbox', checked: !!c.paused, onchange: e => saveJitaiCfg({ paused: e.target.checked }) }), ' Pause All'),
+          h.button({ type: 'button', onclick: resetJitai }, 'Reset Learned Timings')
+        )
+      );
+    }
+  );
+
   const renderQuietSchedSection = () => h.details({ class: 'pk-card' },
     h.summary(h.b('Quiet Hours & Scheduling')),
     () => {
@@ -364,6 +408,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1p
           );
         }
       ),
+      renderJitaiSection(),
       renderQuietSchedSection(),
       renderNotifSection(),
       h.div({ class: 'pk-card', style: 'display:grid;gap:6px' },
