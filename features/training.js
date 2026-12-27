@@ -1,15 +1,49 @@
 /**
- * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, Flexible Scheduling (`ctx.sched`), Adaptive JITAI Reminder Engine (`ctx.jitai`), 1RM analytics, and Smart Notification Delivery.
+ * @fileoverview Unified resistance training and guided Kine movement engine integrating a procedural 1,038+ catalog, set/RIR/plate/rest logging, adaptive Kine playback, casting, Flexible Scheduling (`ctx.sched`), Adaptive JITAI Reminder Engine (`ctx.jitai`), 1RM analytics, Smart Notification Delivery, Unified Cross-Platform Entitlements (`ctx.entitle`), Cryptographic RBAC (`ctx.can`), Workout-Active Immunity Paywall Placement, and Localized Pricing cues (`state.priceQuote`).
  *
- * - Synthesizes 1,020+ resistance exercises from a biomechanical grammar (`12 Implements x 7 Angles x 16 Roots`) alongside 19 core Kine movements and custom user lifts (`catalog` `kind='custom'` with canonical 12-muscle keys and opt-in mesh publishing), applying live `state.athleteConstraints` (`kv_cfg('kine_cfg')`) equipment/injury swap flags and inline 5–10RM calibration onboarding.
- * - Runs active strength sessions (`state.strWid`, `state.strUnit`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, `cv:open` camera triggers, and `ctx.clock` Worker rest countdowns synchronized with `liveActivity` and urgent multi-channel `ctx.notify.send` alerts (`NEXT`/`+30s`) + `notify:action` tap-backs (bypassing JITAI for active-session execution cues).
- * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates, flexible `prio: 3` scheduling via `ctx.sched.plan`, interval playback (`state.kineActive`), visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
- * - Supports workout template snapshotting (`catalog` `kind='tpl'`), multi-week deload mesocycle batch scheduling via `ctx.sched.planBatch` (passing target `muscles[]` for muscle-readiness spacing and Quiet Hours–clamped `ctx.sched.notify` block reminders with `OPEN`/`SNOOZE`), 1-tap `ctx.sched.rippleMissed` rescheduling, readiness-modulated `ctx.jitai.propose('workout', ...)` daily nudges with automatic `ctx.jitai.record('workout', 'acted')` fulfillment on completion, automatic reconciliation against planned `schedule` slots, readiness-aware double-progression overload advising (`state.strDeload`), and clamped 1–12 rep Epley/Brzycki/Lombardi 1RM + Horner-polynomial DOTS/Wilks scoring with PR sparklines and opt-in `challenge:proof` drafts.
- * - Side effects: Writes to `sessions`, `catalog`, `schedule`, and `kv_cfg`, invokes `ctx.sched`, `ctx.jitai`, and `ctx.notify`, emits `training:load`, `cv:open`, and `challenge:proof`, attaches document visibility/blur listeners, and releases timers, `rAF` loops, wake locks, audio nodes, and cast streams in `dispose()`.
+ * - Synthesizes 1,020+ resistance exercises from a biomechanical grammar (`12 Implements x 7 Angles x 16 Roots`) alongside 19 core Kine movements and custom user lifts (`catalog` `kind='custom'` with canonical 12-muscle keys and RBAC-guarded opt-in mesh publishing), applying live `state.athleteConstraints` (`kv_cfg('kine_cfg')`) equipment/injury swap flags and inline 5–10RM calibration onboarding.
+ * - Runs active strength sessions (`state.strWid`, `state.strUnit`, `state.trainingActive`) with `ENDURANCE_SET` (>12 reps) clamping, paired RIR/RPE (`10 - rir`), supersets, tempo, notes, HTML5 drag-and-drop exercise reordering, inline greedy IWF plate-stack & 4-step warm-up ramp sheets, entitlement-gated `cv:open` Form Review triggers (`opt-in:studio` with compact mid-workout sheet immunity), and `ctx.clock` Worker rest countdowns synchronized with `liveActivity` and urgent multi-channel `ctx.notify.send` alerts (`NEXT`/`+30s`) + `notify:action` tap-backs.
+ * - Builds readiness-modulated Kine plans (`kv_cfg('kine_plan')`) across bodyweight, mobility, balance, core, and active-aging archetypes with Compendium METs kcal estimates, flexible `prio: 3` scheduling via `ctx.sched.plan`, interval playback (`state.kineActive`) with live skip/swap & `kine:cv-rep` sync, visibility/blur auto-pause, a cosine-interpolated 2D stick-figure `<canvas>` with Presentation/AirPlay/remote casting, and ambient audio / `youtube-nocookie` playback routed through `ctx.audio.gainNode`.
+ * - Enforces bitmask RBAC (`PERM.BIO=1`, `SESS=2`, `PLAN=4`, `MESH=8`, `OWN=16`): permits delegated `'coach'` (`ctx.can(4)`) to author templates (`catalog` `kind='tpl'`) and schedule/ripple mesocycles (`schedule`), locks `'clinician_ro'` (`ctx.can(3)`) to read-only analytics, gates active set/session deletion, workout completion, and profile/injury edits on `'owner'` (`ctx.can(16)`), and gates Camera Studio (`opt-in:studio`) and team cohort program publishing (`role:mint`) with localized pricing metadata.
+ * - Side effects: Writes to `sessions`, `catalog`, `schedule`, `kv_cfg`, and `vault_items` (`kind='proof'`), invokes `ctx.sched`, `ctx.jitai`, `ctx.notify`, and `ctx.entitle`, emits `training:load`, `cv:open`, `paywall:open`, and `challenge:proof`, attaches document visibility/blur listeners, and releases timers, `rAF` loops, wake locks, audio nodes, and cast streams in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, db, mesh, audio, ui, clock, events, notify, sched, jitai, signal, url, wake, defer } = ctx;
+  const { van, state, db, mesh, audio, ui, clock, events, notify, sched, jitai, entitle, capabilities, signal, url, wake, defer } = ctx;
   const { tags: h, state: vState } = van;
+
+  const PERM = { BIO: 1, SESS: 2, PLAN: 4, MESH: 8, OWN: 16, SEC: 32 };
+  const ROLE_MASK = { owner: 255, coach: 7, clinician_ro: 3, member: 25, guest: 1 };
+  const can = mask => typeof ctx.can === 'function'
+    ? ctx.can(mask)
+    : ((ROLE_MASK[state.activeRole || 'owner'] ?? 255) & mask) === mask;
+
+  const hasCap = cap => entitle?.has ? entitle.has(cap) : Boolean(capabilities?.has?.(cap));
+  const priceCue = sku => {
+    const q = state.priceQuote;
+    if (!q) return '';
+    const item = Array.isArray(q.items) ? q.items.find(x => x.sku === sku) : q.skus?.[sku] || q[sku];
+    return item?.displayPrice ? ` · ${item.displayPrice}` : '';
+  };
+  const gateCap = (cap, meta, onPass) => {
+    if (hasCap(cap)) return onPass();
+    const inWorkout = Boolean(state.strWid || state.kineActive || state.cardioActive);
+    const payload = {
+      cap,
+      inWorkout,
+      compact: inWorkout,
+      explicit: true,
+      locale: globalThis.navigator?.language || 'en-US',
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      ...meta
+    };
+    if (entitle?.gate) return entitle.gate(cap, payload, onPass);
+    events.emit('paywall:open', payload);
+  };
+  const openCvStudio = meta => {
+    if (!can(PERM.OWN)) return ui.toast('Owner access required for camera capture');
+    gateCap('opt-in:studio', { skuHint: 'pro_y', feature: 'CV Pose Coach & Video Form Review', ...meta }, () => events.emit('cv:open', meta));
+  };
+  const syncActiveFlag = () => { state.trainingActive = Boolean(state.strWid || state.kineActive); };
 
   const MUSCLES = ['chest', 'lats', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'quads', 'hams', 'glutes', 'calves'];
   const EQUIPS = ['bodyweight', 'barbell', 'dumbbell', 'kettlebell', 'cable', 'machine', 'band', 'smith', 'suspension'];
@@ -69,6 +103,7 @@ export default function init(ctx) {
   const DOTS_M = [-307.75076, 24.0900756, -0.1918759221, 0.0007391293, -0.000001093];
   const DOTS_F = [-57.96288, 13.6175032, -0.1126655495, 0.0005158568, -0.0000010706];
   const WILKS_M = [-216.0475144, 16.2606339, -0.002388645, -0.00113732, 7.01863e-6, -1.291e-8];
+  const WILKS_F = [594.31747775582, -27.23842536447, 0.82112226871, -0.00930733913, 4.731582e-5, -9.054e-8];
   const PLATES_KG = [[25, '#dc2626'], [20, '#2563eb'], [15, '#eab308'], [10, '#16a34a'], [5, '#e5e7eb'], [2.5, '#111'], [1.25, '#94a3b8']];
   const PLATES_LB = [[45, '#2563eb'], [35, '#eab308'], [25, '#16a34a'], [10, '#e5e7eb'], [5, '#111'], [2.5, '#94a3b8']];
 
@@ -76,6 +111,17 @@ export default function init(ctx) {
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const horner = (c, x) => c.reduceRight((a, k) => a * x + k, 0);
   const fmtTime = m => m == null ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+  const roleBanner = () => {
+    const r = state.activeRole;
+    if (!r || r === 'owner') return h.span();
+    const label = can(PERM.PLAN) && !can(PERM.OWN)
+      ? 'Coach Delegation Mode: template & schedule authoring active (personal profile & session history protected)'
+      : !can(PERM.PLAN) && !can(PERM.OWN)
+        ? 'Clinician Read-Only View: analytics & history inspection active'
+        : `Role: ${r}`;
+    return h.div({ class: 'pk-card', style: 'font-size:12px;border-color:#2563eb' }, label);
+  };
 
   // --- 1. PROCEDURAL 1,038+ CATALOG, CUSTOM LIFTS & PROFILE ---
   const PROC_EX = [];
@@ -109,17 +155,29 @@ export default function init(ctx) {
   };
 
   const saveCfg = async patch => {
+    if (!can(PERM.OWN)) return ui.toast('Owner permission required to edit profile & constraints');
     const next = { ...cfg.val, ...patch };
     cfg.val = next;
     state.athleteConstraints = { equip: next.equip, injuries: next.injuries };
     await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('kine_cfg',?)`, [JSON.stringify(next)], ['kv_cfg']);
   };
 
+  const execScheduleUpsert = async item => {
+    const specStr = JSON.stringify({ ...item.spec, start_m: item.start_m, dur_m: item.dur_m, prio: item.prio });
+    return db.exec(
+      `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`,
+      [item.id, item.day, item.start_m, item.dur_m, item.prio, item.kind, item.tpl_id, specStr], ['schedule']
+    ).catch(() => db.exec(
+      `INSERT OR REPLACE INTO schedule(id,day,kind,tpl_id,spec) VALUES(?,?,?,?,?)`,
+      [item.id, item.day, item.kind, item.tpl_id, specStr], ['schedule']
+    ));
+  };
+
   // --- 2. UNIFIED STRENGTH SET LOGGER, RIR/RPE, PLATES & WORKER REST TIMER ---
   state.strUnit = state.strUnit || 'kg';
-  const activeSets = vState([]), strStarted = vState(0), restRem = vState(0), restDur = vState(90);
+  const activeSets = vState([]), strStarted = vState(0), restRem = vState(0), restDur = vState(90), cvReps = vState(0);
   const overloadTips = vState([]), rmStats = vState({ bw: 75, lifts: [], hist: [] });
-  let restEndTs = 0, restClockOff = null, dragExId = null, prevPrMap = {}, lastNotifAct = '', lastJitaiSig = '';
+  let restEndTs = 0, restClockOff = null, dragExId = null, prevPrMap = {}, prHydrated = false, lastNotifAct = '', lastJitaiSig = '';
 
   const nextPendingSet = () => activeSets.val.find(s => !s.done);
 
@@ -159,7 +217,8 @@ export default function init(ctx) {
   const extendRest = (addSec = 30) => startRest((restRem.val || 0) + addSec);
 
   const addExSet = (ex, init = {}) => {
-    if (!state.strWid) { state.strWid = `str_${Date.now()}`; strStarted.val = Date.now(); }
+    if (!can(PERM.OWN) && !can(PERM.PLAN)) return ui.toast('Read-only access');
+    if (!state.strWid) { state.strWid = `str_${Date.now()}`; strStarted.val = Date.now(); cvReps.val = 0; syncActiveFlag(); }
     const last = [...activeSets.val].reverse().find(s => s.exId === ex.id);
     const reps = init.reps ?? last?.reps ?? 8;
     activeSets.val = [...activeSets.val, {
@@ -171,6 +230,7 @@ export default function init(ctx) {
   };
 
   const updateSet = (uid, patch) => {
+    if (!can(PERM.OWN) && !can(PERM.PLAN)) return;
     activeSets.val = activeSets.val.map(s => {
       if (s.uid !== uid) return s;
       const n = { ...s, ...patch };
@@ -179,7 +239,21 @@ export default function init(ctx) {
     });
   };
 
+  const removeSet = uid => {
+    if (!can(PERM.OWN)) return ui.toast('Owner permission required to delete active sets');
+    const next = activeSets.val.filter(s => s.uid !== uid);
+    activeSets.val = next;
+    if (!next.length) { stopRest(); state.strWid = null; strStarted.val = 0; syncActiveFlag(); }
+  };
+
+  const clearSession = () => {
+    if (!can(PERM.OWN)) return ui.toast('Owner permission required to discard active session');
+    stopRest(); activeSets.val = []; state.strWid = null; strStarted.val = 0; cvReps.val = 0; syncActiveFlag();
+    ui.toast('Active session cleared');
+  };
+
   const markNextSetDone = setId => {
+    if (!can(PERM.OWN)) return;
     const target = (setId && activeSets.val.find(s => s.uid === setId && !s.done)) || nextPendingSet();
     if (!target) return stopRest();
     updateSet(target.uid, { done: true });
@@ -187,7 +261,7 @@ export default function init(ctx) {
   };
 
   const loadTemplate = tpl => {
-    if (!tpl) return;
+    if (!tpl || (!can(PERM.OWN) && !can(PERM.PLAN))) return;
     for (const [exId, sc, rp] of jParse(tpl.spec, {}).sets || []) {
       const ex = findEx(exId); if (ex) for (let i = 0; i < sc; i++) addExSet(ex, { reps: rp });
     }
@@ -195,7 +269,10 @@ export default function init(ctx) {
   };
 
   const reconcileSchedule = async (kind, day) => {
-    const rows = await db.query(`SELECT id,spec FROM schedule WHERE kind=? AND day=? ORDER BY start_m ASC`, [kind, day]).catch(() => []);
+    if (!can(PERM.OWN) && !can(PERM.PLAN)) return;
+    const rows = await db.query(`SELECT id,spec FROM schedule WHERE kind=? AND day=? ORDER BY start_m ASC`, [kind, day])
+      .catch(() => db.query(`SELECT id,spec FROM schedule WHERE kind=? AND day=? ORDER BY id ASC`, [kind, day]))
+      .catch(() => []);
     const row = rows.find(r => jParse(r.spec, {}).status !== 'done');
     if (!row) return;
     const spec = { ...jParse(row.spec, {}), status: 'done', doneAt: Date.now() };
@@ -203,12 +280,12 @@ export default function init(ctx) {
   };
 
   const proposeScheduledWorkout = (rows = schedules.val) => {
-    if (!jitai?.propose) return;
+    if (!jitai?.propose || !can(PERM.OWN)) return;
     const today = isoDay();
     const row = rows.find(r => r.day === today && jParse(r.spec, {}).status !== 'done');
     if (!row) return;
     const sp = jParse(row.spec, {});
-    const baseMin = row.start_m ?? 480;
+    const baseMin = row.start_m ?? sp.start_m ?? 480;
     const rd = state.dailyReadiness;
     const lowRd = rd?.tier === 'low' || (rd?.score != null && rd.score < 55);
     const sig = `${today}:${row.id}:${baseMin}:${lowRd ? 1 : 0}`;
@@ -224,9 +301,9 @@ export default function init(ctx) {
       ? 'Readiness is low today — consider swapping to guided mobility or gentle recovery.'
       : sp.deload
         ? 'Reduced volume week — focus on crisp bar speed.'
-        : `${row.dur_m || cfg.val.durMin || 30}m session scheduled around ${fmtTime(baseMin)}.`;
+        : `${row.dur_m || sp.dur_m || cfg.val.durMin || 30}m session scheduled around ${fmtTime(baseMin)}.`;
     jitai.propose({
-      id: 'workout', prio: row.prio ?? 2, baseMin, scheduleOnly: true, title, body,
+      id: 'workout', prio: row.prio ?? sp.prio ?? 2, baseMin, scheduleOnly: true, title, body,
       data: { planId: row.id, tplId: row.tpl_id, kind: swapMobility ? 'kine' : row.kind, swapMobility }
     }).catch(() => {});
   };
@@ -235,7 +312,7 @@ export default function init(ctx) {
     const today = isoDay();
     const dispatch = sched?.notify ? r => sched.notify(r) : notify?.schedule ? r => notify.schedule(r) : null;
     for (const s of sessionsList) {
-      if (s.day === today && jitai?.propose) {
+      if (s.day === today && jitai?.propose && can(PERM.OWN)) {
         proposeScheduledWorkout([{ id: s.id, day: s.day, start_m: s.start_m ?? 480, dur_m: cfg.val.durMin || 45, prio: 2, kind: 'strength', tpl_id: s.tplId, spec: { title: s.title, deload: s.deload, status: 'planned' } }]);
         continue;
       }
@@ -254,6 +331,7 @@ export default function init(ctx) {
   };
 
   const rippleMissedWorkouts = async () => {
+    if (!can(PERM.PLAN)) return ui.toast('Plan permission required to reschedule blocks');
     if (!sched?.rippleMissed) return ui.toast('Flexible scheduler unavailable');
     const res = await sched.rippleMissed(isoDay());
     const n = Array.isArray(res) ? res.length : (res?.shifted?.length ?? res?.shifted ?? res?.count ?? 0);
@@ -290,22 +368,25 @@ export default function init(ctx) {
         const ramp = [0, 0.5, 0.7, 0.85].map((pct, i) => ({ w: Math.max(barW.val, Math.round((target.val * pct) / 2.5) * 2.5), reps: [8, 5, 3, 2][i] }));
         return h.div({ style: 'display:grid;gap:6px' },
           h.small(ramp.map(r => `${r.w}${setRow.unit}×${r.reps}`).join(' → ')),
-          h.button({
+          (can(PERM.OWN) || can(PERM.PLAN)) ? h.button({
             'data-on': 'true',
             onclick: () => {
               ramp.forEach(r => addExSet(ex, { w: r.w, reps: r.reps, rir: 5, note: 'warm-up' }));
               sh.close(); ui.toast('Added 4 warm-up sets');
             }
-          }, 'Append Warm-Up Sets')
+          }, 'Append Warm-Up Sets') : null
         );
       }
     ));
   };
 
   const finishStrength = async () => {
+    if (!can(PERM.OWN)) return ui.toast('Owner permission required to record workout sessions');
     const done = activeSets.val.filter(s => s.done);
     if (!done.length) return ui.toast('Complete at least one set');
     const ts = strStarted.val || Date.now(), day = isoDay(ts), dur = Math.max(60, Math.round((Date.now() - ts) / 1e3));
+    const prevRows = await db.query(`SELECT ts FROM sessions WHERE kind='strength' ORDER BY ts DESC LIMIT 1`).catch(() => []);
+    const restDays = prevRows[0]?.ts ? +Math.max(0, (ts - prevRows[0].ts) / 864e5).toFixed(1) : null;
     let vol = 0, rpeSum = 0; const hardSets = {};
     for (const s of done) {
       vol += (+s.w || 0) * (+s.reps || 0);
@@ -316,13 +397,13 @@ export default function init(ctx) {
     const id = state.strWid || `str_${ts}`;
     await db.exec(
       `INSERT OR REPLACE INTO sessions(id,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src) VALUES(?,?,?,?,'strength','lift',?,NULL,?,?,NULL,'live')`,
-      [id, day, ts, dur, srpe, JSON.stringify({ volLoad: Math.round(vol), hardSets, rpe: avgRpe }), JSON.stringify({ sets: done, muscles: Object.keys(hardSets) })],
+      [id, day, ts, dur, srpe, JSON.stringify({ volLoad: Math.round(vol), hardSets, rpe: avgRpe, restDays }), JSON.stringify({ sets: done, muscles: Object.keys(hardSets) })],
       ['sessions']
     );
     await reconcileSchedule('strength', day);
     jitai?.record?.('workout', 'acted', { auto: true, kind: 'strength' });
-    stopRest(); activeSets.val = []; state.strWid = null; strStarted.val = 0;
-    events.emit('training:load', { id, kind: 'strength', sport: 'lift', srpe, hardSets, volLoad: Math.round(vol) });
+    stopRest(); activeSets.val = []; state.strWid = null; strStarted.val = 0; cvReps.val = 0; syncActiveFlag();
+    events.emit('training:load', { id, kind: 'strength', sport: 'lift', srpe, hardSets, volLoad: Math.round(vol), restDays });
     ui.toast(`Workout saved (${Math.round(vol)} vol · ${Object.values(hardSets).reduce((a, b) => a + b, 0)} hard sets)`);
   };
 
@@ -345,11 +426,14 @@ export default function init(ctx) {
     const kcal = Math.round(a.met * 3.5 * (cfg.val.bwKg || 75) / 200 * mins);
     const plan = { arch: archKey, work, rest, rounds, mins, kcal, moves: moves.map(m => m.id), readinessMod: rd < 55 ? 'Recovery-scaled' : 'Standard' };
     kinePlan.val = plan;
-    await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('kine_plan',?)`, [JSON.stringify(plan)], ['kv_cfg']);
+    if (can(PERM.OWN)) {
+      await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('kine_plan',?)`, [JSON.stringify(plan)], ['kv_cfg']).catch(() => {});
+    }
     return plan;
   };
 
   const scheduleKinePlan = async () => {
+    if (!can(PERM.PLAN) && !can(PERM.OWN)) return ui.toast('Plan permission required to schedule sessions');
     const plan = kinePlan.val || await buildKinePlan();
     const day = isoDay(), durM = Math.max(10, Math.round(plan.mins || cfg.val.durMin || 20));
     const muscles = [...new Set(plan.moves.map(id => KINE_EX.find(x => x.id === id)?.muscles[0]).filter(Boolean))];
@@ -368,13 +452,21 @@ export default function init(ctx) {
       ui.toast(res?.status === 'prompted' ? 'Choose slot for Kine plan' : `Kine ${res?.status || 'planned'}: ${placed.day}${atStr}`);
     } else {
       placed = { ...item, start_m: 540 };
-      await db.exec(
-        `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,3,'kine',?,?)`,
-        [placed.id, day, 540, durM, plan.arch, JSON.stringify(placed.spec)], ['schedule']
-      );
+      await execScheduleUpsert(placed);
       ui.toast(`Kine scheduled for ${day}`);
     }
     if (placed.day === day) proposeScheduledWorkout([placed]);
+  };
+
+  const swapKineMove = () => {
+    const p = kinePlan.val; if (!p?.moves?.length) return;
+    const pos = kineIdx.val % p.moves.length, cur = KINE_EX.find(x => x.id === p.moves[pos]) || KINE_EX[0];
+    const alt = KINE_EX.find(x => x.id === cur.swapId && (!x.injury || !cfg.val.injuries.includes(x.injury)))
+      || KINE_EX.find(x => x.id !== cur.id && x.muscles[0] === cur.muscles[0]) || KINE_EX[0];
+    const moves = [...p.moves]; moves[pos] = alt.id;
+    kinePlan.val = { ...p, moves };
+    if (state.kineActive) state.kineActive = { exId: alt.id, name: alt.name, muscle: alt.muscles[0], phase: kinePhase.val };
+    ui.toast(`Swapped to ${alt.name}`);
   };
 
   const drawStickFrame = () => {
@@ -420,17 +512,18 @@ export default function init(ctx) {
     kineClockOff?.(); kineClockOff = null;
     if (kineRaf) { cancelAnimationFrame(kineRaf); kineRaf = 0; }
     await kineWake?.release?.().catch(() => {}); kineWake = null;
-    state.kineActive = null; kinePaused.val = false;
-    if (promptSave) kineRpePrompt.val = true;
+    state.kineActive = null; kinePaused.val = false; syncActiveFlag();
+    if (promptSave && can(PERM.OWN)) kineRpePrompt.val = true;
   };
 
   const startKine = async () => {
     const plan = kinePlan.val || await buildKinePlan();
-    kineIdx.val = 0; kinePhase.val = 'work'; kineRem.val = plan.work; kinePaused.val = false; kineRpePrompt.val = false;
+    kineIdx.val = 0; kinePhase.val = 'work'; kineRem.val = plan.work; kinePaused.val = false; kineRpePrompt.val = false; cvReps.val = 0;
     kineT0 = Date.now(); kineLastBeep = 0;
     const setActive = () => {
       const mId = plan.moves[kineIdx.val % plan.moves.length], ex = KINE_EX.find(x => x.id === mId) || KINE_EX[0];
       state.kineActive = { exId: ex.id, name: ex.name, muscle: ex.muscles[0], phase: kinePhase.val };
+      syncActiveFlag();
       audio.say(`${kinePhase.val === 'work' ? ex.name : 'Rest'}`, { rate: cfg.val.tone === 'calm' ? 0.9 : 1.05 });
     };
     setActive();
@@ -453,10 +546,24 @@ export default function init(ctx) {
   };
 
   // --- 4. MESOCYCLES, OVERLOAD ADVISOR & 1RM / DOTS / WILKS ---
+  const emitPrProof = async (exId, val) => {
+    if (!state.cohortShare || !can(PERM.OWN) || !can(PERM.MESH)) return;
+    const pid = `proof_1rm_${exId}_${val}`;
+    const existing = await db.query(`SELECT id FROM vault_items WHERE id=?`, [pid]).catch(() => []);
+    if (existing.length) return;
+    const ts = Date.now(), payload = { id: pid, sport: 'strength', metric: `1rm:${exId}`, val, ts };
+    await db.exec(
+      `INSERT OR IGNORE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,'proof',?,?,?)`,
+      [pid, ts, `${exId}:${val}`, JSON.stringify(payload)], ['vault_items']
+    ).catch(() => {});
+    events.emit('challenge:proof', payload);
+  };
+
   const loadAnalytics = async () => {
+    if (!can(PERM.SESS) && !can(PERM.BIO)) return;
     const [bwRows, strRows] = await Promise.all([
-      db.query(`SELECT val FROM daily_bio WHERE kind='body' AND key='weight' AND val>0 ORDER BY day DESC LIMIT 7`).catch(() => []),
-      db.query(`SELECT id,day,ts,details FROM sessions WHERE kind='strength' ORDER BY ts DESC LIMIT 30`).catch(() => [])
+      can(PERM.BIO) ? db.query(`SELECT val FROM daily_bio WHERE kind='body' AND key='weight' AND val>0 ORDER BY day DESC LIMIT 7`).catch(() => []) : Promise.resolve([]),
+      can(PERM.SESS) ? db.query(`SELECT id,day,ts,details FROM sessions WHERE kind='strength' ORDER BY ts DESC LIMIT 30`).catch(() => []) : Promise.resolve([])
     ]);
     const bws = bwRows.map(r => r.val).sort((a, b) => a - b);
     const bw = bws.length ? bws[bws.length >> 1] : (cfg.val.bwKg || 75);
@@ -480,16 +587,15 @@ export default function init(ctx) {
     }
 
     const rd = state.dailyReadiness?.score ?? 75, mRd = state.muscleReadiness || {};
-    const tips = [], lifts = [];
+    const tips = [], lifts = [], isFem = cfg.val.sex === 'F';
     let stallCount = 0;
     for (const [exId, arr] of byEx) {
       const best = arr.reduce((a, b) => b.e1rm > a.e1rm ? b : a, arr[0]);
-      const dots = +(best.e1rm * (500 / horner(cfg.val.sex === 'F' ? DOTS_F : DOTS_M, Math.min(210, Math.max(40, bw))))).toFixed(1);
-      const wilks = +(best.e1rm * (500 / horner(WILKS_M, Math.min(200, Math.max(40, bw))))).toFixed(1);
+      const dots = +(best.e1rm * (500 / horner(isFem ? DOTS_F : DOTS_M, Math.min(210, Math.max(40, bw))))).toFixed(1);
+      const wilks = +(best.e1rm * (500 / horner(isFem ? WILKS_F : WILKS_M, Math.min(200, Math.max(40, bw))))).toFixed(1);
       lifts.push({ exId, name: best.name, e1rm: best.e1rm, e1: best.e1, br: best.br, lo: best.lo, dots, wilks });
 
-      if (state.cohortShare && prevPrMap[exId] && best.e1rm > prevPrMap[exId])
-        events.emit('challenge:proof', { sport: 'strength', metric: `1rm:${exId}`, val: best.e1rm, ts: Date.now() });
+      if (prHydrated && prevPrMap[exId] && best.e1rm > prevPrMap[exId]) emitPrProof(exId, best.e1rm);
       prevPrMap[exId] = best.e1rm;
 
       const latest = arr[0], loc = mRd[latest.muscle] ?? 85;
@@ -501,6 +607,7 @@ export default function init(ctx) {
       else stallCount++;
       tips.push({ exId, name: latest.name, muscle: latest.muscle, nextW, nextR, unit: latest.unit, why });
     }
+    prHydrated = true;
     state.strDeload = rd < 55 || (tips.length > 0 && stallCount / tips.length >= 0.6);
     overloadTips.val = tips.slice(0, 6);
     rmStats.val = { bw: +bw.toFixed(1), lifts: lifts.sort((a, b) => b.e1rm - a.e1rm).slice(0, 8), hist: hist.reverse() };
@@ -509,13 +616,15 @@ export default function init(ctx) {
 
   // --- VIEWS ---
   const renderStrength = () => h.div({ style: 'display:grid;gap:12px' },
+    roleBanner,
     h.div({ class: 'pk-card', style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' },
-      h.b({ style: 'margin-right:auto' }, 'Active Strength Session'),
+      h.b({ style: 'margin-right:auto' }, () => can(PERM.OWN) ? 'Active Strength Session' : can(PERM.PLAN) ? 'Coach Template Builder' : 'Strength Session (Read-Only)'),
       h.button({ onclick: () => { state.strUnit = state.strUnit === 'kg' ? 'lb' : 'kg'; } }, () => state.strUnit.toUpperCase()),
       h.button({ onclick: () => startRest(restDur.val) }, () => restRem.val ? `Rest ${restRem.val}s` : `Rest ${restDur.val}s`),
       () => restRem.val ? h.button({ onclick: () => extendRest(30) }, '+30s') : null,
       () => restRem.val ? h.button({ onclick: stopRest }, 'Skip') : null,
-      h.button({ 'data-on': 'true', onclick: finishStrength }, 'Finish Workout')
+      () => activeSets.val.length && can(PERM.OWN) ? h.button({ onclick: clearSession }, 'Clear') : null,
+      () => can(PERM.OWN) ? h.button({ 'data-on': 'true', onclick: finishStrength }, 'Finish Workout') : null
     ),
     () => {
       const groups = [];
@@ -525,12 +634,13 @@ export default function init(ctx) {
         g.sets.push(s);
       }
       if (!groups.length) return h.div({ class: 'pk-card' }, 'Tap an exercise in Catalog or Overload Advisor to begin logging.');
+      const editable = can(PERM.OWN) || can(PERM.PLAN);
       return h.div({ style: 'display:grid;gap:10px' }, ...groups.map(g => h.div({
-        class: 'pk-card', draggable: true, style: 'display:grid;gap:6px',
-        ondragstart: () => { dragExId = g.exId; },
-        ondragover: e => e.preventDefault(),
+        class: 'pk-card', draggable: editable, style: 'display:grid;gap:6px',
+        ondragstart: () => { if (editable) dragExId = g.exId; },
+        ondragover: e => { if (editable) e.preventDefault(); },
         ondrop: () => {
-          if (!dragExId || dragExId === g.exId) return;
+          if (!editable || !dragExId || dragExId === g.exId) return;
           const ord = groups.map(x => x.exId), from = ord.indexOf(dragExId), to = ord.indexOf(g.exId);
           ord.splice(to, 0, ord.splice(from, 1)[0]);
           activeSets.val = ord.flatMap(id => activeSets.val.filter(s => s.exId === id));
@@ -539,24 +649,28 @@ export default function init(ctx) {
       },
         h.div({ style: 'display:flex;gap:6px;align-items:center' },
           h.b({ style: 'margin-right:auto' }, `⋮⋮ ${g.name} (${g.muscle})`),
-          h.button({ onclick: () => events.emit('cv:open', { source: 'strength', exId: g.exId, name: g.name }) }, '📷'),
-          h.button({ onclick: () => addExSet(findEx(g.exId) || { id: g.exId, name: g.name, muscles: [g.muscle] }) }, '+ Set')
+          can(PERM.OWN) ? h.button({
+            title: () => hasCap('opt-in:studio') ? 'Form Review Camera' : `Unlock Studio Camera${priceCue('pro_m')}`,
+            onclick: () => openCvStudio({ src: 'row_cv', source: 'strength', exId: g.exId, name: g.name })
+          }, () => hasCap('opt-in:studio') ? '📷' : '📷✦') : null,
+          editable ? h.button({ onclick: () => addExSet(findEx(g.exId) || { id: g.exId, name: g.name, muscles: [g.muscle] }) }, '+ Set') : null
         ),
         ...g.sets.map(s => h.div({ style: 'display:flex;gap:4px;align-items:center;flex-wrap:wrap' },
-          h.input({ type: 'number', value: s.w, style: 'width:62px', onchange: e => updateSet(s.uid, { w: +e.target.value }) }),
+          h.input({ type: 'number', value: s.w, disabled: !editable, style: 'width:62px', onchange: e => updateSet(s.uid, { w: +e.target.value }) }),
           h.span('×'),
-          h.input({ type: 'number', value: s.reps, style: 'width:50px', onchange: e => updateSet(s.uid, { reps: +e.target.value }) }),
-          h.label('RIR', h.input({ type: 'number', min: 0, max: 5, step: 0.5, value: s.rir, style: 'width:48px', onchange: e => updateSet(s.uid, { rir: +e.target.value }) })),
+          h.input({ type: 'number', value: s.reps, disabled: !editable, style: 'width:50px', onchange: e => updateSet(s.uid, { reps: +e.target.value }) }),
+          h.label('RIR', h.input({ type: 'number', min: 0, max: 5, step: 0.5, value: s.rir, disabled: !editable, style: 'width:48px', onchange: e => updateSet(s.uid, { rir: +e.target.value }) })),
           h.small(`RPE ${(10 - s.rir).toFixed(1)}`),
           s.clamp ? h.small({ style: 'color:#f59e0b' }, s.clamp) : null,
-          h.input({ value: s.superTag, placeholder: 'SS', style: 'width:34px', onchange: e => updateSet(s.uid, { superTag: e.target.value }) }),
-          h.input({ value: s.tempo, placeholder: '311', style: 'width:42px', onchange: e => updateSet(s.uid, { tempo: e.target.value }) }),
-          h.input({ value: s.note, placeholder: 'Note', style: 'width:76px', onchange: e => updateSet(s.uid, { note: e.target.value }) }),
+          h.input({ value: s.superTag, placeholder: 'SS', disabled: !editable, style: 'width:34px', onchange: e => updateSet(s.uid, { superTag: e.target.value }) }),
+          h.input({ value: s.tempo, placeholder: '311', disabled: !editable, style: 'width:42px', onchange: e => updateSet(s.uid, { tempo: e.target.value }) }),
+          h.input({ value: s.note, placeholder: 'Note', disabled: !editable, style: 'width:76px', onchange: e => updateSet(s.uid, { note: e.target.value }) }),
           h.button({ title: 'Plates & Warm-up', onclick: () => openPlatesSheet(s) }, '🏋️'),
-          h.button({
+          can(PERM.OWN) ? h.button({
             'data-on': () => s.done,
             onclick: () => { const nd = !s.done; updateSet(s.uid, { done: nd }); if (nd) startRest(restDur.val); }
-          }, s.done ? '✓' : 'Done')
+          }, s.done ? '✓' : 'Done') : null,
+          can(PERM.OWN) ? h.button({ title: 'Delete set', onclick: () => removeSet(s.uid) }, '✕') : null
         ))
       )));
     },
@@ -564,7 +678,7 @@ export default function init(ctx) {
       h.div({ style: 'display:flex;justify-content:space-between' }, h.b('Overload & Deload Advisor'), () => h.small(state.strDeload ? 'Deload advised' : 'Progressing')),
       () => h.div({ style: 'display:grid;gap:6px' }, ...overloadTips.val.map(t => h.div({ style: 'display:flex;gap:6px;align-items:center' },
         h.span({ style: 'margin-right:auto' }, h.b(t.name), ` → ${t.nextW}${t.unit} × ${t.nextR} `, h.small(`(${t.why})`)),
-        h.button({ onclick: () => addExSet(findEx(t.exId) || { id: t.exId, name: t.name, muscles: [t.muscle] }, { w: t.nextW, reps: t.nextR }) }, 'Apply')
+        (can(PERM.OWN) || can(PERM.PLAN)) ? h.button({ onclick: () => addExSet(findEx(t.exId) || { id: t.exId, name: t.name, muscles: [t.muscle] }, { w: t.nextW, reps: t.nextR }) }, 'Apply') : null
       )))
     )
   );
@@ -583,12 +697,19 @@ export default function init(ctx) {
         ambAudioEl.src = url(f); ambAudioEl.play().catch(() => {});
       }
     });
-    const playerBox = h.div({ class: 'pk-card', style: 'display:grid;gap:8px' });
     const cv = h.canvas({ width: 220, height: 150, style: 'margin:0 auto;display:block;border:1px solid #8883;border-radius:10px' });
     kineCanvas = cv;
+    const playerBox = h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
+      () => h.div({ style: 'text-align:center;font-weight:700;font-size:18px' },
+        state.kineActive
+          ? `${state.kineActive.name} · ${kinePhase.val.toUpperCase()} ${kineRem.val}s${cvReps.val ? ` · CV ${cvReps.val} reps` : ''}`
+          : 'Ready'
+      ),
+      cv
+    );
 
     const calForm = () => {
-      if (cfg.val.calibrated) return h.span();
+      if (cfg.val.calibrated || !can(PERM.OWN)) return h.span();
       const rmIn = h.input({ type: 'number', placeholder: '5-10RM kg (opt)' });
       const rpeIn = h.input({ type: 'number', min: 1, max: 10, value: 6, placeholder: 'Typical RPE' });
       return h.div({ class: 'pk-card', style: 'display:grid;gap:6px;border-color:#2563eb' },
@@ -612,33 +733,34 @@ export default function init(ctx) {
     };
 
     return h.div({ style: 'display:grid;gap:12px' },
+      roleBanner,
       calForm,
       h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
           h.b('Adaptive Kine Planner'),
-          ...Object.keys(ARCHETYPES).map(k => h.button({ 'data-on': () => cfg.val.format === k, onclick: async () => { await saveCfg({ format: k }); await buildKinePlan(k); } }, k))
+          ...Object.keys(ARCHETYPES).map(k => h.button({
+            'data-on': () => cfg.val.format === k,
+            onclick: async () => { if (can(PERM.OWN)) await saveCfg({ format: k }); else cfg.val = { ...cfg.val, format: k }; await buildKinePlan(k); }
+          }, k))
         ),
         () => kinePlan.val ? h.small(`${kinePlan.val.mins}m · ~${kinePlan.val.kcal} kcal · ${kinePlan.val.work}s/${kinePlan.val.rest}s · ${kinePlan.val.readinessMod}`) : h.span(),
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
           h.button({ 'data-on': 'true', onclick: startKine }, () => state.kineActive ? 'Restart' : 'Start Guided Session'),
-          h.button({ onclick: scheduleKinePlan }, 'Schedule Flex Slot'),
+          () => (can(PERM.PLAN) || can(PERM.OWN)) ? h.button({ onclick: scheduleKinePlan }, 'Schedule Flex Slot') : null,
           h.button({ onclick: () => { kinePaused.val = !kinePaused.val; if (!kinePaused.val && state.kineActive && !kineRaf) kineRaf = requestAnimationFrame(drawStickFrame); } }, () => kinePaused.val ? 'Resume' : 'Pause'),
-          h.button({ onclick: () => { if (kinePlan.val) { kineIdx.val++; } } }, 'Skip'),
+          h.button({ onclick: () => { if (kinePlan.val) kineIdx.val++; } }, 'Skip'),
+          h.button({ onclick: swapKineMove }, 'Swap'),
           h.button({ onclick: () => playerBox.requestFullscreen?.().catch(() => {}) }, 'Fullscreen'),
           h.button({ onclick: castCanvas }, 'Cast'),
-          h.button({ onclick: () => events.emit('cv:open', { source: 'kine' }) }, 'Camera Coach'),
+          () => can(PERM.OWN) ? h.button({
+            title: () => hasCap('opt-in:studio') ? 'Start Live Pose & Voice Coach' : `Unlock Camera Coach${priceCue('pro_m')}`,
+            onclick: () => openCvStudio({ src: 'cv_trigger', source: 'kine', exId: state.kineActive?.exId, name: state.kineActive?.name })
+          }, () => hasCap('opt-in:studio') ? 'Camera Coach' : 'Camera Coach ✦') : null,
           h.button({ onclick: () => stopKine(true) }, 'Finish')
         )
       ),
-      Object.assign(playerBox, {}),
-      (() => {
-        playerBox.append(
-          () => h.div({ style: 'text-align:center;font-weight:700;font-size:18px' }, state.kineActive ? `${state.kineActive.name} · ${kinePhase.val.toUpperCase()} ${kineRem.val}s` : 'Ready'),
-          cv
-        );
-        return playerBox;
-      })(),
-      () => kineRpePrompt.val ? h.div({ class: 'pk-card' },
+      playerBox,
+      () => (kineRpePrompt.val && can(PERM.OWN)) ? h.div({ class: 'pk-card' },
         h.b('Post-Session RPE: '),
         h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px' }, ...Array.from({ length: 11 }, (_, i) => h.button({
           onclick: async () => {
@@ -672,31 +794,32 @@ export default function init(ctx) {
     const q = vState(''), onlyFav = vState(false), cName = vState(''), cMus = vState('chest'), cUnit = vState('kg'), tplName = vState('Mesocycle A'), weeks = vState(4);
     const sparkHost = h.div();
     return h.div({ style: 'display:grid;gap:12px' },
+      roleBanner,
       h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
-          h.b(`Exercise Library (${allCatalog().length})`),
+          h.b(() => `Exercise Library (${allCatalog().length})`),
           h.input({ placeholder: 'Search 1,050+ lifts...', value: q, oninput: e => { q.val = e.target.value; }, style: 'flex:1' }),
           h.button({ 'data-on': onlyFav, onclick: () => { onlyFav.val = !onlyFav.val; } }, '★ Favs')
         ),
         () => {
-          const term = q.val.trim().toLowerCase();
+          const term = q.val.trim().toLowerCase(), canStage = can(PERM.OWN) || can(PERM.PLAN);
           const list = allCatalog().filter(e => (!onlyFav.val || favs.val.has(e.id)) && (!term || e.name.toLowerCase().includes(term) || e.muscles.some(m => m.includes(term)))).slice(0, 35);
           return h.div({ style: 'display:grid;gap:5px;max-height:260px;overflow:auto' }, ...list.map(ex => {
             const flag = checkConstraint(ex);
             return h.div({ style: 'display:flex;gap:6px;align-items:center;border-top:1px solid #8883;padding-top:5px;flex-wrap:wrap' },
               h.span({ style: 'margin-right:auto' }, h.b(ex.name), ` `, h.small(`${ex.muscles[0]} · ${ex.equip}`), flag ? h.small({ style: 'color:#f59e0b' }, ` [${flag.reason}]`) : null),
-              flag ? h.button({ onclick: () => { addExSet(flag.swap); ui.toast(`Swapped to ${flag.swap.name}`); } }, `Swap→${flag.swap.name.slice(0, 14)}`) : null,
-              h.button({
+              (flag && canStage) ? h.button({ onclick: () => { addExSet(flag.swap); ui.toast(`Swapped to ${flag.swap.name}`); } }, `Swap→${flag.swap.name.slice(0, 14)}`) : null,
+              can(PERM.OWN) ? h.button({
                 onclick: async () => {
                   const s = new Set(favs.val); s.has(ex.id) ? s.delete(ex.id) : s.add(ex.id); favs.val = s;
                   await db.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('str_favs',?)`, [JSON.stringify([...s])], ['kv_cfg']);
                 }
-              }, favs.val.has(ex.id) ? '★' : '☆'),
-              h.button({ 'data-on': 'true', onclick: () => { addExSet(ex); state.activeView = 'str-log'; } }, '+ Add')
+              }, favs.val.has(ex.id) ? '★' : '☆') : null,
+              canStage ? h.button({ 'data-on': 'true', onclick: () => { addExSet(ex); state.activeView = 'str-log'; } }, '+ Add') : null
             );
           }));
         },
-        h.details(h.summary('+ Create Custom Exercise'),
+        () => (can(PERM.OWN) || can(PERM.PLAN)) ? h.details(h.summary('+ Create Custom Exercise'),
           h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px' },
             h.input({ placeholder: 'Exercise name', value: cName, oninput: e => { cName.val = e.target.value; } }),
             h.select({ onchange: e => { cMus.val = e.target.value; } }, ...MUSCLES.map(m => h.option({ value: m }, m))),
@@ -708,16 +831,16 @@ export default function init(ctx) {
                 const id = `cust_${nm.toLowerCase().replace(/\W+/g, '_')}`;
                 await db.exec(`INSERT OR REPLACE INTO catalog(id,kind,name,muscles,equip,spec) VALUES(?,'custom',?,?,?,?)`,
                   [id, nm, JSON.stringify([cMus.val]), 'custom', JSON.stringify({ unit: cUnit.val })], ['catalog']);
-                if (state.cohortShare) mesh.publish('custom-ex', { id, name: nm, muscle: cMus.val, unit: cUnit.val });
+                if (state.cohortShare && can(PERM.MESH)) mesh.publish('custom-ex', { id, name: nm, muscle: cMus.val, unit: cUnit.val });
                 cName.val = ''; ui.toast(`Created ${nm}`);
               }
             }, 'Save Lift')
           )
-        )
+        ) : h.span()
       ),
       h.div({ class: 'pk-card', style: 'display:grid;gap:8px' },
         h.b('Mesocycles & Deload Scheduler'),
-        h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+        () => can(PERM.PLAN) ? h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
           h.input({ value: tplName, oninput: e => { tplName.val = e.target.value; } }),
           h.input({ type: 'number', min: 2, max: 12, value: weeks, style: 'width:58px', oninput: e => { weeks.val = +e.target.value; } }),
           h.button({
@@ -755,22 +878,30 @@ export default function init(ctx) {
                   return { id: it.id, day: it.day, start_m: it.start_m, deload: !!sp.deload, title: tpl.name, exCount: tplSets.length, tplId: tpl.id };
                 });
               } else {
-                await db.batch(items.map(it => [
-                  `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`,
-                  [it.id, it.day, it.start_m, it.dur_m, it.prio, it.kind, it.tpl_id, JSON.stringify(it.spec)]
-                ]), ['schedule']);
+                for (const it of items) await execScheduleUpsert(it);
                 planned = items.map(it => ({ id: it.id, day: it.day, start_m: it.start_m, deload: !!it.spec.deload, title: tpl.name, exCount: tplSets.length, tplId: tpl.id }));
               }
               scheduleBlockNotifications(planned);
               ui.toast(`Scheduled ${weeks.val}-wk block (Wk ${weeks.val} deload)`);
             }
           }, 'Schedule Block'),
-          h.button({ onclick: rippleMissedWorkouts }, 'Ripple Missed Workouts')
-        ),
-        () => h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...templates.val.map(t => h.button({ onclick: () => loadTemplate(t) }, `Load ${t.name}`))),
+          h.button({ onclick: rippleMissedWorkouts }, 'Ripple Missed Workouts'),
+          h.button({
+            title: () => hasCap('role:mint') ? 'Publish shared mesocycle to cohort' : `Unlock Coach Team Programming${priceCue('coach_y')}`,
+            onclick: () => gateCap('role:mint', { src: 'cohort_program', skuHint: 'coach_y', feature: 'Coach Shared Team Programming' }, () => {
+              if (!can(PERM.MESH)) return ui.toast('Mesh post permission required');
+              const tpl = templates.val[0]; if (!tpl) return ui.toast('Save a template first');
+              mesh.publish('cohort:program', { cid: state.cohortId || 'team', tpl: { id: tpl.id, name: tpl.name, spec: jParse(tpl.spec, {}) }, weeks: weeks.val, ts: Date.now() });
+              ui.toast(`Published ${tpl.name} to cohort`);
+            })
+          }, () => hasCap('role:mint') ? 'Share to Cohort' : 'Share to Cohort ✦')
+        ) : h.small('Read-only schedule view'),
+        () => (can(PERM.OWN) || can(PERM.PLAN))
+          ? h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...templates.val.map(t => h.button({ onclick: () => loadTemplate(t) }, `Load ${t.name}`)))
+          : h.span(),
         () => h.small(schedules.val.slice(0, 6).map(s => {
-          const sp = jParse(s.spec, {});
-          const tm = s.start_m != null ? ` ${fmtTime(s.start_m)}` : '';
+          const sp = jParse(s.spec, {}), sm = s.start_m ?? sp.start_m;
+          const tm = sm != null ? ` ${fmtTime(sm)}` : '';
           const tag = sp.status === 'done' ? ' ✓' : sp.deload ? ' [Deload]' : s.kind === 'kine' ? ' [Kine]' : '';
           return `${s.day}${tm}${tag}`;
         }).join(' · '))
@@ -793,38 +924,45 @@ export default function init(ctx) {
     );
   };
 
-  const renderProfileDrawer = () => h.div({ style: 'display:grid;gap:10px' },
-    h.h3({ style: 'margin:0' }, 'Training Profile & Constraints'),
-    h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
-      h.label('BW kg ', h.input({ type: 'number', value: () => cfg.val.bwKg, style: 'width:64px', onchange: e => saveCfg({ bwKg: +e.target.value }) })),
-      h.label('Min ', h.input({ type: 'number', value: () => cfg.val.durMin, style: 'width:54px', onchange: e => saveCfg({ durMin: +e.target.value }) })),
-      h.label('BPM ', h.input({ type: 'number', value: () => cfg.val.bpm, style: 'width:58px', onchange: e => saveCfg({ bpm: +e.target.value }) })),
-      h.select({ onchange: e => saveCfg({ tone: e.target.value }) }, ...['coach', 'calm', 'direct'].map(t => h.option({ value: t, selected: cfg.val.tone === t }, t))),
-      h.select({ onchange: e => saveCfg({ sex: e.target.value }) }, h.option({ value: 'M', selected: cfg.val.sex === 'M' }, 'M'), h.option({ value: 'F', selected: cfg.val.sex === 'F' }, 'F'))
-    ),
-    h.b('Available Equipment'),
-    h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...EQUIPS.map(eq => h.button({
-      'data-on': () => cfg.val.equip.includes(eq),
-      onclick: () => saveCfg({ equip: cfg.val.equip.includes(eq) ? cfg.val.equip.filter(x => x !== eq) : [...cfg.val.equip, eq] })
-    }, eq))),
-    h.b('Active Injury Limitations'),
-    h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...INJURIES.map(inj => h.button({
-      'data-on': () => cfg.val.injuries.includes(inj),
-      onclick: () => saveCfg({ injuries: cfg.val.injuries.includes(inj) ? cfg.val.injuries.filter(x => x !== inj) : [...cfg.val.injuries, inj] })
-    }, inj))),
-    h.details(h.summary('Recalibrate Strength Tier'),
-      h.div({ style: 'display:flex;gap:6px;margin-top:6px' }, ...['beginner', 'intermediate', 'advanced'].map(lvl => h.button({
-        'data-on': () => cfg.val.exp === lvl,
-        onclick: () => saveCfg({ exp: lvl, calibrated: true })
-      }, lvl)))
-    )
-  );
+  const renderProfileDrawer = () => {
+    const locked = () => !can(PERM.OWN);
+    return h.div({ style: 'display:grid;gap:10px' },
+      h.h3({ style: 'margin:0' }, 'Training Profile & Constraints'),
+      roleBanner,
+      h.div({ style: 'display:flex;gap:6px;flex-wrap:wrap' },
+        h.label('BW kg ', h.input({ type: 'number', value: () => cfg.val.bwKg, disabled: locked, style: 'width:64px', onchange: e => saveCfg({ bwKg: +e.target.value }) })),
+        h.label('Min ', h.input({ type: 'number', value: () => cfg.val.durMin, disabled: locked, style: 'width:54px', onchange: e => saveCfg({ durMin: +e.target.value }) })),
+        h.label('BPM ', h.input({ type: 'number', value: () => cfg.val.bpm, disabled: locked, style: 'width:58px', onchange: e => saveCfg({ bpm: +e.target.value }) })),
+        h.select({ disabled: locked, onchange: e => saveCfg({ tone: e.target.value }) }, ...['coach', 'calm', 'direct'].map(t => h.option({ value: t, selected: () => cfg.val.tone === t }, t))),
+        h.select({ disabled: locked, onchange: e => saveCfg({ sex: e.target.value }) }, h.option({ value: 'M', selected: () => cfg.val.sex === 'M' }, 'M'), h.option({ value: 'F', selected: () => cfg.val.sex === 'F' }, 'F'))
+      ),
+      h.b('Available Equipment'),
+      h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...EQUIPS.map(eq => h.button({
+        'data-on': () => cfg.val.equip.includes(eq),
+        disabled: locked,
+        onclick: () => saveCfg({ equip: cfg.val.equip.includes(eq) ? cfg.val.equip.filter(x => x !== eq) : [...cfg.val.equip, eq] })
+      }, eq))),
+      h.b('Active Injury Limitations'),
+      h.div({ style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...INJURIES.map(inj => h.button({
+        'data-on': () => cfg.val.injuries.includes(inj),
+        disabled: locked,
+        onclick: () => saveCfg({ injuries: cfg.val.injuries.includes(inj) ? cfg.val.injuries.filter(x => x !== inj) : [...cfg.val.injuries, inj] })
+      }, inj))),
+      h.details(h.summary('Recalibrate Strength Tier'),
+        h.div({ style: 'display:flex;gap:6px;margin-top:6px' }, ...['beginner', 'intermediate', 'advanced'].map(lvl => h.button({
+          'data-on': () => cfg.val.exp === lvl,
+          disabled: locked,
+          onclick: () => saveCfg({ exp: lvl, calibrated: true })
+        }, lvl)))
+      )
+    );
+  };
 
   const renderWidget = () => h.div({ style: 'display:grid;gap:6px' },
     h.div({ style: 'display:flex;justify-content:space-between;gap:6px' },
       h.b('Adaptive Training'),
       h.div({ style: 'display:flex;gap:4px' },
-        h.button({ onclick: scheduleKinePlan }, 'Plan'),
+        () => (can(PERM.PLAN) || can(PERM.OWN)) ? h.button({ onclick: scheduleKinePlan }, 'Plan') : null,
         h.button({ onclick: () => { state.activeView = 'kine-play'; } }, 'Start')
       )
     ),
@@ -837,6 +975,11 @@ export default function init(ctx) {
   const onVis = () => { if (document.hidden && state.kineActive && !kinePaused.val) { kinePaused.val = true; if (kineRaf) { cancelAnimationFrame(kineRaf); kineRaf = 0; } } };
   document.addEventListener('visibilitychange', onVis, { signal });
   window.addEventListener('blur', onVis, { signal });
+
+  events.on('kine:cv-rep', raw => {
+    const r = raw?.detail?.reps ?? raw?.reps;
+    cvReps.val = r != null ? +r : cvReps.val + 1;
+  });
 
   const onNotifAction = raw => {
     const d = raw?.detail || raw || {};
@@ -875,14 +1018,27 @@ export default function init(ctx) {
   events.on('mesh:native:action', onNotifAction);
 
   const refreshSchedules = () => db.query(`SELECT id,day,start_m,dur_m,prio,kind,tpl_id,spec FROM schedule WHERE kind IN ('strength','kine') ORDER BY day ASC, start_m ASC`)
-    .then(r => { schedules.val = r; proposeScheduledWorkout(r); })
+    .catch(() => db.query(`SELECT id,day,kind,tpl_id,spec FROM schedule WHERE kind IN ('strength','kine') ORDER BY day ASC`))
+    .then(r => { schedules.val = r || []; proposeScheduledWorkout(schedules.val); })
     .catch(() => {});
+
+  const refreshKv = async () => {
+    const cfgs = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('kine_cfg','kine_plan','str_favs','price_quote')`).catch(() => []);
+    const map = Object.fromEntries(cfgs.map(r => [r.k, r.v]));
+    if (map.kine_cfg) cfg.val = { ...cfg.val, ...jParse(map.kine_cfg, {}) };
+    state.athleteConstraints = { equip: cfg.val.equip, injuries: cfg.val.injuries };
+    if (map.str_favs) favs.val = new Set(jParse(map.str_favs, []));
+    if (map.price_quote && !state.priceQuote) state.priceQuote = jParse(map.price_quote, null);
+    if (map.kine_plan) kinePlan.val = jParse(map.kine_plan, kinePlan.val);
+  };
 
   events.on('db:changed', tags => {
     if (tags.includes('*') || tags.includes('sessions') || tags.includes('daily_bio')) loadAnalytics();
     if (tags.includes('*') || tags.includes('catalog')) refreshCatalog();
     if (tags.includes('*') || tags.includes('schedule')) refreshSchedules();
+    if (tags.includes('*') || tags.includes('kv_cfg') || tags.includes('backup:restored')) refreshKv();
   });
+  events.on('backup:restored', () => { refreshKv(); refreshCatalog(); loadAnalytics(); refreshSchedules(); });
 
   const refreshCatalog = async () => {
     const rows = await db.query(`SELECT id,kind,name,muscles,equip,spec FROM catalog WHERE kind IN ('custom','tpl')`).catch(() => []);
@@ -894,17 +1050,13 @@ export default function init(ctx) {
     stopRest(); stopKine(false);
     try { ambAudioEl?.pause(); ambSrcNode?.disconnect(); } catch {}
     try { castConn?.terminate?.(); castVideo?.srcObject?.getTracks?.().forEach(t => t.stop()); } catch {}
-    state.kineActive = null; state.athleteConstraints = null;
+    state.kineActive = null; state.trainingActive = false; state.athleteConstraints = null;
   };
   defer(dispose);
 
   (async () => {
-    const cfgs = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('kine_cfg','kine_plan','str_favs')`).catch(() => []);
-    const map = Object.fromEntries(cfgs.map(r => [r.k, r.v]));
-    if (map.kine_cfg) cfg.val = { ...cfg.val, ...jParse(map.kine_cfg, {}) };
-    state.athleteConstraints = { equip: cfg.val.equip, injuries: cfg.val.injuries };
-    if (map.str_favs) favs.val = new Set(jParse(map.str_favs, []));
-    kinePlan.val = map.kine_plan ? jParse(map.kine_plan, null) : await buildKinePlan();
+    await refreshKv();
+    if (!kinePlan.val) await buildKinePlan();
     await Promise.all([refreshCatalog(), loadAnalytics(), refreshSchedules()]);
   })();
 
