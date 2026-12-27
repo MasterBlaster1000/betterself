@@ -9,15 +9,33 @@ Routes scheduled daily cardio workout reminders through ctx.jitai.propose({ id: 
 Pairs a 2-tap quick workout logger with a SQL-paginated (LIMIT 25 OFFSET ?) filterable activity log, Home recent-activity widget, in-place sheet editing, 8-second deferred Undo deletion flushed deterministically on dispose(), paired SVG route/elevation plots, zero-library Web Mercator OSM slippy-tile map editing, sliding-window Haversine running &amp; multi-sport PBs (challenge:proof gated on MESH_POST), and zero-dependency .FIT/.GPX/.TCX I/O.
 
 ### features/ingress.js
-Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts, Smart Alarm wake-to-HRV handoff, and OAuth 2.0 SSO token reuse.
+Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming,
+5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts,
+Smart Alarm wake-to-HRV handoff, OAuth 2.0 SSO token reuse, Freemium Entitlement hooks, and RBAC guards.
 
-Owns a single-owner BLE GATT heart-rate connection (0x180d/0x2a37, optional battery 0x180f/0x2a19) across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating hardware lock contention by feeding both live workout ble:hr telemetry and the 60–120s Morning HRV Capture sheet (state.hrvMeta) from one stream.
-Routes urgent mid-workout HR strap disconnect alerts (ble:drop, forceNative: true) and daily deduplicated low-battery nudges (&lt;15%, dedupKey: 'ble-batt:'+day) through ctx.notify.
-Runs an inline 5-beat sliding-median artifact filter (&gt;20% deviation threshold) on live BLE captures and any unscored raw R-R rows in daily_bio (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard gates, flagging 80–85% SQI as low confidence, and emitting hrv:inspect when SQI falls below 80%.
-Captures pause-safe Haversine distance and jitter-filtered (&gt;=2m) elevation via companion.js geo.watch (state.gpsApi), degrading strictly to navigator.geolocation + Screen Wake Lock (state.gpsWebFallback) on web and resetting the anchor point across pauses to prevent distance spikes.
-Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across companion.js health hubs and OAuth providers (Oura, Google, Fitbit) in one db.batch(), reusing decrypted Google OAuth 2.0 SSO grants from state.auth / auth:changed (and Passkey PRF-encrypted kv_cfg('auth_tokens_enc')) without prompting a second OAuth flow, while applying SQLite priority resolution on steps, strict sdnn:hk vs rmssd:* key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
-Closes the Smart Alarm wake loop by subscribing to native:action (alarm:dismiss): when kv_cfg('sleep_prefs').alarm.promptHrvOnWake is enabled, immediately opens the 60–120s Morning HRV Capture sheet while the athlete is still resting before standing.
-Side effects: Writes to daily_bio, sessions, and kv_cfg, consumes auth:changed, emits ble:hr, gps:delta, cardio:track, hrv:inspect, wearable:sync, biometrics:daily, and training:load, dispatches smart notifications via ctx.notify, and tears down GATT subscriptions, GPS watchers, cached SSO tokens, open wake sheets, timers, and wake locks in dispose().
+Owns a single-owner BLE GATT heart-rate connection (0x180d/0x2a37, optional battery 0x180f/0x2a19)
+across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating
+hardware lock contention by feeding both live workout ble:hr telemetry and the 60–120s Morning HRV Capture
+sheet (state.hrvMeta) from one stream while asserting state.hrvCaptureActive for paywall immunity.
+Routes urgent mid-workout HR strap disconnect alerts (ble:drop, forceNative: true, covering cardio,
+Kine, strength state.strWid, and active HRV capture) and daily deduplicated low-battery nudges
+(&lt;15%, dedupKey: 'ble-batt:'+day) through ctx.notify.
+Runs an inline 5-beat sliding-median artifact filter (&gt;20% deviation threshold) on live BLE captures and
+unscored raw R-R rows in daily_bio (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard
+gates, flagging 80–85% SQI as low confidence, and emitting hrv:inspect (free diagnostic preview) when SQI &lt; 80%.
+Captures pause-safe Haversine distance and jitter-filtered (&gt;=2m) elevation via companion.js geo.watch
+(state.gpsApi), degrading strictly to navigator.geolocation + Screen Wake Lock (state.gpsWebFallback)
+on web and resetting the anchor point across pauses to prevent distance spikes.
+Executes un-gated free-tier single-pass wearable syncing (60d Day-1 historical backfill to unlock
+physiology.js HRV baselines and AR(1) &quot;Aha-moment&quot; insight previews, 7d incremental thereafter) across
+companion.js health hubs and OAuth providers (Oura, Google, Fitbit) in one db.batch(), reusing decrypted
+Google OAuth 2.0 SSO grants from state.auth / auth:changed and Passkey PRF-encrypted kv_cfg('auth_tokens_enc').
+Integrates Unified Entitlement &amp; RBAC boundaries: gates Rear-Camera Optical PPG (hrv:ppg) behind
+ctx.entitle.gate('opt-in:pro-lab', { src: 'hrv_ppg' }) at the lazy-load intent boundary, and enforces
+WRITE_OWN (ctx.can(16)) so delegated clinician_ro and coach sessions cannot pair hardware, decrypt
+SSO tokens, or mutate daily_bio / sessions / kv_cfg.
+Closes the Smart Alarm wake loop on native:action (alarm:dismiss) when kv_cfg('sleep_prefs').alarm.promptHrvOnWake
+is enabled and WRITE_OWN is permitted, opening the Morning HRV Capture sheet immediately upon waking.
 
 ### features/physiology.js
 Systemic physiology, readiness, 3-tier load, AR(1) statistical insights, HRV, circadian sleep, Smart Alarms &amp; Wake-Window Policy, body composition, steps, 12-muscle recovery, Flexible Scheduling, Unified Entitlements, RBAC, Paywall Placement, and Pricing Localization cartridge.
