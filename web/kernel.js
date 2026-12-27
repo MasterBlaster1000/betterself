@@ -1,28 +1,31 @@
 /**
  * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
- * UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
- * (Quiet Hours Enforcement & Conflict Resolution), 5-channel Smart Notification
- * Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`), OAuth/Passkey
- * auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`, `auth:changed`),
- * and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`, `state.guestMode`, `guest:changed`).
- * - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title`
- *   and `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` (`rpId`/`redirectUri`),
- *   intercepts & scrubs OAuth callback tokens (`code`, `id_token`, `access_token`, `state`, `error`)
- *   into `state.authCallback`, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` URL payloads, sweeps
- *   stale `guest_*` OPFS directories, and initializes the canonical 6-table SQLite spine (`sessions`,
- *   `daily_bio`, `catalog`, `schedule` with `start_m`/`dur_m`/`prio`, `kv_cfg`, `vault_items`).
- * - Exposes a frozen `ctx` ABI across all sibling cartridges featuring `ctx.config`, an auto-vivifying
- *   VanJS `state` Proxy (initialized with guest `state.auth`), reactive `capabilities` pack registry,
- *   virtualized `ctx.prefs` and `ctx.opfs`, `ctx.guest` (`enter`, `exit`, `clear`, `reseed`, `registerSeeder`),
- *   microtask-coalesced `db:changed` EventTarget bus (supporting `auth:changed` and `guest:changed`),
- *   per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `audio.ramp`, `defer`),
- *   lazy trigger-stub mounting via `window.pocketPlug`, `ctx.sched` (`plan`, `planBatch`, `rippleMissed`,
- *   `notify`, `quietBounds`), unified `ctx.notify` (`send`, `schedule`, prefix-aware `cancel`,
- *   `flushQueue`), and `ctx.jitai` (`propose`, `record`, `setCfg`, `reset`, `cfg`, `state`).
- * - Virtualizes `ctx.db` onto lazy-loaded `@sqlite.org/sqlite-wasm` (`:memory:`), `ctx.assets` onto a
- *   32 MB RAM `Map`, `ctx.opfs` onto isolated `guest_<dir>` handles, `ctx.prefs` onto an ephemeral `Map`
- *   overlay, and `ctx.mesh` onto a silent loopback stub whenever Guest Preview Mode is active—supporting
- *   both unpaired cold-start trials (with `Claim & Pair` outbox migration) and paired Vault Privacy Cloaking.
+ * UI layer, P2P mesh transport, offline SQLite outbox sync, Unified Cross-Platform
+ * Freemium Entitlement Engine (`ctx.entitle`, `state.entitlement`, `entitle:changed`),
+ * Cryptographic RBAC & SQLite Boundary Guard (`ctx.rbac`, `ctx.can`, `state.activeRole`,
+ * `rbac:changed`), Contextual Paywall & 3-Tier Pricing Localization Engine (`paywall:open`),
+ * Flexible Scheduling Engine (Quiet Hours Enforcement & Conflict Resolution), 5-channel
+ * Smart Notification Delivery router, Adaptive JITAI Reminder Engine (`ctx.jitai`),
+ * OAuth/Passkey auth boot substrate (`ctx.config.auth`, `state.auth`, `state.authCallback`,
+ * `auth:changed`), and Guest Preview I/O Virtualizer (`ctx.guest`, `ctx.prefs`, `ctx.opfs`,
+ * `state.guestMode`, `guest:changed`).
+ *
+ * - Boots from the declarative JSON manifest inside `#app`, applies `document.title` and
+ *   `ctx.prefs` `ui_theme` (`colorScheme`), resolves `ctx.config.auth` and `ctx.config.billing`,
+ *   intercepts & scrubs OAuth callback params plus `#grant=` / `#role=` capability tokens from
+ *   the URL, ingests `?guest=1`, `?view=`, `?act=`, and `#share=` payloads, sweeps stale
+ *   `guest_*` OPFS directories, and bootstraps the canonical 6-table SQLite spine (`sessions`,
+ *   `daily_bio`, `catalog`, `schedule`, `kv_cfg`, `vault_items`).
+ * - Verifies offline `Ed25519` (`pck1.`) and paired-companion `HMAC-SHA256` (`pckh.`) grants
+ *   stored in `vault_items(kind='grant')` with offline grace windows and CRDT set union across
+ *   StoreKit 2, Google Play Billing, and Web MoR checkouts, while preserving read/export access
+ *   on subscription lapse.
+ * - Enforces bitmask RBAC (`owner`, `coach`, `clinician_ro`, plus cohort `admin`/`member`/`guest`)
+ *   via self-sovereign `Ed25519` (`pckr.`) capability tokens and revocation tombstones in
+ *   `vault_items(kind='role')`, guarding `ctx.db` reads/writes and `ctx.assets` mutations.
+ * - Intercepts unentitled lazy module triggers and gated facets with workout-active immunity,
+ *   24-hour soft-teaser snoozing, viral free cohort-join asymmetry, and 3-tier localized pricing
+ *   (Native StoreKit/Play RPC -> cached 7d Web MoR PPP/VAT quote -> offline 12-currency `Intl` PPP).
  */
 import van from 'van';
 import { joinRoom } from 'trystero';
@@ -40,7 +43,40 @@ const SCHEMA = [
 const ALL_TABLES = ['sessions', 'daily_bio', 'catalog', 'schedule', 'kv_cfg', 'vault_items'];
 const PERSONAS = ['Holistic Health', 'Runner', 'Strength Lifter', 'Power User'];
 
+const PERM = Object.freeze({
+  READ_BIO: 1,
+  READ_SESS: 2,
+  WRITE_PLAN: 4,
+  MESH_POST: 8,
+  WRITE_OWN: 16,
+  VAULT_SEC: 32,
+  COHORT_ADMIN: 64,
+  ROLE_MINT: 128
+});
+const ROLE_MASKS = Object.freeze({
+  owner: PERM.READ_BIO | PERM.READ_SESS | PERM.WRITE_PLAN | PERM.MESH_POST | PERM.WRITE_OWN | PERM.VAULT_SEC,
+  coach: PERM.READ_BIO | PERM.READ_SESS | PERM.WRITE_PLAN,
+  clinician_ro: PERM.READ_BIO | PERM.READ_SESS,
+  expired: 0
+});
+
+const PPP_BANDS = Object.freeze({
+  USD: [1, 2], EUR: [0.95, 2], GBP: [0.82, 2], CHF: [0.95, 2],
+  CAD: [1.35, 2], AUD: [1.35, 2], PLN: [2.6, 2], BRL: [2.8, 2],
+  MXN: [9.5, 2], INR: [35, 0], JPY: [110, 0], KRW: [950, 0]
+});
+const REGION_CUR = Object.freeze({
+  US: 'USD', GB: 'GBP', UK: 'GBP', CH: 'CHF', LI: 'CHF', CA: 'CAD', AU: 'AUD',
+  PL: 'PLN', BR: 'BRL', MX: 'MXN', IN: 'INR', JP: 'JPY', KR: 'KRW',
+  DE: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR',
+  IE: 'EUR', PT: 'EUR', FI: 'EUR', GR: 'EUR', LU: 'EUR', SI: 'EUR', SK: 'EUR',
+  EE: 'EUR', LV: 'EUR', LT: 'EUR', HR: 'EUR', CY: 'EUR', MT: 'EUR'
+});
+const ED25519_SPKI_PFX = new Uint8Array([0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00]);
+
 let appConfig = Object.freeze({
+  entitlementPubKey: '',
+  billing: Object.freeze({ channel: 'auto', skus: Object.freeze({}) }),
   auth: Object.freeze({
     rpId: location.hostname,
     redirectUri: `${location.origin}${location.pathname}`
@@ -80,22 +116,6 @@ const prefs = {
   }
 };
 
-const capVer = vState(0);
-const liveCapSet = new Set(parsePref(localStorage.getItem('pk_packs'), ['core']));
-let guestCapSet = null;
-const activeCaps = () => guestCapSet || liveCapSet;
-const saveCaps = () => {
-  if (guestCapSet) memPrefs?.set('pk_packs', [...guestCapSet]);
-  else localStorage.pk_packs = JSON.stringify([...liveCapSet]);
-  capVer.val++;
-};
-const capabilities = {
-  has: t => (capVer.val, activeCaps().has(t)),
-  add: t => (activeCaps().add(t), saveCaps()),
-  delete: t => (activeCaps().delete(t), saveCaps()),
-  [Symbol.iterator]: () => (capVer.val, activeCaps()[Symbol.iterator]())
-};
-
 const bus = new EventTarget();
 let pendingTags = null;
 const events = {
@@ -116,6 +136,91 @@ const events = {
       });
     } else list.forEach(x => pendingTags.add(x));
   }
+};
+
+const capVer = vState(0);
+const liveCapSet = new Set(parsePref(localStorage.getItem('pk_packs'), ['core']));
+const disabledCapSet = new Set(parsePref(localStorage.getItem('pk_packs_off'), []));
+const grantCapSet = new Set();
+const gatedCapSet = new Set();
+let guestCapSet = null;
+
+const isBillingEnforced = () => !state.guestMode && Boolean(appConfig.entitlementPubKey || Object.keys(appConfig.billing?.skus || {}).length);
+const isSocialInvited = () => Boolean(state.cohortId && state.cohortRole !== 'revoked');
+
+const hasEntitledCap = cap => {
+  capVer.val;
+  if (!cap || cap === 'core') return true;
+  if (state.guestMode) return guestCapSet ? (guestCapSet.has(cap) || (cap === 'cohort:access' && isSocialInvited())) : true;
+  if (!isBillingEnforced()) return true;
+  if (cap === 'cohort:access' || cap === 'opt-in:social') {
+    return grantCapSet.has('opt-in:social') || grantCapSet.has('cohort:access') || isSocialInvited();
+  }
+  if (gatedCapSet.has(cap)) return grantCapSet.has(cap);
+  return liveCapSet.has(cap) || grantCapSet.has(cap);
+};
+
+const effectiveCapSet = () => {
+  capVer.val;
+  if (guestCapSet) return new Set([...guestCapSet, ...(isSocialInvited() ? ['opt-in:social', 'cohort:access'] : [])]);
+  if (!isBillingEnforced()) return new Set(['core', ...liveCapSet, ...grantCapSet]);
+  const out = new Set(['core']);
+  for (const c of liveCapSet) if (!gatedCapSet.has(c) && !disabledCapSet.has(c)) out.add(c);
+  for (const c of grantCapSet) if (!disabledCapSet.has(c)) out.add(c);
+  if (isSocialInvited() && !disabledCapSet.has('opt-in:social')) {
+    out.add('opt-in:social');
+    out.add('cohort:access');
+  }
+  return out;
+};
+
+const saveCaps = () => {
+  if (guestCapSet) memPrefs?.set('pk_packs', [...guestCapSet]);
+  else {
+    localStorage.pk_packs = JSON.stringify([...liveCapSet]);
+    localStorage.pk_packs_off = JSON.stringify([...disabledCapSet]);
+  }
+  capVer.val++;
+};
+
+const capabilities = {
+  has: t => effectiveCapSet().has(t),
+  add(t) {
+    if (guestCapSet) { guestCapSet.add(t); saveCaps(); return; }
+    if (isBillingEnforced() && gatedCapSet.has(t) && !hasEntitledCap(t)) {
+      entitle.gate(t, { src: 'pack_add' });
+      return;
+    }
+    disabledCapSet.delete(t);
+    liveCapSet.add(t);
+    saveCaps();
+  },
+  delete(t) {
+    if (t === 'core') return;
+    if (guestCapSet) guestCapSet.delete(t);
+    else { liveCapSet.delete(t); disabledCapSet.add(t); }
+    saveCaps();
+  },
+  [Symbol.iterator]: () => effectiveCapSet()[Symbol.iterator]()
+};
+
+const isWorkoutActive = () => !!(state.kineActive || state.strWid || state.cardioLive || state.cardioActive);
+
+const effectiveRoleMask = () => {
+  const role = state.activeRole || 'owner';
+  if (state.roleClaims?.exp && Date.now() / 1e3 > state.roleClaims.exp) return 0;
+  let mask = ROLE_MASKS[role] ?? ROLE_MASKS.clinician_ro;
+  if (role === 'owner') {
+    if (state.cohortRole === 'guest' || state.cohortRole === 'revoked') mask &= ~PERM.MESH_POST;
+    if (state.cohortRole === 'admin') mask |= PERM.COHORT_ADMIN;
+    if (hasEntitledCap('role:mint')) mask |= PERM.ROLE_MINT;
+  }
+  return mask;
+};
+
+const can = req => {
+  const bit = typeof req === 'string' ? (PERM[req] ?? 0) : Number(req || 0);
+  return (effectiveRoleMask() & bit) === bit;
 };
 
 const clockSubs = new Set();
@@ -194,6 +299,7 @@ const sweepGuestOpfs = async () => {
   } catch {}
 };
 const opfs = async (name = 'assets', opts = { create: true }) => {
+  if (!can(PERM.WRITE_OWN) && opts?.create) throw Object.assign(new Error('RBAC: OPFS write denied'), { code: 'ERR_RBAC_DENIED' });
   const clean = String(name).replace(/^guest_/, '');
   return (await opfsRoot()).getDirectoryHandle(state.guestMode ? `guest_${clean}` : clean, opts);
 };
@@ -235,6 +341,7 @@ const liveAssets = {
 };
 const assets = {
   async put(blob) {
+    if (!can(PERM.WRITE_OWN)) throw Object.assign(new Error('RBAC: Asset write denied'), { code: 'ERR_RBAC_DENIED' });
     if (!state.guestMode) return liveAssets.put(blob);
     const nextBytes = sumMemAssets() + (blob.size || 0);
     if (nextBytes > GUEST_ASSET_CAP) throw new Error('Guest asset cap (32 MB) reached');
@@ -243,11 +350,13 @@ const assets = {
     return hash;
   },
   async get(hash) {
+    if (!can(PERM.VAULT_SEC)) throw Object.assign(new Error('RBAC: Private vault asset access denied'), { code: 'ERR_RBAC_DENIED' });
     if (!state.guestMode) return liveAssets.get(hash);
     if (!memAssets.has(hash)) throw new Error('NotFoundError');
     return memAssets.get(hash);
   },
   async del(hash) {
+    if (!can(PERM.VAULT_SEC)) throw Object.assign(new Error('RBAC: Asset delete denied'), { code: 'ERR_RBAC_DENIED' });
     if (!state.guestMode) return liveAssets.del(hash);
     memAssets.delete(hash);
   },
@@ -262,7 +371,10 @@ const assets = {
 
 const pipeStream = async (u8, st) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(st)).arrayBuffer());
 const toB64u = u8 => btoa(Array.from(u8, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const fromB64u = s => {
+  const b64 = String(s || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=')), c => c.charCodeAt(0));
+};
 
 const qrSvg = str => {
   const bytes = new TextEncoder().encode(str);
@@ -437,7 +549,14 @@ const connectMesh = async () => {
   sendRpc = (payload, target) => rpcAct.send(payload, { target });
   sendPub = payload => pubAct.send(payload);
 
-  roomInst.onPeerJoin(({ peerId }) => { if (!state.guestMode) { state.phoneId = peerId; ui.toast('Companion linked'); flushOutbox(); } });
+  roomInst.onPeerJoin(({ peerId }) => {
+    if (!state.guestMode) {
+      state.phoneId = peerId;
+      ui.toast('Companion linked');
+      flushOutbox();
+      entitle?.syncNative?.().catch(() => {});
+    }
+  });
   roomInst.onPeerLeave(({ peerId }) => { if (state.phoneId === peerId) state.phoneId = null; });
 
   rpcAct.onMessage(msg => {
@@ -484,7 +603,11 @@ const liveMesh = {
     }
     return Promise.reject(new Error('offline'));
   },
-  publish(topic, payload) { sendPub?.({ topic, payload })?.catch?.(() => {}); events.emit('mesh:event', { topic, payload, local: true }); },
+  publish(topic, payload) {
+    if (/^(chat|proof)$/i.test(topic) && !can(PERM.MESH_POST)) throw Object.assign(new Error('RBAC: Mesh post denied'), { code: 'ERR_RBAC_DENIED' });
+    sendPub?.({ topic, payload })?.catch?.(() => {});
+    events.emit('mesh:event', { topic, payload, local: true });
+  },
   flush: (resetDead = true) => flushOutbox(resetDead)
 };
 
@@ -497,10 +620,11 @@ const mesh = {
     if (ns === 'health' && fn === 'sync') {
       if (guestBlanked && registeredSeeder) {
         guestBlanked = false;
-        await registeredSeeder(db, state.guestMode);
+        await registeredSeeder(rawDb, state.guestMode);
       }
       return { steps: [], hrv: [], rhr: [], sleep: [], workouts: [], body: [], cycle: [] };
     }
+    if (ns === 'billing') return null;
     if (ns === 'auth') throw new Error('guest-sandbox');
     return null;
   },
@@ -566,13 +690,13 @@ const liveDb = {
   }
 };
 
-const db = {
+const rawDb = {
   async query(sql, p = []) {
     if (!memDb) return liveDb.query(sql, p);
     const bind = normBind(p);
     return memDb.exec({ sql, ...(bind ? { bind } : {}), rowMode: 'object', returnValue: 'resultRows' }) || [];
   },
-  exec: (sql, p = [], tags) => db.batch([[sql, p]], tags),
+  exec: (sql, p = [], tags) => rawDb.batch([[sql, p]], tags),
   async batch(stmts, tags) {
     if (!memDb) return liveDb.batch(stmts, tags);
     if (!stmts?.length) return;
@@ -592,6 +716,522 @@ const db = {
     events.emit('db:changed', tg);
   }
 };
+
+const stripSqlLiterals = s => String(s || '').replace(/'[^']*'/g, "''").replace(/\/\*[\s\S]*?\*\/|--.*$/gm, ' ').trim().replace(/;+\s*$/, '');
+const WRITE_SQL_RE = /\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|CREATE|ATTACH|DETACH|VACUUM|PRAGMA\s+\w+\s*=)\b/i;
+const SECRET_KV_RE = /^(pin_hash|vault_auth_key)$/i;
+
+const assertWriteRbac = stmts => {
+  if (can(PERM.WRITE_OWN)) return;
+  if (!can(PERM.WRITE_PLAN)) {
+    throw Object.assign(new Error('RBAC: Read-only session cannot modify database'), { code: 'ERR_RBAC_RO' });
+  }
+  for (const [sql] of stmts || []) {
+    const clean = stripSqlLiterals(sql);
+    if (!clean) continue;
+    if (clean.includes(';')) throw Object.assign(new Error('RBAC: Multi-statement write blocked'), { code: 'ERR_RBAC_DENIED' });
+    const m = clean.match(/^(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+([a-z_][a-z0-9_]*)\b/i);
+    const tbl = m?.[1]?.toLowerCase();
+    if (tbl !== 'catalog' && tbl !== 'schedule') {
+      throw Object.assign(new Error(`RBAC: Role '${state.activeRole}' may only modify catalog and schedule`), { code: 'ERR_RBAC_DENIED' });
+    }
+  }
+};
+
+const db = {
+  async query(sql, p = []) {
+    const clean = stripSqlLiterals(sql);
+    if (WRITE_SQL_RE.test(clean)) {
+      assertWriteRbac([[sql, p]]);
+    }
+    if (!can(PERM.READ_BIO) && !can(PERM.READ_SESS)) {
+      throw Object.assign(new Error('RBAC: Delegated session expired'), { code: 'ERR_RBAC_EXPIRED' });
+    }
+    if (!can(PERM.VAULT_SEC) && /\bvault_items\b/i.test(clean)) return [];
+    const rows = await rawDb.query(sql, p);
+    if (!can(PERM.VAULT_SEC) && /\bkv_cfg\b/i.test(clean)) {
+      return rows.filter(r => !SECRET_KV_RE.test(r?.k || ''));
+    }
+    return rows;
+  },
+  exec: (sql, p = [], tags) => db.batch([[sql, p]], tags),
+  async batch(stmts, tags) {
+    assertWriteRbac(stmts);
+    return rawDb.batch(stmts, tags);
+  }
+};
+
+const importEd25519Pub = async b64 => {
+  const raw = fromB64u(b64);
+  const spki = raw.length === 32 ? (() => { const u = new Uint8Array(44); u.set(ED25519_SPKI_PFX); u.set(raw, 12); return u; })() : raw;
+  return crypto.subtle.importKey('spki', spki, { name: 'Ed25519' }, false, ['verify']);
+};
+
+const verifySignedToken = async (tok, expectedPrefix = null) => {
+  try {
+    if (typeof tok !== 'string') return null;
+    const parts = tok.trim().split('.');
+    if (parts.length !== 3) return null;
+    const [pfx, b64P, b64S] = parts;
+    if (expectedPrefix && pfx !== expectedPrefix) return null;
+    const msg = new TextEncoder().encode(`${pfx}.${b64P}`);
+    const sig = fromB64u(b64S);
+    const claims = JSON.parse(new TextDecoder().decode(fromB64u(b64P)));
+
+    if (pfx === 'pck1') {
+      if (!appConfig.entitlementPubKey) return null;
+      const key = await importEd25519Pub(appConfig.entitlementPubKey);
+      if (!(await crypto.subtle.verify('Ed25519', key, sig, msg))) return null;
+    } else if (pfx === 'pckh') {
+      const sec = state.roomPass || appConfig.secret || '';
+      if (!sec || (claims.appId && claims.appId !== state.appId)) return null;
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(sec), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+      if (!(await crypto.subtle.verify('HMAC', key, sig, msg))) return null;
+    } else if (pfx === 'pckr') {
+      if (!claims.iss) return null;
+      const key = await importEd25519Pub(claims.iss);
+      if (!(await crypto.subtle.verify('Ed25519', key, sig, msg))) return null;
+    } else return null;
+
+    const nowS = Date.now() / 1e3;
+    const graceS = !navigator.onLine ? Number(claims.grace || (pfx === 'pckr' ? 0 : 1209600)) : 0;
+    if (claims.exp && nowS > claims.exp + graceS) return null;
+    return { ...claims, _pfx: pfx, _inGrace: Boolean(claims.exp && nowS > claims.exp) };
+  } catch {
+    return null;
+  }
+};
+
+const ensureVaultAuthKey = async () => {
+  const rows = await rawDb.query(`SELECT v FROM kv_cfg WHERE k='vault_auth_key'`).catch(() => []);
+  const saved = rows[0]?.v ? parseJson(rows[0].v, null) : null;
+  if (saved?.priv && saved?.pubSpki) return saved;
+  const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const priv = toB64u(new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey)));
+  const pubSpki = toB64u(new Uint8Array(await crypto.subtle.exportKey('spki', kp.publicKey)));
+  const rec = { priv, pubSpki, created: Date.now() };
+  await rawDb.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('vault_auth_key',?)`, [JSON.stringify(rec)], ['kv_cfg']);
+  return rec;
+};
+
+const signRoleToken = async claims => {
+  const { priv, pubSpki } = await ensureVaultAuthKey();
+  const key = await crypto.subtle.importKey('pkcs8', fromB64u(priv), { name: 'Ed25519' }, false, ['sign']);
+  const payload = { rid: crypto.randomUUID(), iat: Math.floor(Date.now() / 1e3), iss: pubSpki, ...claims };
+  const b64P = toB64u(new TextEncoder().encode(JSON.stringify(payload)));
+  const sig = new Uint8Array(await crypto.subtle.sign('Ed25519', key, new TextEncoder().encode(`pckr.${b64P}`)));
+  return { token: `pckr.${b64P}.${toB64u(sig)}`, claims: payload };
+};
+
+const detectOfflineCurrency = () => {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (/^Europe\/Zurich|^Europe\/Vaduz/i.test(tz)) return 'CHF';
+    if (/^Europe\/London|^Europe\/Belfast/i.test(tz)) return 'GBP';
+    if (/^Europe\/Warsaw/i.test(tz)) return 'PLN';
+    if (/^Europe\//i.test(tz)) return 'EUR';
+    if (/^Asia\/Tokyo/i.test(tz)) return 'JPY';
+    if (/^Asia\/Seoul/i.test(tz)) return 'KRW';
+    if (/^Asia\/(Kolkata|Calcutta)/i.test(tz)) return 'INR';
+    if (/^America\/(Sao_Paulo|Fortaleza|Recife|Manaus)/i.test(tz)) return 'BRL';
+    if (/^America\/(Mexico_City|Monterrey|Cancun|Tijuana)/i.test(tz)) return 'MXN';
+    if (/^America\/(Toronto|Vancouver|Montreal|Edmonton|Halifax)/i.test(tz)) return 'CAD';
+    if (/^Australia\//i.test(tz)) return 'AUD';
+    const reg = (navigator.language || 'en-US').split(/[-_]/)[1]?.toUpperCase();
+    return REGION_CUR[reg] || 'USD';
+  } catch {
+    return 'USD';
+  }
+};
+
+const formatPppSku = (skuId, def, cur) => {
+  const [mul, dec] = PPP_BANDS[cur] || PPP_BANDS.USD;
+  const base = Number(def.baseUsd || 0) * mul;
+  let amt = base;
+  if (dec === 0) {
+    const step = cur === 'KRW' ? 100 : 10;
+    amt = Math.max(step, Math.round(base / step) * step);
+  } else if (mul !== 1) {
+    amt = Math.floor(base) + (base - Math.floor(base) < 0.5 ? 0.49 : 0.99);
+  }
+  const displayPrice = new Intl.NumberFormat(navigator.language || 'en-US', {
+    style: 'currency', currency: cur, minimumFractionDigits: dec, maximumFractionDigits: dec
+  }).format(amt);
+  return { sku: skuId, ...def, amount: amt, currency: cur, displayPrice };
+};
+
+let customPaywallRenderer = null;
+let recomputeBusy = false;
+
+const recomputeAccess = async () => {
+  if (recomputeBusy || state.guestMode) return;
+  recomputeBusy = true;
+  try {
+    const rows = await rawDb.query(`SELECT id,kind,meta FROM vault_items WHERE kind IN ('grant','role')`).catch(() => []);
+    const revokedIds = new Set();
+    const grantTokens = [], roleRows = [];
+
+    for (const r of rows) {
+      const m = parseJson(r.meta, {});
+      if (m?.revoked && (m.rid || m.gid)) revokedIds.add(m.rid || m.gid);
+      else if (r.kind === 'grant' && m?.token) grantTokens.push(m.token);
+      else if (r.kind === 'role' && m?.token) roleRows.push(m.token);
+    }
+
+    const validGrants = [];
+    const nextCaps = new Set();
+    let topTier = 'free', maxExp = 0, inGrace = false, hasTrial = false;
+    const sources = new Set();
+    const skusCfg = appConfig.billing?.skus || {};
+
+    for (const tok of grantTokens) {
+      const c = await verifySignedToken(tok);
+      if (!c || (c._pfx !== 'pck1' && c._pfx !== 'pckh')) continue;
+      if (c.gid && revokedIds.has(c.gid)) continue;
+      validGrants.push(c);
+      if (c.src) sources.add(c.src);
+      if (c._inGrace) inGrace = true;
+      if (c.trial) hasTrial = true;
+      if (c.exp && c.exp > maxExp) maxExp = c.exp;
+      const skuDef = c.sku ? skusCfg[c.sku] : null;
+      const tier = c.tier || skuDef?.tier || 'pro';
+      if (tier === 'coach' || (tier === 'pro' && topTier === 'free')) topTier = tier;
+      for (const cap of [...(c.caps || []), ...(skuDef?.caps || [])]) nextCaps.add(cap);
+      for (const t of c.tiers || []) nextCaps.add(t.includes(':') ? t : `opt-in:${t}`);
+    }
+
+    if (state.roleClaims?.rid && revokedIds.has(state.roleClaims.rid)) {
+      state.activeRole = 'expired';
+    }
+    if (state.cohortId) {
+      for (const tok of roleRows) {
+        const c = await verifySignedToken(tok, 'pckr');
+        if (!c || c.cid !== state.cohortId) continue;
+        if (c.rid && revokedIds.has(c.rid)) { state.cohortRole = 'revoked'; continue; }
+        const pinnedIss = prefs.get(`cohort_iss_${c.cid}`, '');
+        if (!pinnedIss || pinnedIss === c.iss) {
+          if (!pinnedIss) prefs.set(`cohort_iss_${c.cid}`, c.iss);
+          state.cohortRole = c.role || 'member';
+        }
+      }
+    }
+
+    grantCapSet.clear();
+    nextCaps.forEach(c => grantCapSet.add(c));
+    capVer.val++;
+
+    const nextEnt = {
+      tier: topTier,
+      active: topTier !== 'free',
+      caps: [...grantCapSet],
+      exp: maxExp || null,
+      inGrace,
+      trial: hasTrial,
+      sources: [...sources],
+      enforced: isBillingEnforced()
+    };
+    state.entitlement = nextEnt;
+    events.emit('entitle:changed', nextEnt);
+    if (manifestMods.size) await syncPackModules();
+  } finally {
+    recomputeBusy = false;
+  }
+};
+
+const rbac = {
+  PERM,
+  can,
+  async mint({ role = 'clinician_ro', cid = '', ttlDays = 30, scope = '' } = {}) {
+    if (state.activeRole !== 'owner') throw Object.assign(new Error('RBAC: Only owner can mint role links'), { code: 'ERR_RBAC_DENIED' });
+    const needsCoachEnt = role === 'coach' || (cid && role === 'admin');
+    if (needsCoachEnt && !hasEntitledCap('role:mint')) {
+      entitle.gate('role:mint', { src: `mint_${role}` });
+      return null;
+    }
+    if (cid && !can(PERM.COHORT_ADMIN) && !hasEntitledCap('role:mint')) {
+      throw Object.assign(new Error('RBAC: Cohort admin required'), { code: 'ERR_RBAC_DENIED' });
+    }
+    const exp = Math.floor(Date.now() / 1e3) + Math.max(1, ttlDays) * 86400;
+    const { token, claims } = await signRoleToken({
+      role, cid: cid || undefined, scope: scope || undefined, exp,
+      ...(cid ? {} : { roomId: state.roomId || undefined, roomPass: state.roomPass || undefined })
+    });
+    if (cid) prefs.set(`cohort_iss_${cid}`, claims.iss);
+    const url = cid
+      ? await share.packLink({ cohortId: cid, roleToken: token, roomId: state.roomId || undefined })
+      : `${location.origin}${location.pathname}#role=${token}`;
+    return { token, url, claims };
+  },
+  async activateRole(token, { persist = true } = {}) {
+    const c = await verifySignedToken(token, 'pckr');
+    if (!c) { ui.toast('Invalid or expired access token'); return false; }
+    const revRows = await rawDb.query(`SELECT meta FROM vault_items WHERE id=?`, [`rev:${c.rid}`]).catch(() => []);
+    if (revRows.length) { ui.toast('Access token has been revoked'); return false; }
+
+    if (c.cid) {
+      const pinned = prefs.get(`cohort_iss_${c.cid}`, '');
+      if (pinned && pinned !== c.iss) { ui.toast('Cohort issuer mismatch'); return false; }
+      if (!pinned) prefs.set(`cohort_iss_${c.cid}`, c.iss);
+      state.cohortId = localStorage.pk_cohort = c.cid;
+      state.cohortRole = c.role || 'member';
+      if (persist) {
+        await rawDb.exec(
+          `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
+          [`role:${c.rid}`, 'role', Date.now(), '', JSON.stringify({ rid: c.rid, cid: c.cid, role: c.role, token })],
+          ['vault_items']
+        );
+      }
+      capVer.val++;
+      if (manifestMods.size) await syncPackModules();
+      events.emit('rbac:changed', { activeRole: state.activeRole, cohortRole: state.cohortRole, claims: c });
+      return true;
+    }
+
+    if (c.role === 'coach' || c.role === 'clinician_ro') {
+      state.roleClaims = c;
+      state.activeRole = c.role;
+      if (c.roomId && !state.guestMode) {
+        state.roomId = c.roomId;
+        state.roomPass = c.roomPass || '';
+        connectMesh();
+      }
+      events.emit('rbac:changed', { activeRole: c.role, cohortRole: state.cohortRole, claims: c });
+      ui.toast(`Viewing as ${c.role === 'coach' ? 'Coach (Plan Write)' : 'Clinician (Read-Only)'}`);
+      return true;
+    }
+    return false;
+  },
+  async revoke(rid) {
+    if (!rid || (!can(PERM.VAULT_SEC) && !can(PERM.COHORT_ADMIN))) {
+      throw Object.assign(new Error('RBAC: Revoke denied'), { code: 'ERR_RBAC_DENIED' });
+    }
+    const meta = { rid, revoked: true, ts: Date.now() };
+    await rawDb.exec(
+      `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
+      [`rev:${rid}`, 'role', Date.now(), '', JSON.stringify(meta)],
+      ['vault_items']
+    );
+    liveMesh.publish('rbac:revoke', meta);
+    await recomputeAccess();
+  },
+  exitRole() {
+    state.roleClaims = null;
+    state.activeRole = 'owner';
+    state.roomId = appConfig.room || localStorage.pk_room || '';
+    state.roomPass = appConfig.password || appConfig.secret || localStorage.pk_pass || '';
+    connectMesh();
+    events.emit('rbac:changed', { activeRole: 'owner', cohortRole: state.cohortRole, claims: null });
+    ui.toast('Returned to Owner Vault');
+  }
+};
+
+const entitle = {
+  has: hasEntitledCap,
+  isGated: cap => isBillingEnforced() && gatedCapSet.has(cap),
+  setRenderer(fn) { customPaywallRenderer = typeof fn === 'function' ? fn : null; },
+  async quote({ force = false } = {}) {
+    const skusCfg = appConfig.billing?.skus || {};
+    const skuIds = Object.keys(skusCfg);
+    if (!skuIds.length) return { channel: 'none', currency: 'USD', allowExternalLink: true, items: [] };
+
+    if (!state.guestMode && state.phoneId && appConfig.billing?.channel !== 'web') {
+      try {
+        const nat = await liveMesh.rpc('billing', 'catalog', [skuIds]);
+        if (nat?.items?.length) {
+          const res = {
+            channel: 'native', storefront: nat.storefront || '', currency: nat.currency || 'USD',
+            allowExternalLink: nat.allowExternalLink ?? false,
+            items: nat.items.map(it => ({ ...skusCfg[it.sku], ...it }))
+          };
+          state.priceCatalog = res;
+          return res;
+        }
+      } catch {}
+    }
+
+    if (!force) {
+      const cachedRows = await rawDb.query(`SELECT v FROM kv_cfg WHERE k='price_quote'`).catch(() => []);
+      const cached = cachedRows[0]?.v ? parseJson(cachedRows[0].v, null) : null;
+      if (cached?.items?.length && Date.now() - (cached.ts || 0) < 7 * 864e5) {
+        state.priceCatalog = cached;
+        return cached;
+      }
+    }
+
+    if (navigator.onLine && appConfig.billing?.quoteUrl) {
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        const u = new URL(appConfig.billing.quoteUrl, location.origin);
+        u.searchParams.set('skus', skuIds.join(','));
+        u.searchParams.set('locale', navigator.language || 'en-US');
+        u.searchParams.set('tz', tz);
+        const r = await fetch(u, { signal: AbortSignal.timeout?.(3500) });
+        if (r.ok) {
+          const q = await r.json();
+          if (q?.items?.length) {
+            const res = {
+              channel: 'web_mor', currency: q.currency || 'USD', country: q.country || '',
+              vatIncluded: !!q.vatIncluded, pppBadge: q.pppBadge || '', allowExternalLink: true,
+              ts: Date.now(), items: q.items.map(it => ({ ...skusCfg[it.sku], ...it }))
+            };
+            if (can(PERM.WRITE_OWN)) {
+              rawDb.exec(`INSERT OR REPLACE INTO kv_cfg(k,v) VALUES('price_quote',?)`, [JSON.stringify(res)], ['price_internal']).catch(() => {});
+            }
+            state.priceCatalog = res;
+            return res;
+          }
+        }
+      } catch {}
+    }
+
+    const cur = detectOfflineCurrency();
+    const fallback = {
+      channel: 'offline_est', currency: cur, estimated: true, allowExternalLink: true,
+      items: skuIds.map(id => formatPppSku(id, skusCfg[id], cur))
+    };
+    state.priceCatalog = fallback;
+    return fallback;
+  },
+  async activateGrant(token, { silent = false } = {}) {
+    const c = await verifySignedToken(token);
+    if (!c || (c._pfx !== 'pck1' && c._pfx !== 'pckh')) {
+      if (!silent) ui.toast('Invalid or expired license key');
+      return false;
+    }
+    const id = `grant:${c.gid || (await sha256Hex(new Blob([token]))).slice(0, 16)}`;
+    await rawDb.exec(
+      `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
+      [id, 'grant', Date.now(), '', JSON.stringify({ gid: c.gid, tier: c.tier, sku: c.sku, src: c.src || 'web', exp: c.exp, token })],
+      ['vault_items']
+    );
+    await recomputeAccess();
+    if (!silent) ui.toast(`Unlocked ${(state.entitlement?.tier || 'Pro').toUpperCase()} entitlements`);
+    return true;
+  },
+  async syncNative() {
+    if (state.guestMode || !state.phoneId) return false;
+    const res = await liveMesh.rpc('billing', 'restore', []).catch(() => null);
+    const list = Array.isArray(res) ? res : (res?.grants || []);
+    for (const g of list) if (g?.token || typeof g === 'string') await entitle.activateGrant(g.token || g, { silent: true });
+    await recomputeAccess();
+    return list.length > 0;
+  },
+  async purchase(skuId) {
+    const cat = state.priceCatalog || await entitle.quote();
+    if (cat.channel === 'native' && state.phoneId) {
+      const res = await liveMesh.rpc('billing', 'purchase', [skuId]);
+      if (res?.token) await entitle.activateGrant(res.token);
+      else await recomputeAccess();
+      return !!res;
+    }
+    if (cat.channel === 'native' && !cat.allowExternalLink) {
+      ui.toast('Complete purchase through the companion mobile app');
+      return false;
+    }
+    const base = appConfig.billing?.checkoutUrl;
+    if (!base) { ui.toast('Paste a pck1... license key below to unlock offline'); return false; }
+    const u = new URL(base, location.origin);
+    u.searchParams.set('sku', skuId);
+    u.searchParams.set('currency', cat.currency || 'USD');
+    u.searchParams.set('return_url', `${location.origin}${location.pathname}`);
+    window.open(u.href, '_blank', 'noopener');
+    return true;
+  },
+  async restore() {
+    const ok = await entitle.syncNative();
+    await recomputeAccess();
+    ui.toast(state.entitlement?.active ? `Active: ${state.entitlement.tier.toUpperCase()}` : (ok ? 'Purchases synced' : 'No active purchases found'));
+    return !!state.entitlement?.active;
+  },
+  openPaywall(rawMeta = {}) {
+    const meta = typeof rawMeta === 'string' ? { cap: rawMeta, src: rawMeta } : rawMeta;
+    const cap = meta.cap || 'opt-in:pro-lab';
+    const src = meta.src || cap;
+    const workout = isWorkoutActive();
+    if (state.activeRole === 'clinician_ro') return false;
+    if (meta.soft && (workout || prefs.get(`pw_snooze_${src}`, 0) > Date.now())) return false;
+
+    const req = { ...meta, cap, src, workoutActive: workout, handled: false };
+    events.emit('paywall:open', req);
+    if (req.handled) return true;
+    if (customPaywallRenderer) { customPaywallRenderer(req); return true; }
+
+    const catS = vState(state.priceCatalog || {
+      channel: 'offline_est', currency: detectOfflineCurrency(), estimated: true,
+      items: Object.entries(appConfig.billing?.skus || {}).map(([id, d]) => formatPppSku(id, d, detectOfflineCurrency()))
+    });
+    entitle.quote().then(q => { catS.val = q; }).catch(() => {});
+    const licS = vState('');
+
+    const dlg = ui.sheet(h.div({ style: 'display:grid;gap:10px' },
+      workout ? h.button({ 'data-on': true, onclick: () => dlg.close() }, '← Workout Active · Return to Timer') : null,
+      h.div(
+        h.b(meta.title || (cap === 'role:mint' ? 'Unlock Coach & Cohort Hosting' : cap === 'opt-in:studio' ? 'Unlock AI Camera Form Studio' : 'Unlock Pro-Lab Analytics')),
+        h.div({ style: 'font-size:12.5px;opacity:.8;margin-top:2px' },
+          'Your core logs, backups, and exports stay local & free. Upgrade across all paired devices with offline capability tokens.')
+      ),
+      () => {
+        const cat = catS.val;
+        const rel = (cat.items || []).filter(it => !cap || (it.caps || []).includes(cap) || it.tier === 'coach');
+        const list = rel.length ? rel : (cat.items || []);
+        return h.div({ style: 'display:grid;gap:8px' },
+          ...list.map(it => h.div({ class: 'pk-card', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
+            h.div({ style: 'margin-right:auto' },
+              h.b(`${(it.tier || 'Pro').toUpperCase()} · ${it.displayPrice || ('$' + it.baseUsd)}/${it.period || 'yr'}`),
+              h.div({ style: 'font-size:12px;opacity:.75' },
+                [it.trialDays ? `${it.trialDays}-day free trial` : '', cat.pppBadge || '', cat.vatIncluded ? 'VAT incl.' : '', cat.estimated ? `Est. ${cat.currency} regional price` : ''].filter(Boolean).join(' · ') || 'Cross-device offline license')
+            ),
+            h.button({ 'data-on': true, onclick: async () => {
+              const ok = await entitle.purchase(it.sku);
+              if (ok && hasEntitledCap(cap)) { dlg.close(); meta.onUnlock?.(); }
+            } }, it.trialDays ? 'Start Trial' : 'Unlock')
+          ))
+        );
+      },
+      h.details({ class: 'pk-card' },
+        h.summary('Activate Offline License Key (pck1...)'),
+        h.div({ style: 'display:flex;gap:6px;margin-top:8px' },
+          h.input({
+            placeholder: 'pck1...', style: 'flex:1;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:inherit',
+            oninput: e => { licS.val = e.target.value; }
+          }),
+          h.button({ 'data-on': true, onclick: async () => {
+            if (await entitle.activateGrant(licS.val)) { dlg.close(); meta.onUnlock?.(); }
+          } }, 'Activate')
+        )
+      ),
+      h.div({ style: 'display:flex;gap:8px;flex-wrap:wrap' },
+        h.button({ onclick: async () => { if (await entitle.restore() && hasEntitledCap(cap)) { dlg.close(); meta.onUnlock?.(); } } }, 'Restore Purchases'),
+        !state.guestMode && !workout ? h.button({ onclick: () => { dlg.close(); guest.enter(); } }, 'Try in Guest Sandbox') : null,
+        h.button({ style: 'margin-left:auto', onclick: () => {
+          prefs.set(`pw_snooze_${src}`, Date.now() + 864e5);
+          dlg.close();
+        } }, 'Not now (24h)')
+      )
+    ));
+    return true;
+  },
+  gate(cap, rawMeta = {}, onPass) {
+    if (hasEntitledCap(cap)) { onPass?.(); return true; }
+    const meta = typeof rawMeta === 'string' ? { src: rawMeta } : rawMeta;
+    entitle.openPaywall({ ...meta, cap, onUnlock: onPass });
+    return false;
+  }
+};
+
+events.on('mesh:rbac:revoke', async d => {
+  if (!d?.rid) return;
+  await rawDb.exec(
+    `INSERT OR REPLACE INTO vault_items(id,kind,ts,hash,meta) VALUES(?,?,?,?,?)`,
+    [`rev:${d.rid}`, 'role', d.ts || Date.now(), '', JSON.stringify({ rid: d.rid, revoked: true })],
+    ['vault_items']
+  ).catch(() => {});
+  recomputeAccess();
+});
+events.on('db:changed', tags => {
+  if (tags.includes('*') || tags.includes('vault_items')) recomputeAccess();
+});
+globalThis.addEventListener?.('online', () => { recomputeAccess(); flushOutbox(false); });
 
 const DEF_QUIET = { startM: 1320, endM: 420, syncSleep: true, bufferM: 15, autoShift: true, allow: ['wake_alarm', 'race'] };
 const quietSpans = (s, e) => s < e ? [[s, e]] : [[0, e], [s, 1440]];
@@ -613,12 +1253,12 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBound
   const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
   const cfg = () => ({ ...DEF_NOTIF, ...(state.notifCfg || {}) });
   const quietWin = c => getQuietBounds?.() || c.quiet;
-  const activeSession = () => !!(state.kineActive || state.strWid || state.cardioLive);
+  const activeSession = isWorkoutActive;
   const timers = new Map();
   let log = [], queue = [], lastCheckMin = -1;
 
   const saveKv = (k, v, tag = 'notif_internal') =>
-    db.exec('INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', [k, JSON.stringify(v)], [tag]).catch(() => {});
+    can(PERM.WRITE_OWN) ? db.exec('INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', [k, JSON.stringify(v)], [tag]).catch(() => {}) : Promise.resolve();
 
   const hydrate = async () => {
     log = []; queue = [];
@@ -764,6 +1404,7 @@ const createJitai = ({ db, state, ui, notify, events, clock, getQuietBounds }) =
 
   const persist = () => {
     syncState();
+    if (!can(PERM.WRITE_OWN)) return Promise.resolve();
     return db.batch([
       ['INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', ['jitai_cfg', JSON.stringify(cfg)]],
       ['INSERT OR REPLACE INTO kv_cfg(k,v) VALUES(?,?)', ['jitai_state', JSON.stringify(mem)]]
@@ -824,14 +1465,16 @@ const createJitai = ({ db, state, ui, notify, events, clock, getQuietBounds }) =
       if (act === 'dismissed') setPassive(id, null);
     }
 
-    await db.exec(
-      'INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,9)',
-      [dayIso(ts), 'jitai', `${id}:${ts}`, act === 'suppressed' || act === 'expired' ? -1 : lat, JSON.stringify({
-        act, shiftMin: r.shiftMin, localMin: m, reason: extra.reason || '',
-        ctx: [].concat(state.dailyReadiness?.ctx || []), ...extra
-      })],
-      ['daily_bio']
-    ).catch(() => {});
+    if (can(PERM.WRITE_OWN)) {
+      await db.exec(
+        'INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,9)',
+        [dayIso(ts), 'jitai', `${id}:${ts}`, act === 'suppressed' || act === 'expired' ? -1 : lat, JSON.stringify({
+          act, shiftMin: r.shiftMin, localMin: m, reason: extra.reason || '',
+          ctx: [].concat(state.dailyReadiness?.ctx || []), ...extra
+        })],
+        ['daily_bio']
+      ).catch(() => {});
+    }
     await persist();
   };
 
@@ -846,7 +1489,7 @@ const createJitai = ({ db, state, ui, notify, events, clock, getQuietBounds }) =
     if (cfg.fired.day !== d) cfg.fired = { day: d, n: 0, ts: 0 };
     const [qs, qe] = quietWin();
     const ctxFlags = [].concat(state.dailyReadiness?.ctx || []);
-    const active = !!(state.kineActive || state.cardioLive || state.strWid);
+    const active = isWorkoutActive();
     const ctxMute = active || (!p.allowMuted && ctxFlags.some(k => /^(illness|injury|race)$/i.test(k)));
     const reason = cfg.paused ? 'paused'
       : ctxMute ? 'context'
@@ -1100,6 +1743,7 @@ const createSched = ({ db, state, ui, events, getNotify }) => {
   };
 
   const plan = async (raw, opts = {}, overlay = null) => {
+    if (!can(PERM.WRITE_PLAN)) throw Object.assign(new Error('RBAC: Schedule write denied'), { code: 'ERR_RBAC_RO' });
     const item = { id: crypto.randomUUID(), day: dayIso(), dur_m: 45, prio: 2, kind: 'cardio', ...raw, spec: parseJson(raw.spec, {}) };
     const res = await resolveSlot(item, overlay || new Map(), opts, 0);
     if (res) return commitResolved(item, res, overlay);
@@ -1125,6 +1769,7 @@ const createSched = ({ db, state, ui, events, getNotify }) => {
   };
 
   const planBatch = async (items = [], opts = {}) => {
+    if (!can(PERM.WRITE_PLAN)) throw Object.assign(new Error('RBAC: Schedule write denied'), { code: 'ERR_RBAC_RO' });
     const overlay = new Map(), stmts = [], results = [];
     for (const raw of items) {
       const out = await plan(raw, { noPrompt: true, ...opts }, overlay);
@@ -1136,6 +1781,7 @@ const createSched = ({ db, state, ui, events, getNotify }) => {
   };
 
   const rippleMissed = async (fromDay = dayIso()) => {
+    if (!can(PERM.WRITE_PLAN)) throw Object.assign(new Error('RBAC: Schedule write denied'), { code: 'ERR_RBAC_RO' });
     const missed = await db.query('SELECT * FROM schedule WHERE day < ? ORDER BY day ASC, prio ASC, start_m ASC', [fromDay]).catch(() => []);
     const todo = missed.map(r => ({ ...r, spec: parseJson(r.spec, {}) })).filter(r => !r.spec.status || r.spec.status === 'planned' || r.spec.status === 'shifted');
     if (!todo.length) return [];
@@ -1191,23 +1837,23 @@ const createSched = ({ db, state, ui, events, getNotify }) => {
     return {
       id: 'train-agenda', kind: 'tab', pillar: 'Train', title: 'Agenda', tier: 'core', _owner: 'web/kernel.js',
       render: () => {
-        const [qs, qe] = quietBounds();
+        const [qs, qe] = quietBounds(), editable = can(PERM.WRITE_PLAN);
         return h.div({ style: 'display:grid;gap:10px' },
           h.div({ class: 'pk-card', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
             h.b({ style: 'margin-right:auto' }, `Schedule · Quiet ${fmtM(qs)}–${fmtM(qe)}`),
-            h.button({ onclick: () => rippleMissed() }, 'Ripple Missed')
+            editable ? h.button({ onclick: () => rippleMissed() }, 'Ripple Missed') : null
           ),
           () => {
-            const list = rowsS.val;
+            const list = rowsS.val, canEdit = can(PERM.WRITE_PLAN);
             if (!list.length) return h.div({ class: 'pk-card', style: 'opacity:.75' }, 'No scheduled workouts yet.');
             return h.div({ style: 'display:grid;gap:8px' }, ...list.map(r => h.div({ class: 'pk-card', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
               h.div({ style: 'margin-right:auto' },
                 h.b(`${r.day} ${fmtM(r.start_m)} · ${r.spec.title || r.kind}`),
                 h.div({ style: 'font-size:12px;opacity:.75' }, `${r.dur_m || 45}m · P${r.prio ?? 2} · ${r.spec.status || 'planned'}`)
               ),
-              r.spec.status !== 'done' ? h.button({ onclick: () => db.exec(...upsertStmt({ ...r, spec: { ...r.spec, status: 'done' } }), ['schedule']) }, 'Done') : null,
-              h.button({ onclick: () => plan({ ...r, day: addDays(r.day, 1) }) }, 'Move +1d'),
-              h.button({ onclick: () => db.exec('DELETE FROM schedule WHERE id=?', [r.id], ['schedule']) }, '×')
+              canEdit && r.spec.status !== 'done' ? h.button({ onclick: () => db.exec(...upsertStmt({ ...r, spec: { ...r.spec, status: 'done' } }), ['schedule']) }, 'Done') : null,
+              canEdit ? h.button({ onclick: () => plan({ ...r, day: addDays(r.day, 1) }) }, 'Move +1d') : null,
+              canEdit ? h.button({ onclick: () => db.exec('DELETE FROM schedule WHERE id=?', [r.id], ['schedule']) }, '×') : null
             )));
           }
         );
@@ -1219,14 +1865,15 @@ const createSched = ({ db, state, ui, events, getNotify }) => {
 };
 
 let sched;
-const notify = createNotify({ db, state, ui, audio, mesh, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
+const notify = createNotify({ db: rawDb, state, ui, audio, mesh, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
 sched = createSched({ db, state, ui, events, getNotify: () => notify });
-const jitai = createJitai({ db, state, ui, notify, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
+const jitai = createJitai({ db: rawDb, state, ui, notify, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
 
 const facetsList = vState([sched.agendaFacet()]), loaded = new Map(), stubs = new Map(), manifestMods = new Map();
 
 const CLOAK_KEYS = [
-  'auth', 'phoneId', 'roomId', 'roomPass', 'cohortId', 'cohortKey', 'deadLetters', 'uiTheme',
+  'auth', 'entitlement', 'activeRole', 'roleClaims', 'cohortRole', 'priceCatalog',
+  'phoneId', 'roomId', 'roomPass', 'cohortId', 'cohortKey', 'deadLetters', 'uiTheme',
   'dailyReadiness', 'hrvReadiness', 'cardioLoad', 'loadInsights', 'sleepScs', 'muscleReadiness',
   'cardioProf', 'athleteConstraints', 'wearableSleep', 'bleHr', 'jitaiPassive'
 ];
@@ -1238,13 +1885,16 @@ const syncPackModules = async () => {
       if (!loaded.has(path)) await load(path, m).catch(() => armTriggers(m));
     } else if (loaded.has(path)) {
       unload(path);
+    } else {
+      armTriggers(m);
     }
   }
 };
 
 const loadSqliteWasm = async () => {
   if (sqlite3Mod) return sqlite3Mod;
-  const initFn = globalThis.sqlite3InitModule || (await import('sqlite')).default;
+  const initFn = globalThis.sqlite3InitModule
+    || (await import('sqlite').catch(() => import('https://esm.sh/@sqlite.org/sqlite-wasm@3.49.1-build2'))).default;
   sqlite3Mod = await initFn();
   return sqlite3Mod;
 };
@@ -1284,7 +1934,7 @@ const guest = {
     memAssets = new Map();
     guestBlanked = false;
 
-    const packs = ['core', 'opt-in:pro-lab', 'opt-in:studio', ...(persona === 'Power User' ? ['opt-in:social'] : [])];
+    const packs = ['core', 'opt-in:pro-lab', 'opt-in:studio', ...(persona === 'Power User' ? ['opt-in:social', 'role:mint'] : [])];
     memPrefs = new Map([['pk_packs', packs]]);
     if (state.uiTheme) memPrefs.set('ui_theme', state.uiTheme);
     guestCapSet = new Set(packs);
@@ -1293,7 +1943,10 @@ const guest = {
 
     state.phoneId = null;
     state.deadLetters = 0;
+    state.activeRole = 'owner';
+    state.roleClaims = null;
     state.cohortId = persona === 'Power User' ? 'demo-cohort' : '';
+    state.cohortRole = persona === 'Power User' ? 'admin' : '';
     state.cohortKey = '';
     state.dailyReadiness = null;
     state.hrvReadiness = null;
@@ -1307,17 +1960,20 @@ const guest = {
     state.guestUserCount = 0;
     state.guestMode = persona;
     state.auth = { status: 'guest', provider: 'preview', user: { name: persona }, unlocked: false };
+    state.entitlement = { tier: 'guest', active: true, caps: [...packs], exp: null, inGrace: false, trial: true, sources: ['guest-preview'], enforced: false };
 
     if (!opts.deferSeed) {
       const fn = seedFn || registeredSeeder;
-      if (fn) await fn(db, persona);
-      else events.emit('guest:seed', { db, persona });
+      if (fn) await fn(rawDb, persona);
+      else events.emit('guest:seed', { db: rawDb, persona });
       refreshGuestCount();
     }
 
     await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
     if (manifestMods.size) await syncPackModules();
     events.emit('auth:changed', state.auth);
+    events.emit('entitle:changed', state.entitlement);
+    events.emit('rbac:changed', { activeRole: 'owner', cohortRole: state.cohortRole, claims: null });
     events.emit('guest:changed', { active: true, persona });
     events.emit('db:changed', [...ALL_TABLES, '*']);
     return true;
@@ -1325,8 +1981,8 @@ const guest = {
   async reseed(persona = state.guestMode || 'Holistic Health') {
     if (!memDb) return false;
     guestBlanked = false;
-    if (registeredSeeder) await registeredSeeder(db, persona);
-    else events.emit('guest:seed', { db, persona });
+    if (registeredSeeder) await registeredSeeder(rawDb, persona);
+    else events.emit('guest:seed', { db: rawDb, persona });
     refreshGuestCount();
     await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
     events.emit('db:changed', [...ALL_TABLES, '*']);
@@ -1359,7 +2015,7 @@ const guest = {
     if (claim && memDb && !state.guestCloaked) {
       const tables = {
         ...USER_WHERE,
-        ...(guestBlanked ? { kv_cfg: `k NOT IN ('notif_log','notif_queue','jitai_cfg','jitai_state') AND COALESCE(v,'') NOT LIKE '%"src":"seed"%'` } : {})
+        ...(guestBlanked ? { kv_cfg: `k NOT IN ('notif_log','notif_queue','jitai_cfg','jitai_state','vault_auth_key') AND COALESCE(v,'') NOT LIKE '%"src":"seed"%'` } : {})
       };
       for (const [tbl, wh] of Object.entries(tables)) {
         const rows = memDb.exec({ sql: `SELECT * FROM ${tbl} WHERE ${wh}`, rowMode: 'object', returnValue: 'resultRows' }) || [];
@@ -1385,11 +2041,14 @@ const guest = {
     state.guestCloaked = false;
     state.guestUserCount = 0;
     if (snap) for (const k of CLOAK_KEYS) state[k] = snap[k];
-    else state.auth = { status: 'guest', provider: null, user: null, unlocked: false };
+    else {
+      state.auth = { status: 'guest', provider: null, user: null, unlocked: false };
+      state.activeRole = 'owner';
+      state.roleClaims = null;
+    }
 
     prefsVer.val++;
     capVer.val++;
-    await syncPackModules();
     connectMesh();
 
     for (const blob of claimBlobs) await liveAssets.put(blob).catch(() => {});
@@ -1398,9 +2057,11 @@ const guest = {
       ui.toast(`Claimed ${claimStmts.length} item${claimStmts.length === 1 ? '' : 's'} to Vault outbox`);
     }
 
-    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+    await Promise.all([recomputeAccess(), notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+    await syncPackModules();
     flushOutbox(false);
     events.emit('auth:changed', state.auth);
+    events.emit('rbac:changed', { activeRole: state.activeRole, cohortRole: state.cohortRole, claims: state.roleClaims });
     events.emit('guest:changed', { active: false });
     events.emit('db:changed', [...ALL_TABLES, '*']);
 
@@ -1411,12 +2072,23 @@ const guest = {
   }
 };
 
+const FREE_PREVIEW_TRIGGERS = new Set(['hrv:inspect', 'cohort:join']);
+
 const armTriggers = entry => {
   if (!entry?.triggers?.length || loaded.has(entry.path) || stubs.has(entry.path)) return;
+  const reqCap = entry.entitle || (entry.tier !== 'core' ? entry.tier : '');
   const offs = entry.triggers.map(trig => events.on(trig, async detail => {
-    stubs.get(entry.path)?.forEach(off => off()); stubs.delete(entry.path);
-    await load(entry.path, entry);
-    events.emit(trig, detail);
+    const runMount = async () => {
+      stubs.get(entry.path)?.forEach(off => off());
+      stubs.delete(entry.path);
+      await load(entry.path, entry);
+      events.emit(trig, detail);
+    };
+    if (reqCap && !FREE_PREVIEW_TRIGGERS.has(trig) && !hasEntitledCap(reqCap)) {
+      entitle.gate(reqCap, { src: `trigger:${trig}`, trigger: trig }, runMount);
+      return;
+    }
+    await runMount();
   }));
   stubs.set(entry.path, offs);
 };
@@ -1426,7 +2098,7 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   stubs.get(path)?.forEach(off => off()); stubs.delete(path);
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
   const scopedCtx = Object.freeze({
-    van, config: appConfig, state, capabilities, prefs, guest, opfs,
+    van, config: appConfig, state, capabilities, can, rbac, entitle, prefs, guest, opfs,
     signal, defer, db, assets, mesh, share, ui, notify,
     jitai: {
       propose: jitai.propose, record: jitai.record, setCfg: jitai.setCfg, reset: jitai.reset,
@@ -1460,14 +2132,15 @@ async function load(path, meta = manifestMods.get(path) || {}) {
 
 const unload = path => loaded.get(path)?.teardown();
 const togglePack = async (tier, enable = !capabilities.has(tier)) => {
-  enable ? capabilities.add(tier) : capabilities.delete(tier);
-  for (const [path, m] of manifestMods) {
-    if (m.tier !== tier) continue;
-    if (enable) await load(path, m);
-    else if (loaded.has(path)) unload(path);
+  if (enable && isBillingEnforced() && gatedCapSet.has(tier) && !hasEntitledCap(tier)) {
+    entitle.gate(tier, { src: 'pack_toggle' }, () => togglePack(tier, true));
+    return false;
   }
+  enable ? capabilities.add(tier) : capabilities.delete(tier);
+  await syncPackModules();
+  return capabilities.has(tier);
 };
-window.pocketPlug = { load, unload, togglePack, guest };
+window.pocketPlug = { load, unload, togglePack, guest, entitle, rbac };
 
 const PILLARS = ['Home', 'Train', 'Sleep', 'Recovery', 'Body/More'];
 const normPillar = p => PILLARS.includes(p) ? p : (!p || p === 'Body' || p === 'More') ? 'Body/More' : 'Train';
@@ -1477,7 +2150,7 @@ const injectStyles = () => add(document.head, h.style(`
 :root{font:14px/1.45 system-ui,sans-serif;--bg:Canvas;--fg:CanvasText;--bd:#8884;--ac:#2563eb}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);padding-bottom:68px}
 .pk-head{position:sticky;top:0;background:var(--bg);z-index:6}
-.pk-guest{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--ac) 12%,var(--bg));font-size:12.5px; & .pk-gbadge{font-weight:700;margin-right:auto} & select{border:1px solid var(--bd);background:var(--bg);color:inherit;border-radius:8px;padding:4px 8px}}
+.pk-guest,.pk-role{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--ac) 12%,var(--bg));font-size:12.5px; & .pk-gbadge{font-weight:700;margin-right:auto} & select{border:1px solid var(--bd);background:var(--bg);color:inherit;border-radius:8px;padding:4px 8px}}
 .pk-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--bd); & b{margin-right:auto}}
 .pk-sub{display:flex;gap:6px;padding:8px 14px;overflow-x:auto;border-bottom:1px solid var(--bd)}
 .pk-main{padding:14px;max-width:860px;margin:0 auto;display:grid;gap:12px}
@@ -1492,7 +2165,11 @@ dialog.pk-sheet{margin:auto auto 0;border-radius:16px 16px 0 0;max-width:680px}
 
 const renderShell = title => {
   const saveHome = cfg => prefs.set('home_widgets', cfg);
-  const vis = derive(() => facetsList.val.filter(f => (!f.tier || capabilities.has(f.tier)) && !f.hiddenWhenEmpty?.()));
+  const vis = derive(() => facetsList.val.filter(f =>
+    (!f.tier || capabilities.has(f.tier)) &&
+    (!f.perm || can(f.perm)) &&
+    !f.hiddenWhenEmpty?.()
+  ));
 
   return h.div({ class: 'pk-shell' },
     h.div({ class: 'pk-head' },
@@ -1513,12 +2190,25 @@ const renderShell = title => {
         );
       },
       () => {
+        const role = state.activeRole;
+        if (!role || role === 'owner' || state.guestMode) return h.span();
+        const label = role === 'coach' ? 'Delegated View · Coach (Plan Write)'
+          : role === 'clinician_ro' ? 'Delegated View · Clinician (Read-Only)'
+          : 'Delegated Session Expired';
+        return h.div({ class: 'pk-role' },
+          h.span({ class: 'pk-gbadge' }, label),
+          h.button({ onclick: () => rbac.exitRole() }, 'Exit Role')
+        );
+      },
+      () => {
         const topItems = vis.val.filter(f => f.kind === 'action' || f.kind === 'drawer');
+        const invokeTop = f => {
+          const run = () => f.kind === 'drawer' ? ui.sheet(safeRender(f)) : (f.run ? f.run() : ui.modal(safeRender(f)));
+          return f.entitle ? entitle.gate(f.entitle, { src: `facet:${f.id}`, title: f.title }, run) : run();
+        };
         return h.header({ class: 'pk-top' },
           h.b(title),
-          ...topItems.map(f => h.button({
-            onclick: () => f.kind === 'drawer' ? ui.sheet(safeRender(f)) : (f.run ? f.run() : ui.modal(safeRender(f)))
-          }, f.title || f.id, () => {
+          ...topItems.map(f => h.button({ onclick: () => invokeTop(f) }, f.title || f.id, () => {
             const b = f.badge?.() || (!state.guestMode && /vault/i.test(f.id) ? state.deadLetters : 0);
             return b ? ` (${b})` : '';
           }))
@@ -1531,7 +2221,7 @@ const renderShell = title => {
       const tabs = vis.val.filter(f => f.kind === 'tab' && normPillar(f.pillar) === p);
       return tabs.length ? h.nav({ class: 'pk-sub' }, ...tabs.map(t => h.button({
         'data-on': () => state.activeView === t.id,
-        onclick: () => { state.activeView = t.id; }
+        onclick: () => t.entitle ? entitle.gate(t.entitle, { src: `tab:${t.id}`, title: t.title }, () => { state.activeView = t.id; }) : (state.activeView = t.id)
       }, t.title || t.id, () => { const b = t.badge?.(); return b ? ` (${b})` : ''; }))) : h.span();
     },
     () => {
@@ -1591,20 +2281,71 @@ const renderShell = title => {
   );
 };
 
+const ingestHashPayloads = async () => {
+  const hash = location.hash;
+  if (!hash || hash === '#') return null;
+  if (hash.startsWith('#share=')) {
+    try {
+      const payload = await share.unpackLink(hash);
+      if (!state.guestMode) {
+        if (payload.roomId) { state.roomId = localStorage.pk_room = payload.roomId; state.roomPass = localStorage.pk_pass = payload.roomPass || ''; }
+        if (payload.grant) await entitle.activateGrant(payload.grant, { silent: true });
+        if (payload.roleToken) await rbac.activateRole(payload.roleToken);
+        else if (payload.cohortId) {
+          state.cohortId = localStorage.pk_cohort = payload.cohortId;
+          state.cohortKey = payload.key || '';
+          state.cohortRole = state.cohortRole || 'member';
+          capVer.val++;
+        }
+      }
+      return payload;
+    } catch { return null; }
+  }
+  const hp = new URLSearchParams(hash.slice(1));
+  const gTok = hp.get('grant'), rTok = hp.get('role');
+  if (!gTok && !rTok) return null;
+  hp.delete('grant'); hp.delete('role');
+  const rem = hp.toString();
+  history.replaceState(null, '', `${location.pathname}${location.search}${rem ? `#${rem}` : ''}`);
+  if (gTok) await entitle.activateGrant(gTok);
+  if (rTok) await rbac.activateRole(rTok);
+  return null;
+};
+
 (async () => {
   await sweepGuestOpfs();
   const appEl = document.getElementById('app'), raw = appEl?.textContent?.trim();
   const manifest = raw?.startsWith('{') ? JSON.parse(raw) : {};
-  const rawAuth = manifest.auth || {};
+  const rawAuth = manifest.auth || {}, rawBill = manifest.billing || {};
+
+  gatedCapSet.clear();
+  for (const sku of Object.values(rawBill.skus || {})) for (const c of sku.caps || []) gatedCapSet.add(c);
+  for (const m of manifest.modules || []) {
+    if (m.entitle) gatedCapSet.add(m.entitle);
+    else if (m.tier && m.tier !== 'core' && (manifest.entitlementPubKey || rawBill.skus)) gatedCapSet.add(m.tier);
+  }
+
   appConfig = Object.freeze({
     ...manifest,
+    entitlementPubKey: manifest.entitlementPubKey || '',
+    billing: Object.freeze({
+      channel: rawBill.channel || 'auto',
+      quoteUrl: rawBill.quoteUrl || '',
+      checkoutUrl: rawBill.checkoutUrl || '',
+      skus: Object.freeze({ ...(rawBill.skus || {}) })
+    }),
     auth: Object.freeze({
       ...rawAuth,
       rpId: !rawAuth.rpId || rawAuth.rpId === 'auto' ? location.hostname : rawAuth.rpId,
       redirectUri: !rawAuth.redirectUri || rawAuth.redirectUri === 'auto' ? `${location.origin}${location.pathname}` : rawAuth.redirectUri
     })
   });
+
   state.auth = { status: 'guest', provider: null, user: null, unlocked: false };
+  state.activeRole = 'owner';
+  state.roleClaims = null;
+  state.cohortRole = '';
+  state.entitlement = { tier: 'free', active: false, caps: [], exp: null, inGrace: false, trial: false, sources: [], enforced: isBillingEnforced() };
 
   document.title = manifest.title || manifest.name || 'Pocket';
   let prevTheme = (state.uiTheme = prefs.get('ui_theme', '') || '');
@@ -1618,17 +2359,21 @@ const renderShell = title => {
   state.roomId = manifest.room || localStorage.pk_room || '';
   state.roomPass = manifest.password || manifest.secret || localStorage.pk_pass || '';
   state.cohortId = localStorage.pk_cohort || '';
+  if (state.cohortId) state.cohortRole = 'member';
 
   const qs = new URLSearchParams(location.search);
   const isShareHash = location.hash.startsWith('#share=');
   const hp = isShareHash ? new URLSearchParams() : new URLSearchParams(location.hash.slice(1));
+  const bootGrant = qs.get('grant') || hp.get('grant') || '';
+  const bootRole = qs.get('role') || hp.get('role') || '';
   const authCb = ['code', 'id_token', 'access_token', 'state', 'error', 'error_description'].reduce((o, k) => {
     const v = qs.get(k) || hp.get(k);
     return v ? (o[k] = v, o) : o;
   }, {});
-  if (authCb.code || authCb.id_token || authCb.access_token || authCb.error) {
-    state.authCallback = authCb;
-    ['code', 'id_token', 'access_token', 'state', 'error', 'error_description', 'scope', 'authuser', 'prompt', 'session_state'].forEach(k => {
+
+  if (authCb.code || authCb.id_token || authCb.access_token || authCb.error || bootGrant || bootRole) {
+    if (authCb.code || authCb.id_token || authCb.access_token || authCb.error) state.authCallback = authCb;
+    ['code', 'id_token', 'access_token', 'state', 'error', 'error_description', 'scope', 'authuser', 'prompt', 'session_state', 'grant', 'role'].forEach(k => {
       qs.delete(k); hp.delete(k);
     });
     const cleanQs = qs.toString(), cleanHash = isShareHash ? location.hash : (hp.toString() ? `#${hp}` : '');
@@ -1641,17 +2386,6 @@ const renderShell = title => {
   const bootGuest = qs.get('guest') === '1';
   const bootPersona = qs.get('persona') || manifest.guest?.defaultPersona || 'Holistic Health';
 
-  let sharedPayload = null;
-  if (isShareHash) {
-    try {
-      sharedPayload = await share.unpackLink(location.hash);
-      if (!bootGuest) {
-        if (sharedPayload.roomId) { state.roomId = localStorage.pk_room = sharedPayload.roomId; state.roomPass = localStorage.pk_pass = sharedPayload.roomPass || ''; }
-        if (sharedPayload.cohortId) { state.cohortId = localStorage.pk_cohort = sharedPayload.cohortId; state.cohortKey = sharedPayload.key || ''; }
-      }
-    } catch {}
-  }
-
   injectStyles();
   const root = appEl && appEl.tagName !== 'SCRIPT' ? (appEl.textContent = '', appEl) : document.body;
   add(root, renderShell(document.title));
@@ -1660,8 +2394,14 @@ const renderShell = title => {
   if (bootGuest) enteredGuest = await guest.enter(null, bootPersona, { deferSeed: true });
   if (!enteredGuest) {
     connectMesh();
-    await db.batch(SCHEMA.map(sql => [sql, []]), ['schema']);
-    await Promise.all([notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
+    await rawDb.batch(SCHEMA.map(sql => [sql, []]), ['schema']);
+    if (bootGrant) await entitle.activateGrant(bootGrant, { silent: false });
+    if (bootRole) await rbac.activateRole(bootRole);
+  }
+
+  const sharedPayload = isShareHash ? await ingestHashPayloads() : null;
+  if (!enteredGuest) {
+    await Promise.all([recomputeAccess(), notify.hydrate(), sched.hydrate(), jitai.hydrate()]);
   }
 
   for (const m of manifest.modules || []) {
@@ -1679,6 +2419,11 @@ const renderShell = title => {
   }
 
   if (enteredGuest) await guest.reseed(bootPersona);
+
+  globalThis.addEventListener?.('hashchange', async () => {
+    const p = await ingestHashPayloads();
+    if (p) { state.pendingShare = p; events.emit('share:join', p); }
+  });
 
   derive(() => {
     const v = state.activeView || 'home', gm = state.guestMode;
