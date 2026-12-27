@@ -13,7 +13,7 @@ Pairs a 2-tap quick workout logger with a SQL-paginated (LIMIT 25 OFFSET ?) filt
 Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming,
 5-beat median HRV scoring, background GPS, single-pass wearable backfill, Master Profile auto-hydration,
 smart BLE health alerts, Smart Alarm wake-to-HRV handoff, OAuth 2.0 SSO token reuse, Freemium Entitlement
-hooks, and RBAC guards.
+hooks, RBAC guards, and Energy/TDEE provenance policies.
 
 Owns a single-owner BLE GATT heart-rate connection (0x180d/0x2a37, optional battery 0x180f/0x2a19)
 across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating
@@ -32,6 +32,11 @@ Executes un-gated free-tier single-pass wearable syncing (60d Day-1 historical b
 physiology.js HRV baselines and AR(1) &quot;Aha-moment&quot; insight previews, 7d incremental thereafter) across
 companion.js health hubs and OAuth providers (Oura, Google, Fitbit) in one db.batch(), reusing decrypted
 Google OAuth 2.0 SSO grants from state.auth / auth:changed and Passkey PRF-encrypted kv_cfg('auth_tokens_enc').
+Tags synced smart-scale body composition in daily_bio(day,'body','weight') with explicit meta.bfSrc
+provenance (defaulting strictly to 'CONSUMER_BIA', promoting only validated 'DXA', 'BODPOD', or
+'MULTI_FREQ_BIA' sources/models so consumer scales never unlock Katch-McArdle in physiology.js), and
+stores wearable active calories strictly as passive session telemetry (activeKcalMode: 'passive')—never
+emitted or persisted as additive daily TDEE offsets.
 Auto-hydrates ONLY currently null Master Profile fields (bio.kg, bio.birthYear, bio.sex, hr.rhr)
 via ctx.profile.patch(..., 'wearable') after wearable sync / backfill (never overwriting explicit values).
 Integrates Unified Entitlement &amp; RBAC boundaries: gates Rear-Camera Optical PPG (hrv:ppg) behind
