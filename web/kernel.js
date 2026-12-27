@@ -1,5 +1,5 @@
 /**
- * @fileoverview web/kernel.js — Microkernel substrate, multi-facet cartridge loader, dock shell,
+ * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
  * UI layer, P2P mesh transport, offline SQLite outbox sync, and 5-channel Smart Notification
  * Delivery & Adaptive JITAI Action Relay router.
  *
@@ -9,8 +9,8 @@
  *   `kv_cfg`, `vault_items`, automatically persisting `kv_cfg('jitai_model')` through outbox/backup flows).
  * - Exposes a frozen `ctx` ABI across all sibling cartridges featuring an auto-vivifying VanJS `state`
  *   Proxy, reactive `capabilities` pack registry, microtask-coalesced `db:changed` EventTarget bus,
- *   per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `defer`), lazy
- *   trigger-stub mounting via `window.pocketPlug`, and unified `ctx.notify` (`send`, single/batch
+ *   per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `audio.ramp`, `defer`),
+ *   lazy trigger-stub mounting via `window.pocketPlug`, and unified `ctx.notify` (`send`, single/batch
  *   `schedule`, prefix-aware `cancel` e.g. `jitai_*`, `flushQueue`).
  * - Renders the 5-pillar navigation dock (`Home`, `Train`, `Sleep`, `Recovery`, `Body/More`), enforces
  *   the max-6 Home widget budget persisted in `localStorage.home_widgets`, and provides focus-restoring
@@ -18,10 +18,11 @@
  *   sanitization.
  * - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media
  *   `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
- *   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`), and
- *   Smart Notification Policy Gate (dedup, daily nudge cap, active-session & readiness life-context
- *   suppression, circadian `sleepWindow`/`sleepScs` quiet-hour deferral, 5-channel waterfall, App Badge,
- *   and companion/SW/URL `native:action` -> `notify:action` relay for JITAI feedback attribution).
+ *   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`, `ramp`
+ *   for gentle Smart Alarm dawn escalation), and Smart Notification Policy Gate (dedup, daily nudge cap,
+ *   active-session & readiness life-context suppression, circadian `sleepWindow`/`sleepScs` quiet-hour
+ *   deferral with alarm bypass, 5-channel waterfall, App Badge, and companion/SW/URL `native:action` ->
+ *   `notify:action` relay for JITAI & Smart Alarm feedback attribution).
  * - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache`
  *   and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links
  *   on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains
@@ -122,8 +123,26 @@ const audio = {
     audio.duck(Math.max(900, txt.length * 65));
     if (opts.interrupt !== false) speechSynthesis.cancel();
     speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(txt), opts));
+  },
+  ramp(hz = 440, rampS = 45) {
+    const c = ensureAudio(), t0 = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.setPeriodicWave(c.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 0.3, 0.1])));
+    o.frequency.value = hz;
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(0.8, t0 + Math.max(1, rampS));
+    o.connect(g); g.connect(masterGain); o.start(t0);
+    let done = false;
+    return () => {
+      if (done) return; done = true;
+      try { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.04); o.stop(t + 0.15); } catch {}
+    };
   }
 };
+const bindAudio = defer => ({
+  get gainNode() { return audio.gainNode; },
+  duck: audio.duck, beep: audio.beep, say: audio.say,
+  ramp: (hz, rampS) => { const stop = audio.ramp(hz, rampS); defer?.(stop); return stop; }
+});
 
 const opfsRoot = () => navigator.storage.getDirectory();
 const sha256Hex = async blob => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -447,7 +466,7 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
     const c = cfg(), vis = document.visibilityState === 'visible';
     if (vis && c.ch.inapp && !n.forceNative) {
       ui.toast(`${n.title}${n.body ? ' — ' + n.body : ''}`, n.undo, n.ttlMs || 4500);
-      if (n.prio === 'urgent') {
+      if (n.prio === 'urgent' || n.cat === 'alarm') {
         audio.duck(600); audio.beep(880, 140);
         if (state.phoneId) mesh.rpc('haptics', 'impact', ['HEAVY']).catch(() => {});
       }
@@ -464,7 +483,7 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
       reg?.showNotification ? reg.showNotification(n.title, opts) : new Notification(n.title, opts);
       navigator.setAppBadge?.(Math.max(1, queue.length)).catch(() => {});
     }
-    if (c.ch.mesh && n.prio === 'urgent') mesh.publish('notify:relay', n);
+    if (c.ch.mesh && (n.prio === 'urgent' || n.cat === 'alarm')) mesh.publish('notify:relay', n);
     if (c.webhook && n.prio !== 'low') {
       fetch(c.webhook, { method: 'POST', headers: { Title: n.title, Priority: n.prio || 'default' }, body: n.body || n.title }).catch(() => {});
     }
@@ -473,7 +492,7 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
 
   const send = async n => {
     if (!n?.title) return false;
-    const c = cfg(), day = dayOf(), urgent = n.prio === 'urgent';
+    const c = cfg(), day = dayOf(), urgent = n.prio === 'urgent' || n.cat === 'alarm';
     if (c.dnd && !urgent) return false;
     if (n.dedupKey && log.some(e => e.k === n.dedupKey)) return false;
     if (!urgent && n.cat === 'nudge') {
@@ -563,7 +582,8 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   stubs.get(path)?.forEach(off => off()); stubs.delete(path);
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
   const scopedCtx = Object.freeze({
-    van, state, capabilities, signal, defer, db, assets, mesh, share, audio, ui, notify,
+    van, state, capabilities, signal, defer, db, assets, mesh, share, ui, notify,
+    audio: bindAudio(defer),
     clock: bindClock(signal),
     events: { emit: events.emit, on: (t, fn, o) => events.on(t, fn, { ...o, signal }) },
     timer: (fn, ms) => { const id = setInterval(fn, ms), stop = () => clearInterval(id); defer(stop); return stop; },
@@ -744,5 +764,5 @@ const renderShell = title => {
   });
 
   if (sharedPayload) { state.pendingShare = sharedPayload; events.emit('share:join', sharedPayload); }
-  if (urlAct) events.emit('native:action', { action: urlAct, actionId: urlAct, fromUrl: true });
+  if (urlAct) events.emit('native:action', { type: urlAct, action: urlAct, actionId: urlAct, fromUrl: true });
 })();
