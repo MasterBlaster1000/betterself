@@ -1,12 +1,13 @@
 /**
  * @fileoverview Zero-cloud Capacitor mobile companion bridge uniting encrypted local FastSQL SQLite,
  * Unified Cross-Platform Entitlements (StoreKit 2 / Play Billing + Ed25519 `pck1` grants), cryptographic RBAC,
- * localized storefront pricing, and native device plugins over Trystero WebRTC.
+ * localized storefront pricing, Zero-Hallucination Vision-Assisted Meal Capture, and native device plugins over Trystero WebRTC.
  *
  * - Operates as the physical mobile runtime boundary (`pocket-companion`), opening an encrypted local SQLite database
  *   (`pocket.db`) via `FastSQL`, bootstrapping/migrating the 6-table spine (including Flexible Scheduling columns
- *   `start_m`, `dur_m`, `prio` on `schedule`), and hosting a password-protected Trystero peer room with a strict
- *   RBAC-enforced allowlist RPC dispatcher (`db`, `billing`, `rbac`, `haptics`, `geo`, `ble`, `health`, `notify`, `auth`, `scan`/`barcode`/`qr`).
+ *   `start_m`, `dur_m`, `prio` on `schedule` and `catalog(kind)` index), and hosting a password-protected Trystero peer
+ *   room with a strict RBAC-enforced allowlist RPC dispatcher (`db`, `billing`, `rbac`, `haptics`, `geo`, `ble`, `health`,
+ *   `notify`, `auth`, `vision`, `nutrition`, `scan`/`barcode`/`qr`).
  * - Unified Entitlement Engine & Tier-1 Pricing Localization (`billing.*`): Queries native StoreKit 2 / Google Play Billing
  *   catalogs for authoritative storefront currency, localized `displayPrice`, intro/trial eligibility, and regional external-link
  *   compliance flags (EU DMA / storefront policy, with deterministic 12-currency `Intl` + PPP offline fallback); executes native
@@ -17,7 +18,15 @@
  *   capability tokens (`owner`, `coach`, `clinician_ro`, `admin`, `member`, `guest`) against `vault_items(kind='role')` revocation
  *   tombstones. Keeps `clinician_ro` 30–90d medical sharing free while gating `coach`/`admin` delegation minting on `role:mint`;
  *   enforces read-only queries for `clinician_ro`, restricts `coach` writes strictly to `catalog`/`schedule`, and isolates
- *   `vault_items` (`photo`/`grant`) and `kv_cfg('pin_hash')` secrets from non-owner peers.
+ *   `vault_items` (`photo`/`meal_photo`/`grant`), `kv_cfg('pin_hash')`, `kv_cfg('rbac_priv')`, and `nutri_cfg` endpoint secrets
+ *   from non-owner peers.
+ * - Human-in-the-Loop Vision-Assisted Meal Capture (`vision.*`, `nutrition.*`): Enforces Zero-Hallucination Nutrition Math at the
+ *   native mobile boundary. `vision.proposeMeal` captures/accepts ephemeral frames (zero-retention by default, `saveToGallery: false`),
+ *   runs opt-in on-device vision (`MealVision`/`FoodVision`/`Vision`) or explicit HTTPS zero-retention endpoint, and strips every
+ *   nutrition/kcal/macro key down to `{ label, grams, volMl, conf, bbox? }`. `nutrition.*` resolves items and barcodes strictly
+ *   against verified canonical USDA FDC / EFSA rows (`fdc:*` / `efsa:*`) in `catalog(kind='food')`, computes kcal/macros/allergens
+ *   deterministically (`per100g * g / 100`), requires `confirmed === true` before committing `daily_bio(kind='meal')`, and
+ *   auto-cross-tags late meals (>500 kcal within 3h before circular-mean bedtime) in `daily_bio(kind='factor')`.
  * - Hardware & Smart Notifications: Haptics, `BackgroundGeolocation` + fallback `Geolocation`, optional native Capacitor BLE
  *   (`0x180d`/`0x2a37` HR + R-R + `0x180f` battery) bridge, single-pass 30–60d HealthKit/Health Connect/WearOS/Garmin/Pedometer
  *   backfill preserving strict `rmssd` vs HealthKit `sdnn` isolation, biometric Keychain unlock, WebAuthn Level 3 passkeys,
@@ -27,16 +36,18 @@
 export default async function init(cfg = {}) {
   const P = Capacitor.Plugins, N = P.LocalNotifications, B = P.BackgroundGeolocation, BL = P.BluetoothLe;
   const IAP = P.NativePurchases || P.InAppPurchase2 || P.Purchases || P.Billing || P.StoreKit2 || P.PlayBilling;
+  const VIS = P.MealVision || P.FoodVision || P.Vision, CAM = P.Camera;
   const c = { ...JSON.parse(localStorage.pk_pair || '{}'), ...cfg };
   const d = await FastSQL.open({ name: 'pocket.db', encrypted: true, key: c.dbKey || c.secret || c.password || '' });
   for (const s of 'sessions(id @,day,ts,dur_s,kind,sport,srpe,trimp,metrics,details,track,src)|daily_bio(day,kind,key,val,meta,prio DEFAULT 9,@(day,kind,key))|catalog(id @,kind,name,muscles,equip,swap_id,spec)|schedule(id @,day,start_m INT,dur_m INT,prio INT DEFAULT 2,kind,tpl_id,spec)|kv_cfg(k @,v)|vault_items(id @,kind,ts,hash,meta)'.split('|'))
     await d.exec('CREATE TABLE IF NOT EXISTS ' + s.replace(/@/g, 'PRIMARY KEY'));
   for (const col of ['start_m INT', 'dur_m INT', 'prio INT DEFAULT 2'])
     await d.exec('ALTER TABLE schedule ADD COLUMN ' + col).catch(() => {});
+  await d.exec('CREATE INDEX IF NOT EXISTS idx_cat_kind ON catalog(kind)').catch(() => {});
 
   const r = joinRoom({ appId: c.appId || 'pocket-v1', password: c.password || c.secret || '' }, c.roomId || c.room || 'pocket');
   const [tx, rx] = r.makeAction('rpc'), [pub] = r.makeAction('pub');
-  const gw = new Set(), jn = new Map(), peerRoles = new Map();
+  const gw = new Set(), jn = new Map(), peerRoles = new Map(), visAborts = new Set();
   let ap = null, bleDev = null;
   r.onPeerLeave?.(p => peerRoles.delete(p));
 
@@ -44,8 +55,10 @@ export default async function init(cfg = {}) {
   const b64u = u => btoa(String.fromCharCode(...(u instanceof Uint8Array ? u : new Uint8Array(u)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const ub64 = s => Uint8Array.from(atob(String(s || '').replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0));
   const jParse = (s, fb = {}) => { try { return typeof s === 'string' ? JSON.parse(s) : (s || fb); } catch { return fb; } };
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(+v) ? +v : lo));
+  const r1 = v => Math.round((Number(v) || 0) * 10) / 10;
 
-  //RBAC permission bitmask: 1:READ_BIO 2:READ_SESS 4:WRITE_PLAN 8:MESH_POST 16:WRITE_OWN 32:VAULT_SEC 64:BILLING 128:ADMIN
+  // RBAC permission bitmask: 1:READ_BIO 2:READ_SESS 4:WRITE_PLAN 8:MESH_POST 16:WRITE_OWN 32:VAULT_SEC 64:BILLING 128:ADMIN
   const PERMS = { owner: 255, admin: 1 | 2 | 4 | 8 | 128, coach: 1 | 2 | 4, clinician_ro: 1 | 2, member: 1 | 8, guest: 1 };
   const SKUS = c.billing?.skus || {
     pro_m:   { tier: 'pro',   baseUsd: 6.99,  period: 'mo', caps: ['opt-in:pro-lab', 'opt-in:studio'] },
@@ -58,6 +71,122 @@ export default async function init(cfg = {}) {
     PL: ['PLN', 2.6, 2], GB: ['GBP', 0.82, 2], CH: ['CHF', 0.95, 2], CA: ['CAD', 1.35, 2], AU: ['AUD', 1.35, 2]
   };
   const TZ_CC = { Tokyo: 'JP', Seoul: 'KR', Kolkata: 'IN', Calcutta: 'IN', Sao_Paulo: 'BR', Mexico: 'MX', Warsaw: 'PL', London: 'GB', Zurich: 'CH', Toronto: 'CA', Sydney: 'AU' };
+
+  // Zero-Hallucination Nutrition Math helpers (strict canonical USDA FDC / EFSA IDs only)
+  const CANON_FOOD_RE = /^(?:fdc|efsa):[A-Za-z0-9_-]+$/;
+  const MEAL_SRC_OK = new Set(['vision_confirmed', 'barcode_confirmed', 'manual_confirmed']);
+  const normToks = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const parseAlgs = eq => String(eq || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const scoreFood = (qToks, name) => {
+    if (!qToks.length) return 0;
+    const tArr = normToks(name), tSet = new Set(tArr);
+    if (!tSet.size) return 0;
+    let hit = 0;
+    for (const w of qToks) {
+      if (tSet.has(w)) hit += 1;
+      else if (w.length >= 3 && tArr.some(x => x.startsWith(w) || (x.length >= 4 && w.startsWith(x)))) hit += 0.8;
+    }
+    return Math.round((0.65 * (hit / qToks.length) + 0.35 * (hit / tSet.size)) * 1e3) / 1e3;
+  };
+  const sanitizeProposals = raw => {
+    const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.proposals) ? raw.proposals : (Array.isArray(raw?.items) ? raw.items : []));
+    const out = [];
+    for (const x of list) {
+      if (!x || typeof x !== 'object') continue;
+      const label = String(x.label || x.name || x.food || '').trim().slice(0, 120);
+      if (!label) continue;
+      const gRaw = x.grams ?? x.weightG ?? x.portionG ?? x.estimatedGrams;
+      const grams = Math.round(clamp(gRaw == null ? 100 : gRaw, 1, 2000));
+      const volMl = x.volMl != null && Number.isFinite(+x.volMl) ? Math.round(clamp(x.volMl, 0, 5000)) : 0;
+      const cRaw = x.conf ?? x.confidence;
+      const conf = cRaw != null ? Math.round(clamp(cRaw, 0, 1) * 1e3) / 1e3 : 0;
+      const item = { label, grams, volMl, conf };
+      if (Array.isArray(x.bbox) && x.bbox.length === 4 && x.bbox.every(n => Number.isFinite(+n)))
+        item.bbox = x.bbox.map(n => Math.round(clamp(n, 0, 1) * 1e3) / 1e3);
+      out.push(item);
+    }
+    return out;
+  };
+  const calcFoodMacros = (row, g) => {
+    const s = jParse(row?.spec, {}), f = Number(g) / 100;
+    return {
+      k: r1((s.k || 0) * f), p: r1((s.p || 0) * f), c: r1((s.c || 0) * f),
+      f: r1((s.f || 0) * f), fib: r1((s.fib || 0) * f), na: r1((s.na || 0) * f),
+      src: s.src || (String(row?.id || '').startsWith('efsa:') ? 'EFSA' : 'USDA')
+    };
+  };
+  const getNutriCfg = async () => jParse((await d.query("SELECT v FROM kv_cfg WHERE k='nutri_cfg'").catch(() => []))?.[0]?.v, {});
+  const resolveProposals = async rawProposals => {
+    const proposals = sanitizeProposals(rawProposals);
+    const allFoods = (await d.query("SELECT id,name,muscles,equip,swap_id,spec FROM catalog WHERE kind='food'").catch(() => [])) || [];
+    const foods = allFoods.filter(f => CANON_FOOD_RE.test(String(f?.id || '')));
+    const cfg = await getNutriCfg();
+    const userAlg = new Set((cfg.allergens || []).map(a => String(a).toLowerCase()));
+    const tot = { k: 0, p: 0, c: 0, f: 0, fib: 0, na: 0 }, algSet = new Set();
+    let unresolved = 0;
+    const items = proposals.map(p => {
+      const q = normToks(p.label);
+      const top = foods.map(f => [scoreFood(q, f.name), f]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 3);
+      const bestScore = top[0]?.[0] || 0, match = bestScore >= 0.55 ? top[0][1] : null;
+      let macros = null, allergens = [], allergenHits = [];
+      if (match) {
+        macros = calcFoodMacros(match, p.grams);
+        allergens = parseAlgs(match.equip);
+        allergenHits = allergens.filter(a => userAlg.has(a));
+        allergens.forEach(a => algSet.add(a));
+        for (const k of ['k', 'p', 'c', 'f', 'fib', 'na']) tot[k] = r1(tot[k] + macros[k]);
+      } else unresolved++;
+      return {
+        raw: p.label, grams: p.grams, volMl: p.volMl, conf: p.conf, ...(p.bbox ? { bbox: p.bbox } : {}),
+        status: match ? 'matched' : 'UNRESOLVED', score: bestScore,
+        selectedId: match?.id || null, name: match?.name || null,
+        macros, allergens, allergenHits,
+        candidates: top.map(([sc, f]) => {
+          const sp = jParse(f.spec, {});
+          return { id: f.id, name: f.name, score: sc, equip: f.equip || '', src: sp.src || (f.id.startsWith('efsa:') ? 'EFSA' : 'USDA'), per100g: sp };
+        })
+      };
+    });
+    const alg = [...algSet];
+    return {
+      items,
+      summary: { tot, alg, algHits: alg.filter(a => userAlg.has(a)), unresolved, canCommit: items.length > 0 && unresolved === 0 }
+    };
+  };
+  const computeCanonicalItems = async reqItems => {
+    if (!Array.isArray(reqItems) || !reqItems.length) throw new Error('ERR_MEAL_EMPTY');
+    const ids = [...new Set(reqItems.map(x => String(x?.id || '')))];
+    for (const id of ids) if (!CANON_FOOD_RE.test(id)) throw new Error(`ERR_FOOD_UNVERIFIED:${id}`);
+    const rows = await d.query(`SELECT id,name,muscles,equip,swap_id,spec FROM catalog WHERE kind='food' AND id IN (${ids.map(() => '?').join(',')})`, ids);
+    const byId = new Map((rows || []).map(row => [row.id, row]));
+    for (const id of ids) if (!byId.has(id)) throw new Error(`ERR_FOOD_UNVERIFIED:${id}`);
+    const cfg = await getNutriCfg();
+    const userAlg = new Set((cfg.allergens || []).map(a => String(a).toLowerCase()));
+    const items = [], tot = { k: 0, p: 0, c: 0, f: 0, fib: 0, na: 0 }, algSet = new Set();
+    for (const x of reqItems) {
+      const rawG = Number(x?.grams ?? x?.g);
+      if (!Number.isFinite(rawG) || rawG <= 0) throw new Error('ERR_PORTION_INVALID');
+      const row = byId.get(String(x.id)), g = Math.round(clamp(rawG, 1, 2000) * 10) / 10;
+      const m = calcFoodMacros(row, g), alg = parseAlgs(row.equip);
+      alg.forEach(a => algSet.add(a));
+      for (const k of ['k', 'p', 'c', 'f', 'fib', 'na']) tot[k] = r1(tot[k] + m[k]);
+      items.push({ id: row.id, name: row.name, g, ...m, alg });
+    }
+    const alg = [...algSet];
+    return { items, tot, alg, algHits: alg.filter(a => userAlg.has(a)), cfg };
+  };
+  const typicalBedMin = async () => {
+    const slp = await d.query("SELECT meta FROM daily_bio WHERE kind='sleep' AND json_extract(meta,'$.bedMin') IS NOT NULL ORDER BY day DESC LIMIT 7").catch(() => []);
+    const beds = (slp || []).map(x => Number(jParse(x.meta, {}).bedMin)).filter(Number.isFinite);
+    if (beds.length) {
+      const T = (Math.PI * 2) / 1440;
+      const sy = beds.reduce((a, m) => a + Math.sin(m * T), 0);
+      const sx = beds.reduce((a, m) => a + Math.cos(m * T), 0);
+      return Math.round(((Math.atan2(sy, sx) / T) + 1440) % 1440);
+    }
+    const sp = jParse((await d.query("SELECT v FROM kv_cfg WHERE k='sleep_prefs'").catch(() => []))?.[0]?.v, {});
+    return Number.isFinite(Number(sp.bedMin)) ? ((Number(sp.bedMin) % 1440) + 1440) % 1440 : null;
+  };
 
   const detectRegion = async sf => {
     const lang = (await P.Device?.getLanguageTag?.().catch(() => null))?.value || navigator.language || 'en-US';
@@ -203,7 +332,8 @@ export default async function init(cfg = {}) {
       if (rc.role === 'admin' && (tbl === 'catalog' || tbl === 'schedule')) return;
       if (tbl !== 'vault_items' || !verb.startsWith('INSERT')) throw new Error('ERR_RBAC_SCOPE');
       const pStr = JSON.stringify(params || []);
-      if (/"(grant|photo)"/i.test(pStr) || (rc.role === 'member' && /"role"/i.test(pStr))) throw new Error('ERR_RBAC_VAULT');
+      if (/"(grant|photo|meal_photo)"/i.test(pStr) || /'(grant|photo|meal_photo)'/i.test(st) || (rc.role === 'member' && (/"role"/i.test(pStr) || /'role'/i.test(st))))
+        throw new Error('ERR_RBAC_VAULT');
       return;
     }
     throw new Error('ERR_RBAC_DENIED');
@@ -221,6 +351,11 @@ export default async function init(cfg = {}) {
     }
     if (ns === 'auth') {
       if (fn !== 'assumeRole') throw new Error('ERR_RBAC_DENIED');
+      return;
+    }
+    if (ns === 'nutrition') {
+      if (fn === 'commit' && rc.perms !== 255) throw new Error('ERR_RBAC_DENIED');
+      if (!(rc.perms & 1)) throw new Error('ERR_RBAC_DENIED');
       return;
     }
     if (ns !== 'db') {
@@ -499,6 +634,118 @@ export default async function init(cfg = {}) {
         return o;
       }
     },
+    vision: {
+      proposeMeal: async (opts = {}) => {
+        const cfg = await getNutriCfg();
+        const mode = opts.mode || cfg.cvMode || 'on-device';
+        let imgB64 = String(opts.imageBase64 || opts.dataUrl || '').replace(/^data:image\/[^;]+;base64,/, '').trim() || null;
+        if (!imgB64 && CAM?.getPhoto) {
+          const ph = await CAM.getPhoto({
+            quality: 80, resultType: 'base64', source: opts.source === 'PHOTOS' ? 'PHOTOS' : 'CAMERA',
+            saveToGallery: false, correctOrientation: true, width: 512
+          });
+          imgB64 = ph?.base64String || null;
+        }
+        if (!imgB64) throw new Error('ERR_VISION_NO_IMAGE');
+        if (imgB64.length > 4e6) { imgB64 = null; throw new Error('ERR_VISION_IMAGE_SIZE'); }
+        let raw = null, ac = null, to = null;
+        try {
+          if (mode === 'zero-retention') {
+            const ep = String(opts.endpoint || cfg.endpoint || '').trim();
+            if (!/^https:\/\//i.test(ep)) throw new Error('ERR_VISION_ENDPOINT');
+            ac = new AbortController(); visAborts.add(ac);
+            to = setTimeout(() => ac.abort(), 15000);
+            const res = await fetch(ep, {
+              method: 'POST', signal: ac.signal,
+              headers: { 'content-type': 'application/json', 'x-zero-retention': '1' },
+              body: JSON.stringify({
+                imageBase64: imgB64, mimeType: opts.mimeType || 'image/webp',
+                plateCm: clamp(Number(opts.plateCm) || 26, 12, 40), zeroRetention: true,
+                schema: 'proposals_label_grams_only'
+              })
+            });
+            if (!res.ok) throw new Error(`ERR_VISION_HTTP:${res.status}`);
+            raw = await res.json();
+          } else {
+            const fn = VIS && (VIS.proposeMeal || VIS.detectMeal || VIS.analyzeFood);
+            if (!fn) throw new Error('ERR_VISION_UNAVAILABLE');
+            raw = await fn.call(VIS, {
+              imageBase64: imgB64, mimeType: opts.mimeType || 'image/webp',
+              plateCm: clamp(Number(opts.plateCm) || 26, 12, 40), zeroRetention: true
+            });
+          }
+        } finally {
+          imgB64 = null;
+          if (to) clearTimeout(to);
+          if (ac) visAborts.delete(ac);
+        }
+        const proposals = sanitizeProposals(raw);
+        const out = { ok: true, mode, zeroRetention: true, proposals, ts: Date.now() };
+        if (opts.resolve === true) out.resolved = await resolveProposals(proposals);
+        return out;
+      }
+    },
+    nutrition: {
+      resolve: proposals => resolveProposals(proposals),
+      search: async (q = '', limit = 20) => {
+        const lim = Math.round(clamp(limit, 1, 50));
+        const toks = normToks(q);
+        const all = (await d.query("SELECT id,name,muscles,equip,swap_id,spec FROM catalog WHERE kind='food'").catch(() => [])) || [];
+        const foods = all.filter(f => CANON_FOOD_RE.test(String(f?.id || '')));
+        const ranked = toks.length
+          ? foods.map(f => [scoreFood(toks, f.name), f]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, lim).map(([sc, f]) => ({ id: f.id, name: f.name, muscles: f.muscles, equip: f.equip || '', score: sc, per100g: jParse(f.spec, {}), allergens: parseAlgs(f.equip) }))
+          : foods.slice(0, lim).map(f => ({ id: f.id, name: f.name, muscles: f.muscles, equip: f.equip || '', score: 1, per100g: jParse(f.spec, {}), allergens: parseAlgs(f.equip) }));
+        return { items: ranked };
+      },
+      lookupBarcode: async rawGtin => {
+        const gtin = String(rawGtin || '').replace(/\D/g, '');
+        if (gtin.length < 8 || gtin.length > 14) return { found: false, gtin };
+        const rows = (await d.query(
+          "SELECT id,name,muscles,equip,swap_id,spec FROM catalog WHERE kind='food' AND (id=? OR id=? OR json_extract(spec,'$.gtin')=? OR json_extract(spec,'$.barcode')=?) LIMIT 3",
+          [`fdc:${gtin}`, `efsa:${gtin}`, gtin, gtin]
+        ).catch(() => [])) || [];
+        const match = rows.find(f => CANON_FOOD_RE.test(String(f?.id || '')));
+        if (!match) return { found: false, gtin };
+        const sp = jParse(match.spec, {});
+        return { found: true, gtin, item: { id: match.id, name: match.name, muscles: match.muscles, equip: match.equip || '', per100g: sp, allergens: parseAlgs(match.equip), src: sp.src || (match.id.startsWith('efsa:') ? 'EFSA' : 'USDA') } };
+      },
+      calc: async reqItems => {
+        const { items, tot, alg, algHits } = await computeCanonicalItems(reqItems);
+        return { items, tot, alg, algHits };
+      },
+      commit: async (payload = {}) => {
+        if (payload.confirmed !== true) throw new Error('ERR_CONFIRM_REQUIRED');
+        const { items, tot, alg, algHits, cfg } = await computeCanonicalItems(payload.items);
+        const ts = Number.isFinite(+payload.ts) && +payload.ts > 0 ? Math.floor(+payload.ts) : Date.now();
+        const day = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.day || '')) ? String(payload.day) : new Date(ts).toISOString().slice(0, 10);
+        const key = /^meal_[A-Za-z0-9_-]+$/.test(String(payload.key || '')) ? String(payload.key) : `meal_${ts}`;
+        const label = String(payload.label || 'Meal').trim().slice(0, 48) || 'Meal';
+        const src = MEAL_SRC_OK.has(payload.src) ? payload.src : 'manual_confirmed';
+        const photoHash = cfg.savePhoto === true && /^[a-f0-9]{64}$/i.test(String(payload.photoHash || '')) ? String(payload.photoHash).toLowerCase() : null;
+        const meta = { ts, label, items, tot, alg, algHits, src, confirmedAt: Date.now(), ...(photoHash ? { photoHash } : {}) };
+        const stmts = [
+          ['INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,1)', [day, 'meal', key, tot.k, JSON.stringify(meta)]]
+        ];
+        if (tot.k > 500) {
+          const bedMin = await typicalBedMin();
+          if (bedMin != null) {
+            const dt = new Date(ts), mealMin = dt.getHours() * 60 + dt.getMinutes();
+            const deltaToBed = ((bedMin - mealMin) % 1440 + 1440) % 1440;
+            if (deltaToBed > 0 && deltaToBed <= 180) {
+              const offH = -Math.round((deltaToBed / 60) * 10) / 10;
+              stmts.push([
+                'INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,?,?,?,?,5)',
+                [day, 'factor', `meal_late:${key}`, tot.k, JSON.stringify({ key, meal: label, off_h: offH, event_ts: ts, ts })]
+              ]);
+            }
+          }
+        }
+        await bt(stmts);
+        pub({ topic: 'db:changed', payload: ['daily_bio'] });
+        pub({ topic: 'biometrics:daily', payload: { day, kind: 'meal', key, kcal: tot.k, tot, alg, algHits, src } });
+        return { ok: true, day, key, kcal: tot.k, meta };
+      }
+    },
     notify: {
       deliver: async n => (!(n?.prio === 'urgent' || n?.bypassQuiet) && await isDnd()) ? { skipped: 'dnd' } : nf(mkN(n, false)),
       schedule: n => nf([].concat(n).map(x => mkN(x, true))),
@@ -632,7 +879,13 @@ export default async function init(cfg = {}) {
       const passPeer = (n === 'rbac') || (n === 'auth' && f === 'assumeRole');
       let res = await (passPeer ? h(...a.slice(0, h.length - 1), p) : h(...a));
       if (n === 'db' && f === 'query' && rc.perms !== 255 && Array.isArray(res))
-        res = res.filter(row => row?.k !== 'pin_hash' && row?.k !== 'rbac_priv' && row?.kind !== 'photo' && row?.kind !== 'grant');
+        res = res
+          .filter(row => row?.k !== 'pin_hash' && row?.k !== 'rbac_priv' && row?.kind !== 'photo' && row?.kind !== 'meal_photo' && row?.kind !== 'grant')
+          .map(row => {
+            if (row?.k !== 'nutri_cfg') return row;
+            const { endpoint, apiKey, token, ...safe } = jParse(row.v, {});
+            return { ...row, v: JSON.stringify(safe) };
+          });
       tx({ id: m?.id, res }, p);
     } catch (e) {
       tx({ id: m?.id, err: e?.message || 'denied' }, p);
@@ -641,6 +894,8 @@ export default async function init(cfg = {}) {
 
   return {
     dispose: async () => {
+      for (const ac of [...visAborts]) ac.abort();
+      visAborts.clear();
       for (const id of [...gw]) await A.geo.stop(id);
       if (bleDev) await A.ble.disconnect().catch(() => {});
       for (const l of ls) await l?.remove?.();
