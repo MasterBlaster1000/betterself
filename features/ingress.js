@@ -1,19 +1,47 @@
 /**
- * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts, and Smart Alarm wake-to-HRV handoff.
+ * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, smart BLE health alerts, Smart Alarm wake-to-HRV handoff, and OAuth 2.0 SSO token reuse.
  *
  * - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`) across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating hardware lock contention by feeding both live workout `ble:hr` telemetry and the 60–120s Morning HRV Capture sheet (`state.hrvMeta`) from one stream.
  * - Routes urgent mid-workout HR strap disconnect alerts (`ble:drop`, `forceNative: true`) and daily deduplicated low-battery nudges (`<15%`, `dedupKey: 'ble-batt:'+day`) through `ctx.notify`.
  * - Runs an inline 5-beat sliding-median artifact filter (`>20%` deviation threshold) on live BLE captures and any unscored raw R-R rows in `daily_bio` (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard gates, flagging 80–85% SQI as low confidence, and emitting `hrv:inspect` when SQI falls below 80%.
  * - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch` (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`) on web and resetting the anchor point across pauses to prevent distance spikes.
- * - Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, applying SQLite priority resolution on steps, strict `sdnn:hk` vs `rmssd:*` key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
+ * - Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, reusing decrypted Google OAuth 2.0 SSO grants from `state.auth` / `auth:changed` (and Passkey PRF-encrypted `kv_cfg('auth_tokens_enc')`) without prompting a second OAuth flow, while applying SQLite priority resolution on steps, strict `sdnn:hk` vs `rmssd:*` key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
  * - Closes the Smart Alarm wake loop by subscribing to `native:action` (`alarm:dismiss`): when `kv_cfg('sleep_prefs').alarm.promptHrvOnWake` is enabled, immediately opens the 60–120s Morning HRV Capture sheet while the athlete is still resting before standing.
- * - Side effects: Writes to `daily_bio`, `sessions`, and `kv_cfg`, emits `ble:hr`, `gps:delta`, `cardio:track`, `hrv:inspect`, `wearable:sync`, `biometrics:daily`, and `training:load`, dispatches smart notifications via `ctx.notify`, and tears down GATT subscriptions, GPS watchers, open wake sheets, timers, and wake locks in `dispose()`.
+ * - Side effects: Writes to `daily_bio`, `sessions`, and `kv_cfg`, consumes `auth:changed`, emits `ble:hr`, `gps:delta`, `cardio:track`, `hrv:inspect`, `wearable:sync`, `biometrics:daily`, and `training:load`, dispatches smart notifications via `ctx.notify`, and tears down GATT subscriptions, GPS watchers, cached SSO tokens, open wake sheets, timers, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
   const { van, state, db, mesh, events, ui, notify, clock, wake, defer } = ctx;
   const { tags: h, state: vState, derive } = van;
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const toMs = t => (t < 1e12 ? t * 1e3 : t);
+  const b64uBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+  const pickAuthTokens = (a = state.auth) => {
+    if (!a || a.status === 'guest') return {};
+    const exp = a.tokenExp ?? a.exp;
+    if (exp && toMs(exp) <= Date.now()) return {};
+    const out = { ...(a.tokens || {}) };
+    if (a.provider === 'google' && a.accessToken) out.google = a.accessToken;
+    if (a.googleToken) out.google ||= a.googleToken;
+    return out;
+  };
+
+  const decryptAuthTokens = async (raw, key) => {
+    if (!raw || !key || !globalThis.crypto?.subtle) return null;
+    try {
+      const { iv, ct, data } = JSON.parse(raw);
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64uBytes(iv) }, key, b64uBytes(ct || data));
+      return JSON.parse(new TextDecoder().decode(plain));
+    } catch { return null; }
+  };
+
+  let ssoTokens = pickAuthTokens();
+  const onAuthChanged = payload => {
+    const a = payload && typeof payload === 'object' && ('status' in payload || 'provider' in payload || 'tokens' in payload)
+      ? payload
+      : state.auth;
+    ssoTokens = pickAuthTokens(a);
+  };
 
   let bleDev, hrChar, battVal = null, bleRetry = 0, bleTimer, capBleId, capStopBle, wakeDlg = null;
   const bleOn = vState(false), capOn = vState(false), capSec = vState(0), capDur = vState(60), capRes = vState(null);
@@ -270,9 +298,15 @@ export default function init(ctx) {
     if (syncing) return;
     syncing = true;
     try {
-      const cfgRows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('wearable_last_sync','oauth_tokens')`).catch(() => []);
+      const cfgRows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('wearable_last_sync','oauth_tokens','auth_tokens_enc')`).catch(() => []);
       const cfg = Object.fromEntries(cfgRows.map(r => [r.k, r.v]));
-      const days = cfg.wearable_last_sync ? 7 : 60, tokens = JSON.parse(cfg.oauth_tokens || '{}');
+      const days = cfg.wearable_last_sync ? 7 : 60;
+      const legacyTokens = JSON.parse(cfg.oauth_tokens || '{}');
+      const authNow = state.auth;
+      const encTokens = authNow?.status !== 'guest' ? await decryptAuthTokens(cfg.auth_tokens_enc, authNow?.prfKey) : null;
+      const tokens = { ...legacyTokens, ...(encTokens || {}), ...ssoTokens, ...pickAuthTokens(authNow) };
+      if (authNow?.status === 'guest' && !legacyTokens.google) delete tokens.google;
+
       const [hub, oa] = await Promise.all([
         mesh.rpc('health', 'sync', [{ days }]).catch(() => ({})),
         Object.keys(tokens).length ? fetchOAuth(tokens, days) : Promise.resolve({})
@@ -374,6 +408,7 @@ export default function init(ctx) {
     else ui.toast?.('Good morning — Capture resting HRV now', openHrvSheet, 12000);
   };
 
+  events.on('auth:changed', onAuthChanged);
   events.on('mesh:geo', onGpsPt);
   events.on('mesh:ble', d => d && onHrFrame(new DataView(Uint8Array.from(d).buffer)));
   events.on('cardio:pause', p => { if (p) prevPt = null; });
@@ -381,7 +416,7 @@ export default function init(ctx) {
   events.on('wearable:sync-req', syncWearables);
   events.on('native:action', onNativeAction);
 
-  const dispose = () => { wakeDlg?.close?.(); wakeDlg = null; stopCapture(false); detachBle(); stopGps(); };
+  const dispose = () => { ssoTokens = {}; wakeDlg?.close?.(); wakeDlg = null; stopCapture(false); detachBle(); stopGps(); };
   defer(dispose);
   scorePending();
 
