@@ -1,14 +1,15 @@
 /**
- * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, and single-pass wearable backfill.
+ * @fileoverview Unified sensor and wearable data ingress cartridge combining BLE HR/R-R streaming, 5-beat median HRV scoring, background GPS, single-pass wearable backfill, and smart BLE health alerts.
  *
  * - Owns a single-owner BLE GATT heart-rate connection (`0x180d`/`0x2a37`, optional battery `0x180f`/`0x2a19`) across Capacitor BLE, companion RPC, and Web Bluetooth with exponential-backoff reconnection, eliminating hardware lock contention by feeding both live workout `ble:hr` telemetry and the 60–120s Morning HRV Capture sheet (`state.hrvMeta`) from one stream.
+ * - Routes urgent mid-workout HR strap disconnect alerts (`ble:drop`, `forceNative: true`) and daily deduplicated low-battery nudges (`<15%`, `dedupKey: 'ble-batt:'+day`) through `ctx.notify`.
  * - Runs an inline 5-beat sliding-median artifact filter (`>20%` deviation threshold) on live BLE captures and any unscored raw R-R rows in `daily_bio` (including PPG/CSV imports), enforcing 60s duration and 80% SQI hard gates, flagging 80–85% SQI as low confidence, and emitting `hrv:inspect` when SQI falls below 80%.
  * - Captures pause-safe Haversine distance and jitter-filtered (`>=2m`) elevation via `companion.js` `geo.watch` (`state.gpsApi`), degrading strictly to `navigator.geolocation` + Screen Wake Lock (`state.gpsWebFallback`) on web and resetting the anchor point across pauses to prevent distance spikes.
  * - Executes single-pass wearable syncing (60d initial backfill, 7d incremental) across `companion.js` health hubs and OAuth providers (Oura, Google, Fitbit) in one `db.batch()`, applying SQLite priority resolution on steps, strict `sdnn:hk` vs `rmssd:*` key isolation on HRV, sleep/body/cycle state updates, and 60s/5%-duration workout deduplication with telemetry merging.
- * - Side effects: Writes to `daily_bio`, `sessions`, and `kv_cfg`, emits `ble:hr`, `gps:delta`, `cardio:track`, `hrv:inspect`, `wearable:sync`, `biometrics:daily`, and `training:load`, and tears down GATT subscriptions, GPS watchers, timers, and wake locks in `dispose()`.
+ * - Side effects: Writes to `daily_bio`, `sessions`, and `kv_cfg`, emits `ble:hr`, `gps:delta`, `cardio:track`, `hrv:inspect`, `wearable:sync`, `biometrics:daily`, and `training:load`, dispatches smart notifications via `ctx.notify`, and tears down GATT subscriptions, GPS watchers, timers, and wake locks in `dispose()`.
  */
 export default function init(ctx) {
-  const { van, state, db, mesh, events, ui, clock, wake, defer } = ctx;
+  const { van, state, db, mesh, events, ui, notify, clock, wake, defer } = ctx;
   const { tags: h, state: vState, derive } = van;
   const isoDay = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
   const toMs = t => (t < 1e12 ? t * 1e3 : t);
@@ -16,6 +17,24 @@ export default function init(ctx) {
   let bleDev, hrChar, battVal = null, bleRetry = 0, bleTimer, capBleId, capStopBle;
   const bleOn = vState(false), capOn = vState(false), capSec = vState(0), capDur = vState(60), capRes = vState(null);
   let capBuf = [], capT0 = 0, capClockOff, scoring = false, syncing = false;
+
+  const notifyBleHealth = ({ workoutActive, battPct, dropped }) => {
+    const day = isoDay();
+    if (dropped && workoutActive) {
+      notify?.send({
+        id: 'ble:drop', cat: 'urgent', prio: 'urgent', forceNative: true,
+        title: 'HR Strap Disconnected',
+        body: 'Auto-reconnecting with exponential backoff…'
+      });
+    }
+    if (Number.isFinite(battPct) && battPct < 15) {
+      notify?.send({
+        id: `ble-batt:${day}`, dedupKey: `ble-batt:${day}`, cat: 'nudge', prio: 'low',
+        title: `HR Strap Battery Low (${battPct}%)`,
+        body: 'Replace or charge strap before your next session.'
+      });
+    }
+  };
 
   const parseHr = dv => {
     const f = dv.getUint8(0);
@@ -105,13 +124,16 @@ export default function init(ctx) {
     try {
       const bChar = await (await srv.getPrimaryService(0x180f)).getCharacteristic(0x2a19);
       battVal = (await bChar.readValue()).getUint8(0);
+      notifyBleHealth({ battPct: battVal });
     } catch { battVal = null; }
     bleRetry = 0; bleOn.val = true;
   };
 
   const onGattDrop = () => {
     bleOn.val = false;
-    if (!(state.cardioActive || state.kineActive || capOn.val) || !bleDev) return;
+    const workoutActive = !!(state.cardioActive || state.kineActive || capOn.val);
+    if (workoutActive && bleRetry === 0) notifyBleHealth({ workoutActive: true, dropped: true });
+    if (!workoutActive || !bleDev) return;
     const wait = Math.min(32000, 1000 * 2 ** bleRetry++);
     bleTimer = setTimeout(() => attachGatt(bleDev).catch(onGattDrop), wait);
   };
@@ -124,14 +146,17 @@ export default function init(ctx) {
       const d = await capBle.requestDevice({ services: ['0000180d-0000-1000-8000-00805f9b34fb'], optionalServices: ['0000180f-0000-1000-8000-00805f9b34fb'] });
       capBleId = d.deviceId;
       await capBle.connect({ deviceId: capBleId }, onGattDrop);
-      try { battVal = (await capBle.read({ deviceId: capBleId, service: '0000180f-0000-1000-8000-00805f9b34fb', characteristic: '00002a19-0000-1000-8000-00805f9b34fb' })).getUint8(0); } catch {}
+      try {
+        battVal = (await capBle.read({ deviceId: capBleId, service: '0000180f-0000-1000-8000-00805f9b34fb', characteristic: '00002a19-0000-1000-8000-00805f9b34fb' })).getUint8(0);
+        notifyBleHealth({ battPct: battVal });
+      } catch {}
       await capBle.startNotifications({ deviceId: capBleId, service: '0000180d-0000-1000-8000-00805f9b34fb', characteristic: '00002a37-0000-1000-8000-00805f9b34fb' }, onHrFrame);
       capStopBle = () => capBle.disconnect({ deviceId: capBleId });
-      bleOn.val = true; return true;
+      bleRetry = 0; bleOn.val = true; return true;
     }
     if (state.phoneId) {
       const ok = await mesh.rpc('ble', 'connect', [{ service: 0x180d, char: 0x2a37, batt: 0x180f }]).catch(() => false);
-      if (ok) { bleOn.val = true; capStopBle = () => mesh.rpc('ble', 'disconnect', []); return true; }
+      if (ok) { bleRetry = 0; bleOn.val = true; capStopBle = () => mesh.rpc('ble', 'disconnect', []); return true; }
     }
     if (!navigator.bluetooth) { ui.toast('BLE unavailable'); return false; }
     bleDev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x180d] }], optionalServices: [0x180f] });
@@ -264,7 +289,7 @@ export default function init(ctx) {
         const v = x.val ?? x.value; if (!(v > 0)) continue;
         const src = (x.source || 'hub').toLowerCase(), isHk = /healthkit|apple|hk/.test(src) || x.metric === 'sdnn';
         const key = isHk ? 'sdnn:hk' : `rmssd:${src}`, day = x.day || isoDay(toMs(x.ts || Date.now()));
-        stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv',?,?,?,2)`, [day, key, +Math.log(v).toFixed(4), JSON.stringify({ rawMs: v, metric: isHk ? 'sdnn' : 'rmssd', sqi: 100, src }), ]]);
+        stmts.push([`INSERT OR REPLACE INTO daily_bio(day,kind,key,val,meta,prio) VALUES(?,'hrv',?,?,?,2)`, [day, key, +Math.log(v).toFixed(4), JSON.stringify({ rawMs: v, metric: isHk ? 'sdnn' : 'rmssd', sqi: 100, src })]]);
       }
       for (const r of pick('rhr')) {
         const v = r.val ?? r.bpm; if (!(v > 0)) continue;
