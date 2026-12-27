@@ -1,28 +1,27 @@
 /**
  * @fileoverview Microkernel substrate, multi-facet cartridge loader, dock shell,
- * UI layer, P2P mesh transport, offline SQLite outbox sync, and 5-channel Smart Notification
+ * UI layer, P2P mesh transport, offline SQLite outbox sync, Flexible Scheduling Engine
+ * (Quiet Hours Enforcement & Conflict Resolution), and 5-channel Smart Notification
  * Delivery & Adaptive JITAI Action Relay router.
  *
  * - Boots the application from the declarative JSON manifest inside `#app`, applies `document.title`
  *   and `localStorage.ui_theme` (`colorScheme`), ingests `?view=`, `?act=`, and `#share=` URL payloads,
- *   and initializes the canonical 6-table SQLite spine (`sessions`, `daily_bio`, `catalog`, `schedule`,
- *   `kv_cfg`, `vault_items`, automatically persisting `kv_cfg('jitai_model')` through outbox/backup flows).
+ *   and initializes the canonical 6-table SQLite spine (`sessions`, `daily_bio`, `catalog`, `schedule`
+ *   with `start_m`/`dur_m`/`prio`, `kv_cfg`, `vault_items`).
  * - Exposes a frozen `ctx` ABI across all sibling cartridges featuring an auto-vivifying VanJS `state`
  *   Proxy, reactive `capabilities` pack registry, microtask-coalesced `db:changed` EventTarget bus,
  *   per-cartridge `AbortController` scoping (`events.on`, `timer`, `url`, `wake`, `audio.ramp`, `defer`),
- *   lazy trigger-stub mounting via `window.pocketPlug`, and unified `ctx.notify` (`send`, single/batch
- *   `schedule`, prefix-aware `cancel` e.g. `jitai_*`, `flushQueue`).
- * - Renders the 5-pillar navigation dock (`Home`, `Train`, `Sleep`, `Recovery`, `Body/More`), enforces
- *   the max-6 Home widget budget persisted in `localStorage.home_widgets`, and provides focus-restoring
- *   `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and `DOMParser`/`TreeWalker` SVG
- *   sanitization.
+ *   lazy trigger-stub mounting via `window.pocketPlug`, `ctx.sched` (`plan`, `planBatch`, `rippleMissed`,
+ *   `notify`, `quietBounds`), and unified `ctx.notify` (`send`, `schedule`, prefix-aware `cancel`, `flushQueue`).
+ * - Renders the 5-pillar navigation dock (`Home`, `Train` + built-in Agenda view, `Sleep`, `Recovery`,
+ *   `Body/More`), enforces the max-6 Home widget budget persisted in `localStorage.home_widgets`, and
+ *   provides focus-restoring `<dialog>` modals/sheets, a deduplicated max-2 Undo toast stack, and
+ *   `DOMParser`/`TreeWalker` SVG sanitization.
  * - Owns shared runtime primitives: SHA-256 content-addressed OPFS `assets` with SQLite-mirror vs media
  *   `quota()`, `deflate-raw` Base64URL share-link and inline QR SVG codecs, an inline Blob Web Worker
- *   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`, `ramp`
- *   for gentle Smart Alarm dawn escalation), and Smart Notification Policy Gate (dedup, daily nudge cap,
- *   active-session & readiness life-context suppression, circadian `sleepWindow`/`sleepScs` quiet-hour
- *   deferral with alarm bypass, 5-channel waterfall, App Badge, and companion/SW/URL `native:action` ->
- *   `notify:action` relay for JITAI & Smart Alarm feedback attribution).
+ *   250ms `clock`, Screen Wake Lock, shared Web Audio master `GainNode` (`duck`, `beep`, `say`, `ramp`),
+ *   Flexible Scheduler (virtual `prio: 0` Quiet Hours spans, 3-tier gap/displacement/readiness-elastic
+ *   conflict solver + 1-tap clash sheet), and Smart Notification Policy Gate + Action Relay.
  * - Side effects: Mutates DOM/CSS and `history.replaceState`, opens IndexedDB (`pocket_idb` `cache`
  *   and `outbox`), joins the configured Trystero WebRTC room (falling back to `pocket://` deep links
  *   on mobile), streams incoming `snap.sqlite` snapshots to OPFS (`mesh:sync-progress`), and drains
@@ -37,7 +36,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,day TEXT,ts INT,dur_s INT,kind TEXT,sport TEXT,srpe REAL,trimp REAL,metrics TEXT,details TEXT,track TEXT,src TEXT)`,
   `CREATE TABLE IF NOT EXISTS daily_bio(day TEXT,kind TEXT,key TEXT,val REAL,meta TEXT,prio INT DEFAULT 9,PRIMARY KEY(day,kind,key))`,
   `CREATE TABLE IF NOT EXISTS catalog(id TEXT PRIMARY KEY,kind TEXT,name TEXT,muscles TEXT,equip TEXT,swap_id TEXT,spec TEXT)`,
-  `CREATE TABLE IF NOT EXISTS schedule(id TEXT PRIMARY KEY,day TEXT,kind TEXT,tpl_id TEXT,spec TEXT)`,
+  `CREATE TABLE IF NOT EXISTS schedule(id TEXT PRIMARY KEY,day TEXT,start_m INT,dur_m INT,prio INT DEFAULT 2,kind TEXT,tpl_id TEXT,spec TEXT)`,
   `CREATE TABLE IF NOT EXISTS kv_cfg(k TEXT PRIMARY KEY,v TEXT)`,
   `CREATE TABLE IF NOT EXISTS vault_items(id TEXT PRIMARY KEY,kind TEXT,ts INT,hash TEXT,meta TEXT)`
 ];
@@ -430,18 +429,23 @@ const db = {
   }
 };
 
+const DEF_QUIET = { startM: 1320, endM: 420, syncSleep: true, bufferM: 15, autoShift: true, allow: ['wake_alarm', 'race'] };
+const quietSpans = (s, e) => s < e ? [[s, e]] : [[0, e], [s, 1440]];
+const inQuietM = (m, s, e) => s < e ? (m >= s && m < e) : (m >= s || m < e);
+const dayIso = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+const addDays = (iso, d) => new Date(Date.parse(iso + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10);
+const fmtM = m => m == null ? '--:--' : `${String((m / 60) | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const parseJson = (s, d = {}) => typeof s === 'string' ? (() => { try { return JSON.parse(s); } catch { return d; } })() : (s ?? d);
+
 const DEF_NOTIF = {
   ch: { inapp: 1, web: 1, native: 1, mesh: 1 },
-  dailyCap: 3, quiet: [1350, 420], autoSleep: 1, dnd: 0, webhook: ''
+  dailyCap: 3, quiet: [1320, 420], autoSleep: 1, dnd: 0, webhook: ''
 };
 
-const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
-  const dayOf = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+const createNotify = ({ db, state, ui, audio, mesh, events, clock, getQuietBounds }) => {
   const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
   const cfg = () => ({ ...DEF_NOTIF, ...(state.notifCfg || {}) });
-  const sleepWin = () => state.sleepWindow || (state.sleepScs?.bedMin != null && state.sleepScs?.wakeMin != null ? [state.sleepScs.bedMin, state.sleepScs.wakeMin] : null);
-  const quietWin = c => (c.autoSleep && sleepWin()) || c.quiet;
-  const inQuiet = ([s, e]) => { const m = nowMin(); return s > e ? (m >= s || m < e) : (m >= s && m < e); };
+  const quietWin = c => getQuietBounds?.() || c.quiet;
   const activeSession = () => !!(state.kineActive || state.strWid || state.cardioLive);
   const timers = new Map();
   let log = [], queue = [], lastCheckMin = -1;
@@ -452,12 +456,10 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
   const hydrate = async () => {
     const rows = await db.query(`SELECT k,v FROM kv_cfg WHERE k IN ('notif_cfg','notif_log','notif_queue')`).catch(() => []);
     for (const { k, v } of rows) {
-      try {
-        const p = JSON.parse(v || 'null');
-        if (k === 'notif_cfg' && p) state.notifCfg = { ...DEF_NOTIF, ...p };
-        if (k === 'notif_log' && Array.isArray(p)) log = p.slice(-64);
-        if (k === 'notif_queue' && Array.isArray(p)) queue = p;
-      } catch {}
+      const p = parseJson(v, null);
+      if (k === 'notif_cfg' && p) state.notifCfg = { ...DEF_NOTIF, ...p };
+      if (k === 'notif_log' && Array.isArray(p)) log = p.slice(-64);
+      if (k === 'notif_queue' && Array.isArray(p)) queue = p;
     }
     if (!state.notifCfg) state.notifCfg = { ...DEF_NOTIF };
   };
@@ -492,7 +494,7 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
 
   const send = async n => {
     if (!n?.title) return false;
-    const c = cfg(), day = dayOf(), urgent = n.prio === 'urgent' || n.cat === 'alarm';
+    const c = cfg(), day = dayIso(), urgent = n.prio === 'urgent' || n.cat === 'alarm';
     if (c.dnd && !urgent) return false;
     if (n.dedupKey && log.some(e => e.k === n.dedupKey)) return false;
     if (!urgent && n.cat === 'nudge') {
@@ -504,7 +506,8 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
     }
     log = [...log.slice(-63), { k: n.dedupKey || n.id, d: day, c: n.cat || 'nudge' }];
     saveKv('notif_log', log);
-    if (!urgent && inQuiet(quietWin(c))) {
+    const [qs, qe] = quietWin(c);
+    if (!urgent && !n.bypassQuiet && inQuietM(nowMin(), qs, qe)) {
       queue = [...queue.filter(q => q.id !== n.id), n];
       saveKv('notif_queue', queue);
       return 'queued';
@@ -517,11 +520,12 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
     const curMin = nowMin();
     if (curMin === lastCheckMin) return;
     lastCheckMin = curMin;
-    if (inQuiet(quietWin(cfg())) || activeSession()) return;
+    const [qs, qe] = quietWin(cfg());
+    if (inQuietM(curMin, qs, qe) || activeSession()) return;
     const batch = queue.splice(0);
     saveKv('notif_queue', []);
     await dispatch(batch.length === 1 ? batch[0] : {
-      id: 'digest:' + dayOf(), cat: 'nudge', prio: 'normal',
+      id: 'digest:' + dayIso(), cat: 'nudge', prio: 'normal',
       title: `${batch.length} Morning Updates`, body: batch.map(x => x.title).join(' · ')
     });
   };
@@ -564,9 +568,302 @@ const createNotify = ({ db, state, ui, audio, mesh, events, clock }) => {
   return { send, schedule, cancel, flushQueue, hydrate };
 };
 
-const notify = createNotify({ db, state, ui, audio, mesh, events, clock: bindClock() });
+const createSched = ({ db, state, ui, events, getNotify }) => {
+  const qCfg = () => ({ ...DEF_QUIET, ...(state.quietHours || {}) });
+  const quietBounds = () => {
+    const q = qCfg();
+    if (q.syncSleep) {
+      const s = state.sleepScs, w = state.sleepWindow;
+      const bm = s?.bedM ?? s?.bedMin ?? w?.[0], wm = s?.wakeM ?? s?.wakeMin ?? w?.[1];
+      if (bm != null && wm != null) return [bm, wm];
+    }
+    return [q.startM, q.endM];
+  };
 
-const facetsList = vState([]), loaded = new Map(), stubs = new Map(), manifestMods = new Map();
+  const hydrate = async () => {
+    const rows = await db.query(`SELECT v FROM kv_cfg WHERE k='quiet_hours'`).catch(() => []);
+    state.quietHours = { ...DEF_QUIET, ...parseJson(rows[0]?.v, {}) };
+  };
+  events.on('backup:restored', hydrate);
+  events.on('db:changed', tags => { if (tags.includes('*') || tags.includes('kv_cfg')) hydrate(); });
+
+  const upsertStmt = r => [
+    `INSERT OR REPLACE INTO schedule(id,day,start_m,dur_m,prio,kind,tpl_id,spec) VALUES(?,?,?,?,?,?,?,?)`,
+    [r.id, r.day, r.start_m, r.dur_m ?? 45, r.prio ?? 2, r.kind || 'cardio', r.tpl_id || null, typeof r.spec === 'string' ? r.spec : JSON.stringify(r.spec || {})]
+  ];
+
+  const rowsForDay = async (day, excludeIds, overlay) => {
+    const dbRows = await db.query('SELECT * FROM schedule WHERE day=?', [day]).catch(() => []);
+    const map = new Map();
+    for (const r of dbRows) if (!excludeIds.has(r.id)) map.set(r.id, { ...r, spec: parseJson(r.spec, {}) });
+    for (const r of overlay.get(day) || []) if (!excludeIds.has(r.id)) map.set(r.id, { ...r, spec: parseJson(r.spec, {}) });
+    return [...map.values()].filter(r => r.spec?.status !== 'cancelled');
+  };
+
+  const findGap = (busy, minM, maxM, durM, pref) => {
+    let cur = minM, best = null, maxGap = 0, maxGapStart = minM;
+    for (const b of [...busy, { a: maxM, b: maxM }]) {
+      const end = Math.min(b.a, maxM), span = end - cur;
+      if (span > maxGap) { maxGap = span; maxGapStart = cur; }
+      if (span >= durM) {
+        const cand = Math.min(Math.max(pref, cur), end - durM);
+        if (best === null || Math.abs(cand - pref) < Math.abs(best - pref)) best = cand;
+      }
+      cur = Math.max(cur, b.b);
+    }
+    return { best, maxGap, maxGapStart };
+  };
+
+  const dayReady = (day, flex, dayRows) => {
+    const q = qCfg();
+    if (!q.autoShift || !flex) return true;
+    if (day === dayIso()) {
+      const rScore = state.dailyReadiness?.score;
+      if (flex.readinessMin != null && rScore != null && rScore < flex.readinessMin) return false;
+      const mReady = state.muscleReadiness || {};
+      if ((flex.muscles || []).some(m => (mReady[m] ?? 100) < 60)) return false;
+    }
+    if (flex.muscles?.length) {
+      const plannedM = new Set(dayRows.flatMap(r => r.spec?.flex?.muscles || []));
+      if (flex.muscles.some(m => plannedM.has(m))) return false;
+    }
+    return true;
+  };
+
+  const resolveSlot = async (item, overlay = new Map(), opts = {}, depth = 0) => {
+    const q = qCfg(), [qs, qe] = quietBounds();
+    const spec = parseJson(item.spec, {}), flex = spec.flex || {};
+    const { day, dur_m = 45, prio = 2 } = item;
+    const minM = flex.minM ?? 0, maxM = flex.maxM ?? 1440;
+    const shiftD = opts.shiftD ?? flex.shiftD ?? 2;
+    const allowBypass = spec.bypassQuiet && (!spec.tag || q.allow.includes(spec.tag));
+    const excl = new Set([item.id, ...(opts.exclude || [])]);
+    const dayRows = await rowsForDay(day, excl, overlay);
+
+    const buildBusy = list => [
+      ...(allowBypass ? [] : quietSpans(qs, qe).map(([a, b]) => ({ a, b, prio: 0 }))),
+      ...list.filter(r => r.start_m != null).map(r => ({
+        a: r.start_m - q.bufferM, b: r.start_m + (r.dur_m || 45) + q.bufferM, prio: r.prio ?? 2, row: r
+      }))
+    ].sort((x, y) => x.a - y.a);
+
+    const busy = buildBusy(dayRows);
+    const pref = item.start_m ?? Math.max(minM, qe);
+
+    // 1. Same-day gap slide (gated by readiness/muscle check unless forced)
+    if (opts.forceDay || dayReady(day, flex, dayRows)) {
+      const { best } = findGap(busy, minM, maxM, dur_m, pref);
+      if (best !== null) return { day, start_m: best, dur_m, displaced: [], shifted: best !== item.start_m };
+    }
+
+    // 2. Priority displacement cascade (bounded depth = 3)
+    if (depth < 3) {
+      const victims = dayRows.filter(r => (r.prio ?? 2) > prio && r.start_m != null)
+        .sort((a, b) => (b.prio ?? 2) - (a.prio ?? 2));
+      for (const v of victims) {
+        const reduced = buildBusy(dayRows.filter(r => r.id !== v.id));
+        const { best } = findGap(reduced, minM, maxM, dur_m, pref);
+        if (best === null) continue;
+        const nextOv = new Map(overlay);
+        const placed = { ...item, day, start_m: best, dur_m, prio, spec };
+        nextOv.set(day, [...(nextOv.get(day) || []).filter(x => x.id !== v.id && x.id !== item.id), placed]);
+        const moved = await resolveSlot({ ...v, day: addDays(day, 1) }, nextOv, { exclude: [item.id] }, depth + 1);
+        if (moved) {
+          const movedV = { ...v, day: moved.day, start_m: moved.start_m, spec: { ...v.spec, status: 'shifted' } };
+          return { day, start_m: best, dur_m, displaced: [movedV, ...moved.displaced], shifted: true };
+        }
+      }
+    }
+
+    // 3. Readiness-aware elastic day shift across +1..+shiftD
+    if (shiftD > 0) {
+      const cands = [];
+      for (let d = 1; d <= shiftD; d++) {
+        const nd = addDays(day, d), nr = await rowsForDay(nd, excl, overlay);
+        const heavy = nr.filter(r => (r.prio ?? 2) <= 2).length;
+        cands.push({ nd, score: heavy * 10 + (dayReady(nd, flex, nr) ? 0 : 25) + d });
+      }
+      cands.sort((a, b) => a.score - b.score);
+      for (const { nd } of cands) {
+        const res = await resolveSlot({ ...item, day: nd }, overlay, { ...opts, shiftD: 0, forceDay: true }, 3);
+        if (res) return { ...res, shifted: true };
+      }
+    }
+    return null;
+  };
+
+  const promptClash = async (item, overlay) => {
+    const q = qCfg(), [qs, qe] = quietBounds();
+    const spec = parseJson(item.spec, {}), excl = new Set([item.id]);
+    const dayRows = await rowsForDay(item.day, excl, overlay);
+    const busy = [
+      ...(spec.bypassQuiet ? [] : quietSpans(qs, qe).map(([a, b]) => ({ a, b, prio: 0 }))),
+      ...dayRows.filter(r => r.start_m != null).map(r => ({ a: r.start_m - q.bufferM, b: r.start_m + (r.dur_m || 45) + q.bufferM, row: r }))
+    ].sort((x, y) => x.a - y.a);
+    const pref = item.start_m ?? qe;
+    const clashRow = dayRows.find(r => r.start_m != null && Math.abs(r.start_m - pref) < (item.dur_m || 45) + q.bufferM) || dayRows[0];
+    const { maxGap, maxGapStart } = findGap(busy, 0, 1440, item.dur_m || 45, pref);
+
+    return new Promise(resolve => {
+      let done = false;
+      const pick = val => { if (done) return; done = true; dlg.close(); resolve(val); };
+      const dlg = ui.sheet(h.div({ style: 'display:grid;gap:10px' },
+        h.b(`Schedule Clash on ${item.day}`),
+        h.p({ style: 'margin:0;opacity:.8' }, `${spec.title || item.kind} (${item.dur_m || 45}m at ${fmtM(pref)}) overlaps ${clashRow?.spec?.title || clashRow?.kind || 'Quiet Hours'}.`),
+        h.div({ style: 'display:flex;flex-wrap:wrap;gap:8px' },
+          h.button({ 'data-on': true, onclick: async () => {
+            const r = await resolveSlot(item, overlay, { shiftD: 7, forceDay: true }, 3);
+            pick(r ? { mode: 'slide', res: r } : { mode: 'defer' });
+          } }, 'Auto-Slide'),
+          clashRow ? h.button({ onclick: () => pick({ mode: 'swap', clashRow }) }, 'Swap Blocks') : null,
+          h.button({ onclick: () => pick({ mode: 'defer' }) }, 'Defer +1d'),
+          maxGap >= 15 ? h.button({ onclick: () => pick({ mode: 'shorten', start_m: maxGapStart, dur_m: maxGap }) }, `Shorten (${maxGap}m)`) : null,
+          h.button({ onclick: () => pick({ mode: 'keep' }) }, 'Keep Both')
+        )
+      ), { onClose: () => { if (!done) { done = true; resolve({ mode: 'cancel' }); } } });
+    });
+  };
+
+  const commitResolved = async (item, res, overlay) => {
+    const spec = { ...parseJson(item.spec, {}), status: res.shifted ? 'shifted' : (item.spec?.status || 'planned') };
+    const finalItem = { ...item, id: item.id || crypto.randomUUID(), day: res.day, start_m: res.start_m, dur_m: res.dur_m ?? item.dur_m ?? 45, prio: item.prio ?? 2, spec };
+    const all = [finalItem, ...(res.displaced || [])];
+    if (overlay) {
+      for (const r of all) {
+        const list = (overlay.get(r.day) || []).filter(x => x.id !== r.id);
+        list.push(r);
+        overlay.set(r.day, list);
+      }
+      return { status: res.shifted ? 'shifted' : 'placed', item: finalItem, displaced: res.displaced || [], all };
+    }
+    await db.batch(all.map(upsertStmt), ['schedule']);
+    return { status: res.shifted ? 'shifted' : 'placed', item: finalItem, displaced: res.displaced || [] };
+  };
+
+  const plan = async (raw, opts = {}, overlay = null) => {
+    const item = { id: crypto.randomUUID(), day: dayIso(), dur_m: 45, prio: 2, kind: 'cardio', ...raw, spec: parseJson(raw.spec, {}) };
+    const res = await resolveSlot(item, overlay || new Map(), opts, 0);
+    if (res) return commitResolved(item, res, overlay);
+    if (opts.noPrompt) return { status: 'clash', item, displaced: [] };
+    const choice = await promptClash(item, overlay || new Map());
+    if (choice.mode === 'cancel') return { status: 'cancelled', item, displaced: [] };
+    if (choice.mode === 'slide') return commitResolved(item, choice.res, overlay);
+    if (choice.mode === 'shorten') return commitResolved(item, { day: item.day, start_m: choice.start_m, dur_m: choice.dur_m, displaced: [], shifted: true }, overlay);
+    if (choice.mode === 'keep') return commitResolved(item, { day: item.day, start_m: item.start_m ?? quietBounds()[1], dur_m: item.dur_m, displaced: [], shifted: false }, overlay);
+    if (choice.mode === 'defer') {
+      const next = await resolveSlot({ ...item, day: addDays(item.day, 1) }, overlay || new Map(), { shiftD: 7, forceDay: true }, 3)
+        || { day: addDays(item.day, 1), start_m: item.start_m ?? quietBounds()[1], dur_m: item.dur_m, displaced: [], shifted: true };
+      return commitResolved(item, { ...next, shifted: true }, overlay);
+    }
+    if (choice.mode === 'swap' && choice.clashRow) {
+      const c = choice.clashRow;
+      const movedC = await resolveSlot({ ...c, day: addDays(c.day, 1) }, overlay || new Map(), { shiftD: 7, forceDay: true, exclude: [item.id] }, 3)
+        || { day: addDays(c.day, 1), start_m: c.start_m, dur_m: c.dur_m, displaced: [] };
+      const displaced = [{ ...c, day: movedC.day, start_m: movedC.start_m, spec: { ...c.spec, status: 'shifted' } }];
+      return commitResolved(item, { day: item.day, start_m: c.start_m, dur_m: item.dur_m, displaced, shifted: false }, overlay);
+    }
+    return { status: 'prompted', item, displaced: [] };
+  };
+
+  const planBatch = async (items = [], opts = {}) => {
+    const overlay = new Map(), stmts = [], results = [];
+    for (const raw of items) {
+      const out = await plan(raw, { noPrompt: true, ...opts }, overlay);
+      if (out.all) stmts.push(...out.all.map(upsertStmt));
+      results.push(out);
+    }
+    if (stmts.length) await db.batch(stmts, ['schedule']);
+    return results;
+  };
+
+  const rippleMissed = async (fromDay = dayIso()) => {
+    const missed = await db.query('SELECT * FROM schedule WHERE day < ? ORDER BY day ASC, prio ASC, start_m ASC', [fromDay]).catch(() => []);
+    const todo = missed.map(r => ({ ...r, spec: parseJson(r.spec, {}) })).filter(r => !r.spec.status || r.spec.status === 'planned' || r.spec.status === 'shifted');
+    if (!todo.length) return [];
+    const overlay = new Map(), stmts = [], moved = [];
+    let cursor = fromDay;
+    for (const r of todo) {
+      for (let i = 0; i < 14; i++) {
+        const candDay = addDays(cursor, i);
+        const dayRows = await rowsForDay(candDay, new Set([r.id]), overlay);
+        if ((r.prio ?? 2) <= 2 && dayRows.some(x => (x.prio ?? 2) <= 2)) continue;
+        const out = await plan({ ...r, day: candDay }, { shiftD: 0, noPrompt: true }, overlay);
+        if (out.all) {
+          stmts.push(...out.all.map(upsertStmt));
+          moved.push(out.item);
+          cursor = addDays(candDay, 1);
+          break;
+        }
+      }
+    }
+    if (stmts.length) {
+      await db.batch(stmts, ['schedule']);
+      ui.toast(`Rippled ${moved.length} missed session${moved.length > 1 ? 's' : ''}`);
+    }
+    return moved;
+  };
+
+  const clampNotify = req => {
+    const q = qCfg(), [qs, qe] = quietBounds();
+    const bypass = req.cat === 'alarm' || (req.bypassQuiet && (!req.tag || q.allow.includes(req.tag)));
+    const at = req.at || Date.now();
+    if (bypass) return { ...req, at, bypassQuiet: true };
+    const d = new Date(at), m = d.getHours() * 60 + d.getMinutes();
+    if (!inQuietM(m, qs, qe)) return { ...req, at };
+    if (qs > qe && m >= qs) d.setDate(d.getDate() + 1);
+    d.setHours((qe / 60) | 0, qe % 60, 0, 0);
+    return { ...req, at: d.getTime(), clamped: true };
+  };
+
+  const schedNotify = req => {
+    const n = getNotify();
+    return Array.isArray(req) ? n.schedule(req.map(clampNotify)) : n.schedule(clampNotify(req));
+  };
+
+  const agendaFacet = () => {
+    const rowsS = vState([]);
+    const refresh = async () => {
+      const from = addDays(dayIso(), -3);
+      const list = await db.query('SELECT * FROM schedule WHERE day >= ? ORDER BY day ASC, start_m ASC', [from]).catch(() => []);
+      rowsS.val = list.map(r => ({ ...r, spec: parseJson(r.spec, {}) })).filter(r => r.spec.status !== 'cancelled');
+    };
+    events.on('db:changed', tags => { if (tags.includes('*') || tags.includes('schedule')) refresh(); });
+    refresh();
+    return {
+      id: 'train-agenda', kind: 'tab', pillar: 'Train', title: 'Agenda', tier: 'core', _owner: 'web/kernel.js',
+      render: () => {
+        const [qs, qe] = quietBounds();
+        return h.div({ style: 'display:grid;gap:10px' },
+          h.div({ class: 'pk-card', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
+            h.b({ style: 'margin-right:auto' }, `Schedule · Quiet ${fmtM(qs)}–${fmtM(qe)}`),
+            h.button({ onclick: () => rippleMissed() }, 'Ripple Missed')
+          ),
+          () => {
+            const list = rowsS.val;
+            if (!list.length) return h.div({ class: 'pk-card', style: 'opacity:.75' }, 'No scheduled workouts yet.');
+            return h.div({ style: 'display:grid;gap:8px' }, ...list.map(r => h.div({ class: 'pk-card', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
+              h.div({ style: 'margin-right:auto' },
+                h.b(`${r.day} ${fmtM(r.start_m)} · ${r.spec.title || r.kind}`),
+                h.div({ style: 'font-size:12px;opacity:.75' }, `${r.dur_m || 45}m · P${r.prio ?? 2} · ${r.spec.status || 'planned'}`)
+              ),
+              r.spec.status !== 'done' ? h.button({ onclick: () => db.exec(...upsertStmt({ ...r, spec: { ...r.spec, status: 'done' } }), ['schedule']) }, 'Done') : null,
+              h.button({ onclick: () => plan({ ...r, day: addDays(r.day, 1) }) }, 'Move +1d'),
+              h.button({ onclick: () => db.exec('DELETE FROM schedule WHERE id=?', [r.id], ['schedule']) }, '×')
+            )));
+          }
+        );
+      }
+    };
+  };
+
+  return { plan, planBatch, rippleMissed, notify: schedNotify, quietBounds, hydrate, agendaFacet };
+};
+
+let sched;
+const notify = createNotify({ db, state, ui, audio, mesh, events, clock: bindClock(), getQuietBounds: () => sched?.quietBounds?.() });
+sched = createSched({ db, state, ui, events, getNotify: () => notify });
+
+const facetsList = vState([sched.agendaFacet()]), loaded = new Map(), stubs = new Map(), manifestMods = new Map();
 const armTriggers = entry => {
   if (!entry?.triggers?.length || loaded.has(entry.path) || stubs.has(entry.path)) return;
   const offs = entry.triggers.map(trig => events.on(trig, async detail => {
@@ -583,6 +880,7 @@ async function load(path, meta = manifestMods.get(path) || {}) {
   const ac = new AbortController(), { signal } = ac, clean = new Set(), defer = fn => (clean.add(fn), fn);
   const scopedCtx = Object.freeze({
     van, state, capabilities, signal, defer, db, assets, mesh, share, ui, notify,
+    sched: { plan: sched.plan, planBatch: sched.planBatch, rippleMissed: sched.rippleMissed, notify: sched.notify, quietBounds: sched.quietBounds },
     audio: bindAudio(defer),
     clock: bindClock(signal),
     events: { emit: events.emit, on: (t, fn, o) => events.on(t, fn, { ...o, signal }) },
@@ -744,7 +1042,7 @@ const renderShell = title => {
   add(root, renderShell(document.title));
   connectMesh();
   await db.batch(SCHEMA.map(sql => [sql, []]), ['schema']);
-  await notify.hydrate();
+  await Promise.all([notify.hydrate(), sched.hydrate()]);
 
   for (const m of manifest.modules || []) {
     manifestMods.set(m.path, m);
