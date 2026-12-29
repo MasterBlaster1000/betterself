@@ -1,0 +1,43 @@
+{
+  "@fileoverview": "19 core Kine archetypes with 2024 Adult Compendium METs (walking 4.8 km/h and dual-task balance from 2025-2026 literature) and cosine stick-figure degree rigs.",
+  "arch": ["bw","mob","bal","cor","age"],
+  "joints": ["trunk","sh","el","hip","kn","an"],
+  "rigs": {
+    "stand": "0 10 10 0 0 0",
+    "hinge": "75 90 10 75 15 0",
+    "squat": "30 85 15 95 100 20",
+    "lunge": "10 30 20 85 90 15",
+    "plank": "90 85 5 0 0 0",
+    "push": "90 35 90 0 0 0",
+    "sup": "0 15 10 0 90 0",
+    "curl": "35 45 25 25 90 0",
+    "kneel": "85 90 5 90 90 0",
+    "reach": "85 170 0 10 10 0",
+    "sls": "5 70 10 25 45 0",
+    "walk": "5 25 20 25 15 10",
+    "sit": "5 20 30 90 90 0",
+    "open": "-10 -45 15 0 0 0"
+  },
+  "fmt": "row='id arch met compCode r0 r1' (empty compCode=lit MET)",
+  "rows": [
+    "pushup bw 3.8 02022 plank push",
+    "sq_bw bw 3.5 02030 stand squat",
+    "lunge_bw bw 3.8 02022 stand lunge",
+    "flow_pow bw 4.0 02160 stand hinge",
+    "str_ham mob 2.3 02101 stand hinge",
+    "hatha_cat mob 2.3 02150 kneel reach",
+    "str_chest mob 2.3 02101 stand open",
+    "breath mob 2.0 02170 sit sit",
+    "sls_hold bal 4.3 '' stand sls",
+    "tandem bal 3.0 '' stand sls",
+    "hinge_uni bal 3.5 02030 stand hinge",
+    "heel_toe bal 3.0 '' stand walk",
+    "plank cor 2.8 02024 plank plank",
+    "crunch cor 2.8 02024 sup curl",
+    "pil_mat cor 1.8 02103 sup curl",
+    "pil_gen cor 2.8 02105 kneel reach",
+    "sit_std age 3.5 02030 sit stand",
+    "walk_mod age 3.5 '' stand walk",
+    "wall_push age 2.8 02024 stand push"
+  ]
+}
