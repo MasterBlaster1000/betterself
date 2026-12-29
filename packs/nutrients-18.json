@@ -1,0 +1,36 @@
+{
+  "@fileoverview": "Sex-stratified EFSA (PRI/AI), USDA (RDA/AI), and UL thresholds for 18 nutrients packed for Float32Array NRF9.3 (0-100) scoring plus optional GI/GL thresholds and carb-food GI values.",
+  "nrf": { "qual": 9, "lim": 3, "scale": [0, 100], "capPct": 100 },
+  "cols": ["id", "unit", "nrf", "efsaM", "efsaF", "usdaM", "usdaF", "ul"],
+  "rows": [
+    ["pro", "g", 1, 58, 48, 56, 46, 0],
+    ["fib", "g", 1, 25, 25, 38, 25, 0],
+    ["va", "ug", 1, 750, 650, 900, 700, 3000],
+    ["vc", "mg", 1, 110, 95, 90, 75, 2000],
+    ["vd", "ug", 0, 15, 15, 15, 15, 100],
+    ["ve", "mg", 1, 13, 11, 15, 15, 300],
+    ["b12", "ug", 0, 4, 4, 2.4, 2.4, 0],
+    ["fol", "ug", 0, 330, 330, 400, 400, 1000],
+    ["ca", "mg", 1, 950, 950, 1000, 1000, 2500],
+    ["fe", "mg", 1, 11, 16, 8, 18, 45],
+    ["mg", "mg", 1, 350, 300, 400, 310, 350],
+    ["k", "mg", 1, 3500, 3500, 3400, 2600, 0],
+    ["zn", "mg", 0, 11, 8.9, 11, 8, 25],
+    ["o3", "g", 0, 1.6, 1.1, 1.6, 1.1, 5],
+    ["se", "ug", 0, 70, 70, 55, 55, 255],
+    ["sfat", "g", -1, 22, 18, 22, 18, 25],
+    ["sug", "g", -1, 25, 25, 50, 40, 50],
+    ["na", "mg", -1, 2000, 2000, 1500, 1500, 2300]
+  ],
+  "gi": {
+    "low": 55,
+    "med": 69,
+    "glLow": 10,
+    "glMed": 19,
+    "vals": {
+      "oats": 55, "rice": 73, "quin": 53, "spot": 61,
+      "past": 49, "brdl": 69, "lent": 32, "bbean": 30,
+      "berr": 32, "ban": 51, "appl": 36, "gyog": 33
+    }
+  }
+}
