@@ -7,19 +7,16 @@
  */
 export async function init(ctx) {
   const { db, hal, state: S, std, apply } = ctx;
-  const { soma: cfg } = await ctx.pack('ui-facets'), urls = new Set(), hw = {};
+  const cfg = (await ctx.pack('ui-facets')).soma || { bio: ['hrv-stats', 'tdee-fuel', 'cal-ics'] }; urls = new Set(), hw = {};
   let rr = [], tHrv;
 
-  const refresh = async () => {
-    const [H, F, C] = await Promise.all(cfg.bio.map(std)), q = await db.query('soma'), b = H.compute(q, S.profile);
-    await apply(F.plan(q, S.profile, b, C.reconcile(q, b.ready, ctx.sched), cfg));
-  };
+  const refresh = async () => { try { const [H, F, C] = await Promise.all(cfg.bio.map(std)), q = await db.query?.('soma'); const b = H.compute?.(q, S.profile); b && await apply(F.plan?.(q, S.profile, b, C.reconcile?.(q, b.ready, ctx.sched), cfg)); } catch (e) { console.warn('[soma]', e.message); } };
 
   const api = ctx.bind(cfg, {
-    ble: async () => (hw.ble = await hal.ble.connect(cfg.ble, p => (S.liveMask & 8 && p.rr && rr.push(...p.rr), api.onBle(p)), () => api.onDrop(S.liveMask))),
+    ble: async () => (await hal.ble.connect(p => (S.liveMask & 8 && p?.rr && rr.push(...p.rr), api.onBle?.(p)), () => api.onDrop?.(S.liveMask)), hw.ble = () => hal.ble.disconnect()),
     hrv: async (d = 60) => (rr = [], S.liveMask |= 8, hw.ble || await api.ble(), tHrv = setTimeout(() => (S.liveMask &= ~8, api.scoreRR(rr, d)), d * 1e3)),
-    gps: async cb => { const { step } = await std('geo-codec'); let a, d; hw.gps = await hal.geo.watch(p => (a = p.paused ? null : ((d = step(a, p)) && cb(d), p))); },
-    sync: async () => api.syncBatch(await hal.health.pull(await db.kv('backfill') ? 7 : 60, S.auth)),
+    gps: async cb => { const { step } = await std('geo-codec'); let a, d; const w = hal.geo.watch(p => (a = p.paused ? null : ((d = step?.(a, p)) && cb(d), p))); hw.gps = w?.stop; },
+    sync: async () => api.syncBatch?.(await hal.health.sync?.((await db.kv('backfill')) ? 7 : 60)),
     photo: async b => { const { webp, hits } = await api.matchPhoto(b); urls.add(URL.createObjectURL(webp)); await ctx.assets.put(webp); return hits; },
     barcode: () => hal.scan.barcode().then(api.vision)
   });
