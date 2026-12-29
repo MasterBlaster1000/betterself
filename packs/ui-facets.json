@@ -1,0 +1,90 @@
+{
+  "@fileoverview": "Declarative facet registry and form/sheet/console schemas rendered by std/ui-dsl.js across core, soma, kinetic, vault, and edge.",
+  "caps": { "pro": "opt-in:pro-lab", "stu": "opt-in:studio", "nut": "opt-in:nutrition", "mnt": "role:mint" },
+  "facets": {
+    "cols": ["id", "slot", "prio", "cart", "perm", "cap", "src"],
+    "rows": [
+      ["home-ready", "home", 1, "soma", 1],
+      ["home-nutr", "home", 2, "soma", 1, "nut"],
+      ["home-cal7", "home", 3, "soma", 2],
+      ["home-recent", "home", 4, "kinetic", 2],
+      ["tab-nutr", "body", 2, "soma", 1, "nut"],
+      ["act-water", "act", 1, "soma", 16, "nut"],
+      ["act-meal", "act", 2, "soma", 16, "nut"],
+      ["act-barcode", "act", 3, "soma", 16, "nut"],
+      ["act-snap", "act", 4, "edge", 16, "stu", "cv_meal"]
+    ]
+  },
+  "cols": ["k", "lbl", "t", "opt", "p", "c"],
+  "panels": {
+    "day0": [
+      ["persona", "Focus", "s", "endurance|strength|hybrid|longevity"],
+      ["units", "Units", "s", "metric|imperial"],
+      ["backfill60d", "60d Backfill", "c", 1],
+      ["bio.birthYear", "Birth Yr", "n", "1920..2015"],
+      ["equip", "Equip", "s", "bw|minimal|home_db|full_gym"]
+    ],
+    "profile": [
+      ["bio.sex", "Sex", "s", "f|m|x"],
+      ["bio.kg", "Weight", "n", "30..250"],
+      ["bio.hCm", "Height cm", "n", "120..230"],
+      ["bio.cycleTrack", "Cycle", "c", "f"],
+      ["hr.max", "HRmax", "n", "120..230"],
+      ["hr.rhr", "RHR", "n", "30..110"],
+      ["goals.steps", "Steps", "n", "2000..30000"],
+      ["goals.sleepMin", "Sleep m", "n", "300..660"],
+      ["goals.wakeTargetMin", "Wake", "t"],
+      ["privacy.cohortShare", "Cohort PR", "c"],
+      ["privacy.photoBackup", "Photo Zip", "c", 0, 32],
+      ["privacy.reportMute", "Mute Rpt", "c"]
+    ],
+    "vision": [
+      ["nutri_cfg.cvMode", "Mode", "s", "on-device|zero-retention", 16, "stu"],
+      ["nutri_cfg.visionUrl", "HTTPS URL", "u", 0, 16, "stu"],
+      ["nutri_cfg.savePhoto", "Save Photo", "c"],
+      ["profile.allergens", "EU14+US9", "h", "allergen16"],
+      ["cv:meal", "Snap Meal", "b", 0, 16, "stu"],
+      ["purge_meal", "Purge OPFS", "b", 0, 32]
+    ],
+    "jitai": [
+      ["jitai.on", "Reminders", "c", 1],
+      ["jitai.cap", "Cap/d", "n", "1..8"],
+      ["jitai.coolM", "Cool m", "n", "30..480"],
+      ["jitai.lowSwap", "Low Swap", "c", 1],
+      ["jitai_reset", "Reset", "b"]
+    ],
+    "notify": [
+      ["notify.ch", "Channels", "h", "inapp|push|native|live|audio"],
+      ["notify.dnd", "DND Bypass", "c"],
+      ["alarm.promptHrvOnWake", "Wake HRV", "c", 1],
+      ["test_notify", "Test Alert", "b"]
+    ],
+    "sched": [
+      ["sched.quiet", "Quiet", "r", "22:00-07:00"],
+      ["sched.sleepSync", "Sleep Sync", "c", 1],
+      ["sched.gapM", "Gap m", "n", "0..60"],
+      ["sched.shift", "Auto Shift", "c", 1],
+      ["sched.bypass", "Crit Bypass", "c", 1],
+      ["sched.ripple", "Ripple", "c", 1]
+    ],
+    "paywall": [
+      ["pw.tier", "Plans", "q", "priceQuote", 0],
+      ["pw.pck1", "pck1 License", "t"],
+      ["billing_restore", "Restore", "b"],
+      ["pw_snooze", "Snooze 24h", "b", 0, 0]
+    ],
+    "vault": [
+      ["guest_cloak", "Privacy Cloak", "b", 0, 0],
+      ["auth_passkey", "Passkey PRF", "b"],
+      ["auth_sso", "Google/Apple", "b"],
+      ["mesh_pair", "Pair + PRF", "b"],
+      ["outbox_flush", "Flush Outbox", "b"],
+      ["opfs.bar", "OPFS Quota", "q", "snap_vs_media", 1],
+      ["role_clin", "Clinician Link", "b", 0, 32],
+      ["role_coach", "Coach Link", "b", 0, 32, "mnt"],
+      ["zip_export", "Store-ZIP", "b"],
+      ["zip_import", "Restore ZIP", "b"],
+      ["report_export", "HTML/PDF Rpt", "b", 0, 2]
+    ]
+  }
+}
