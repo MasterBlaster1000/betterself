@@ -1,0 +1,13 @@
+{
+  "@fileoverview": "6 curated canonical recipes with exact ingredient-gram tuples; macros, ISO 4217 cost, and EU-14/US-9 allergen bitmasks derive deterministically from packs/foods.json.",
+  "eqBits": { "raw": 0, "stove": 1, "oven": 2, "blend": 4, "micro": 8, "pot": 16 },
+  "cols": ["id", "name", "slots", "prepM", "eq", "batch", "ing"],
+  "rows": [
+    ["rc_oats", "Overnight Berry Whey Oats", "BS", 5, 0, 4, [["oats", 75], ["whey", 35], ["berr", 100], ["chia", 15], ["gyog", 120]]],
+    ["rc_chx", "Mediterranean Chicken Rice Bowl", "LD", 20, 17, 4, [["chx", 170], ["rice", 180], ["spin", 80], ["tom", 100], ["feta", 35], ["ool", 12]]],
+    ["rc_salm", "Roast Salmon & Sweet Potato", "D", 25, 2, 3, [["salm", 160], ["spot", 240], ["broc", 140], ["ool", 12]]],
+    ["rc_tofu", "Crispy Tofu Quinoa Stir-Fry", "LD", 18, 17, 4, [["tofu", 200], ["quin", 180], ["bell", 120], ["broc", 100], ["ool", 14]]],
+    ["rc_eggs", "Avocado Egg Spinach Toast", "BL", 10, 1, 1, [["eggs", 150], ["brdl", 80], ["avo", 70], ["spin", 60], ["tom", 80]]],
+    ["rc_lent", "Spiced Lentil & Black Bean Stew", "LD", 25, 16, 5, [["lent", 180], ["bbean", 150], ["tom", 140], ["spin", 80], ["ool", 12]]]
+  ]
+}
