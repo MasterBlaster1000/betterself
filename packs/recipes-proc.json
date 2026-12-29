@@ -1,0 +1,28 @@
+{
+  "@fileoverview": "Procedural templates and ingredient pools expanding deterministically to 264 canonical recipes with transitive EU-14/US-9 allergen OR-closure and 0.5x-2.5x coordinate-descent scaling.",
+  "meta": { "count": 264, "scale": [0.5, 2.5], "allergenOp": "OR" },
+  "pools": {
+    "spro": [["chx", 160], ["salm", 150], ["tofu", 180], ["lent", 180], ["bbean", 180], ["tuna", 140]],
+    "cpro": [["chx", 150], ["tuna", 140], ["tofu", 160], ["bbean", 160], ["eggs", 150]],
+    "tpro": [["eggs", 150], ["salm", 120], ["tuna", 120], ["tofu", 150]],
+    "bpro": [["whey", 35], ["gyog", 200], ["tofu", 140]],
+    "shpro": [["whey", 35], ["gyog", 180]],
+    "scarb": [["rice", 180], ["quin", 180], ["spot", 220], ["past", 180]],
+    "snb": [["gyog", 180], ["brdl", 70], ["oats", 60]],
+    "veg": [["spin", 80], ["broc", 120], ["tom", 120], ["bell", 100]],
+    "tveg": [["spin", 60], ["tom", 100], ["bell", 80]],
+    "fruit": [["berr", 100], ["ban", 110], ["appl", 130]],
+    "cfat": [["avo", 60], ["feta", 35], ["alm", 20]],
+    "tfat": [["avo", 60], ["feta", 35], ["ool", 10]],
+    "swfat": [["pbut", 20], ["alm", 20], ["chia", 15]]
+  },
+  "cols": ["id", "tpl", "slots", "prepM", "eq", "batch", "axes", "fixed"],
+  "rows": [
+    ["p_bowl", "{0} {1} {2} Bowl", "LD", 18, 17, 4, ["spro", "scarb", "veg"], [["ool", 10]]],
+    ["p_sal", "{0} {1} {2} Salad", "LD", 10, 0, 2, ["cpro", "veg", "cfat"], [["ool", 10]]],
+    ["p_tst", "{0} {1} {2} Toast", "BL", 8, 1, 1, ["tpro", "tfat", "tveg"], [["brdl", 80]]],
+    ["p_oat", "{0} {1} {2} Oats", "BS", 5, 0, 4, ["bpro", "fruit", "swfat"], [["oats", 70]]],
+    ["p_shk", "{0} {1} {2} Shake", "BSP", 4, 4, 1, ["shpro", "fruit", "swfat"], [["spin", 40], ["oats", 40]]],
+    ["p_snk", "{0} {1} {2} Snack", "SP", 3, 0, 2, ["snb", "fruit", "swfat"], []]
+  ]
+}
