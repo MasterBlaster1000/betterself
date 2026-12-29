@@ -28,7 +28,7 @@ export function init(c) {
     const q = sk.prep(o, S, await db.one('daily_bio', { kind: 'rhr' }));
     q.ensure && await c.profile.ensure(q.ensure, q.opts);
     r = sk.session(o, S, o.tpl_id && await db.one('catalog', { id: o.tpl_id }), q.pack && await c.pack(q.pack));
-    S.liveMask |= M[r.kind]; wake = await c.hal.wake?.(1); await db.kv('ckpt_active', r);
+    S.liveMask |= M[r.kind]; await c.hal.wake?.lock?.(); wake = c.hal.wake; await db.kv('ckpt_active', r);
     K.start(r.id, t => fx(sk.tick(r, t, fuel())));
     if (r.kind === 'kine') cast = sk.cast(r, c.audio.gainNode, id => (raf = id));
   };
