@@ -1,6 +1,6 @@
 {
   "source": {
-    "include": ["./features", "./opt", "./web", "./mobile"],
+    "include": ["./core", "./hal", "./cart", "./std", "./packs"],
     "includePattern": ".+\\.js(doc|x)?$",
     "excludePattern": "(^|\\/|\\\\)_"
   },
