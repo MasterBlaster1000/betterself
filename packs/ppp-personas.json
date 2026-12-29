@@ -1,0 +1,49 @@
+{
+  "@fileoverview": "12-currency Intl/timezone PPP fallback table, SKU baselines, Day-0 defaults, and 4 athlete persona presets.",
+  "skus": {
+    "cols": ["id", "cap", "usdMo", "usdYr"],
+    "rows": [
+      ["pro", "opt-in:pro-lab", 6.99, 59.99],
+      ["studio", "opt-in:studio", 4.99, 39.99],
+      ["host", "role:mint", 9.99, 89.99],
+      ["all", "bundle:all", 12.99, 109.99]
+    ]
+  },
+  "euDma": ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE"],
+  "ppp": {
+    "cols": ["ccy", "sym", "mul", "dec", "tz", "loc"],
+    "rows": [
+      ["USD", "$", 1, 2, "America/New_York|Chicago|Denver|Los_Angeles", "en-US"],
+      ["EUR", "€", 0.92, 2, "Europe/Berlin|Paris|Madrid|Rome|Amsterdam", "de|fr|es|it|nl"],
+      ["GBP", "£", 0.79, 2, "Europe/London", "en-GB"],
+      ["CAD", "C$", 1.34, 2, "America/Toronto|Vancouver", "en-CA|fr-CA"],
+      ["AUD", "A$", 1.48, 2, "Australia/", "en-AU"],
+      ["CHF", "CHF", 0.95, 2, "Europe/Zurich", "de-CH|fr-CH"],
+      ["JPY", "¥", 125, 0, "Asia/Tokyo", "ja"],
+      ["KRW", "₩", 1100, 0, "Asia/Seoul", "ko"],
+      ["INR", "₹", 32, 0, "Asia/Kolkata", "en-IN|hi"],
+      ["BRL", "R$", 2.9, 2, "America/Sao_Paulo", "pt-BR"],
+      ["MXN", "MX$", 12.5, 0, "America/Mexico_City", "es-MX"],
+      ["PLN", "zł", 3.1, 2, "Europe/Warsaw", "pl"]
+    ]
+  },
+  "personas": {
+    "cols": ["id", "lbl", "packs", "widgets", "focus", "equip", "steps", "sleepM", "nutriMode"],
+    "rows": [
+      ["endurance", "Endurance", ["opt-in:pro-lab"], ["readiness","cal7","recent","fuel"], ["cardio"], "bw", 10000, 480, 2],
+      ["strength", "Strength", ["opt-in:studio","opt-in:nutrition"], ["readiness","fuel","recovery","cal7"], ["strength"], "full_gym", 8000, 480, 2],
+      ["hybrid", "Hybrid", ["opt-in:nutrition","opt-in:pro-lab"], ["readiness","cal7","fuel","recent"], ["cardio","strength"], "home_db", 9500, 480, 2],
+      ["longevity", "Active Aging", ["opt-in:nutrition"], ["readiness","kine","fuel","cal7"], ["kine","cardio"], "minimal", 7500, 495, 1]
+    ]
+  },
+  "day0": {
+    "units": "metric",
+    "backfill60d": true,
+    "tanaka": [208, 0.7],
+    "prov": "day0",
+    "hrProv": "default",
+    "shiftDays": 30,
+    "shiftThresh": 0.35,
+    "equipPresets": ["bw", "minimal", "home_db", "full_gym"]
+  }
+}
