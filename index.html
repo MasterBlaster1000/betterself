@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Pocket</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "@core/": "./core/",
+      "@hal/": "./hal/",
+      "@cart/": "./cart/",
+      "@opt/": "./opt/",
+      "@std/": "./std/",
+      "@pack/": "./packs/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="shell" role="application"></div>
+  <script id="app" type="application/json">
+  {
+    "title": "Pocket",
+    "entitlementPubKey": "",
+    "auth": { "googleClientId": "", "appleClientId": "" },
+    "billing": { "morUrl": "", "allowExternalLink": true, "skus": ["opt-in:pro-lab", "opt-in:studio", "role:mint"] },
+    "guest": { "autoOfferUnpaired": true },
+    "cartridges": ["@cart/kinetic.js", "@cart/soma.js", "@cart/vault.js"],
+    "optIn": {
+      "opt-in:nutrition": "@cart/soma.js",
+      "opt-in:studio": "@opt/edge.js",
+      "opt-in:pro-lab": "@opt/edge.js",
+      "opt-in:social": "@opt/edge.js"
+    }
+  }
+  </script>
+  <script type="module" src="./core/kernel.js"></script>
+</body>
+</html>
