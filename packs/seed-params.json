@@ -1,0 +1,61 @@
+{
+  "@fileoverview": "Deterministic 45-day correlated biophysical seeder parameters (AR1 HRV/sleep, 320s/75s R-R, 5.25km GPS, lifts, nutrition, profile) for std/seed45.js.",
+  "seed": 20260415,
+  "days": 45,
+  "ar1": {
+    "phi": 0.62,
+    "rmssd": [54, 9],
+    "sdnn": [62, 11],
+    "rhr": [53, 3.2],
+    "sleepM": [452, 34],
+    "wakeM": [410, 22],
+    "loadBeta": -0.28,
+    "sleepBeta": 0.35
+  },
+  "rr320": { "durS": 320, "sqi": 98, "meanMs": 960, "hfAmp": 38, "hfHz": 0.24, "lfAmp": 26, "lfHz": 0.1, "noise": 6 },
+  "rr75": { "durS": 75, "meanMs": 940, "amp": 24, "ectIdx": [14, 31, 52, 63], "ectMul": [0.71, 1.34, 0.68, 1.29] },
+  "gpsLoop": {
+    "origin": [47.3769, 8.5417],
+    "km": 5.25,
+    "pts": [
+      [0,0,408],[24,42,414],[52,78,424],[75,92,438],[88,60,446],[74,12,442],
+      [48,-36,431],[12,-76,422],[-28,-84,416],[-62,-52,411],[-42,-12,409],[0,0,408]
+    ]
+  },
+  "cardio": {
+    "cols": ["sport", "wkDay", "durM", "km", "srpe", "trimp"],
+    "rows": [
+      ["run", 1, 34, 5.25, 6, 74],
+      ["run", 3, 44, 7.4, 7, 96],
+      ["ride", 5, 65, 24.5, 6, 112],
+      ["swim", 6, 32, 1.4, 5, 54]
+    ]
+  },
+  "strength": {
+    "wkDays": [2, 4],
+    "progPct": 0.015,
+    "cols": ["id", "kg", "reps", "sets", "rir"],
+    "rows": [
+      ["bb_flat_squat", 90, 5, 4, 2],
+      ["bb_flat_bench", 72.5, 5, 4, 2],
+      ["bb_flat_hinge", 110, 5, 3, 2],
+      ["db_incl_press", 26, 8, 3, 2],
+      ["kb_std_row", 24, 10, 3, 2]
+    ]
+  },
+  "steps": [9200, 1850],
+  "soreness12": [0.35,0.4,0.2,0.15,0.25,0.3,0.45,0.5,0.2,0.15,0.3,0.25],
+  "body": { "kg0": 76.4, "kg1": 75.1, "bf0": 17.8, "bf1": 17.1, "bfSrc": "CONSUMER_BIA", "weighDays": [0, 2, 4, 6] },
+  "fuel": { "kcal": [2380, 160], "proG": 152, "carbG": 275, "fatG": 74, "fluidMl": [2650, 350], "adhere": 0.86 },
+  "visionMeal": { "foodId": "f_salmon_bowl", "grams": 420, "conf": 0.93, "src": "vision_confirmed", "usdaFdc": 175167, "alrgMask": 8 },
+  "pantry": [["f_oats",900,30],["f_eggs",600,4],["f_spinach",250,2],["f_chicken",800,1],["f_yogurt",500,3]],
+  "mealSched": [["batch_cook",0,1020,60,1],["leftover",1,750,20,0],["meal_plan",2,1140,30,1]],
+  "profile": {
+    "v": 1, "persona": "hybrid", "units": "metric", "equip": "home_db", "allergens": 0,
+    "bio": { "birthYear": 1992, "sex": "m", "kg": 75.4, "hCm": 178, "cycleTrack": false },
+    "hr": { "max": 186, "rhr": 53, "lthr": 168 },
+    "goals": { "steps": 9500, "streak": 5, "sleepMin": 480, "wakeTargetMin": 410 },
+    "privacy": { "cohortShare": false, "photoBackup": false, "reportMute": false }
+  },
+  "nutri_cfg": { "mode": 2, "goal": "recomp", "cvMode": "on-device", "savePhoto": false, "giOn": true, "ccy": "USD", "budgetWk": 95, "emaKcal": 2420, "day": 45 }
+}
