@@ -14,7 +14,7 @@ export function init(c) {
   const lock = () => { pin?.fill(0); key = pin = sh = (sh?.close?.(), null); c.rbac.lock?.(); u.forEach(URL.revokeObjectURL); u.clear(); };
   const run = async r => (r?.lock && lock(), r?.sec && ({ key, pin } = r.sec), c.apply(r));
   const go = async (m, fn, ...a) => run(await (await S(m))[fn](...await Promise.all(a)));
-  const view = async (id, x) => (sh?.close?.(), sh = ui.sheet((await S('ui-dsl')).build((await P('ui-facets'))[id], x)));
+  const view = async (id, x) => (sh?.close?.(), sh = ui.sheet(await ui.panel(id === 'day0-guest' ? 'day0' : id === 'vault-cloak' ? 'vault' : id, x?.act || {})));
   const api = {
     seed: () => go('seed45', 'build', P('seed-params')),
     url: async id => u.get(id) ?? u.set(id, URL.createObjectURL(await as.get(id))).get(id),
